@@ -2350,12 +2350,12 @@ function setViewModel(id) {
   vmFlash.parent && vmFlash.parent.remove(vmFlash); vmCur.userData.muzzle.add(vmFlash);
 }
 const SPRITES = {
-  pk9: { size: 1, aimScale: 1.14, aim: 'wpn_pk9_fp_aim', aimMuzzle: [0.475, 0.121], idle: 'wpn_pk9_fp_idle', fire: 'wpn_pk9_fp_fire', reload: [], reloadArt: ['wpn_pk9_fp_reload_01', 'wpn_pk9_fp_reload_02'], muzzle: [.26, .13], flash: .5 },
-  krait: { size: 1.05, aimScale: 1.015, aim: 'wpn_krait_fp_aim', aimMuzzle: [0.499, 0.107], idle: 'wpn_krait_fp_idle', fire: 'wpn_krait_fp_fire', reload: [], reloadArt: ['wpn_krait_fp_reload_01', 'wpn_krait_fp_reload_02'], muzzle: [.36, .12], flash: 1.15 },
-  rattler: { size: 1.35, aimScale: 0.955, aim: 'wpn_rattler_fp_aim', aimMuzzle: [0.356, 0.164], idle: 'wpn_rattler_fp_idle', fire: 'wpn_rattler_fp_fire', reload: ['wpn_rattler_fp_reload_02'], reloadArt: ['wpn_rattler_fp_reload_01', 'wpn_rattler_fp_reload_02'], muzzle: [.34, .17], flash: .85 },
-  grenade: { idle: 'wpn_grenade_fp_idle', thrown: 'wpn_grenade_fp_throw', reload: [] },
-  fists: { idle: 'wpn_fists_fp_idle', thrown: 'wpn_fists_fp_punch', reload: [], full: true, centre: true },
-  ks7: { size: 1.15, aimScale: 1.32, aim: 'wpn_ks7_fp_aim', aimMuzzle: [0.435, 0.126], idle: 'wpn_ks7_fp_idle', fire: 'wpn_ks7_fp_fire', reload: ['wpn_ks7_fp_reload_01', 'wpn_ks7_fp_reload_02'], muzzle: [.09, .12], flash: 1, full: true },
+  pk9: { size: 1, hipH: 0.75, aimScale: 1.17, aim: 'wpn_pk9_fp_aim', aimMuzzle: [0.475, 0.121], idle: 'wpn_pk9_fp_idle', fire: 'wpn_pk9_fp_fire', reload: [], reloadArt: ['wpn_pk9_fp_reload_01', 'wpn_pk9_fp_reload_02'], muzzle: [.26, .13], flash: .5 },
+  krait: { size: 1, hipH: 0.82, aimScale: 1.19, aim: 'wpn_krait_fp_aim', aimMuzzle: [0.499, 0.107], idle: 'wpn_krait_fp_idle', fire: 'wpn_krait_fp_fire', reload: [], reloadArt: ['wpn_krait_fp_reload_01', 'wpn_krait_fp_reload_02'], muzzle: [.36, .12], flash: 1.15 },
+  rattler: { size: 1, hipH: 0.84, aimScale: 0.9, aim: 'wpn_rattler_fp_aim', aimMuzzle: [0.356, 0.164], idle: 'wpn_rattler_fp_idle', fire: 'wpn_rattler_fp_fire', reload: ['wpn_rattler_fp_reload_02'], reloadArt: ['wpn_rattler_fp_reload_01', 'wpn_rattler_fp_reload_02'], muzzle: [.34, .17], flash: .85 },
+  grenade: { hipH: .68, idle: 'wpn_grenade_fp_idle', thrown: 'wpn_grenade_fp_throw', reload: [] },
+  fists: { hipH: .72, idle: 'wpn_fists_fp_idle', thrown: 'wpn_fists_fp_punch', reload: [], full: true, centre: true },
+  ks7: { size: 1, hipH: 0.7, aimScale: 1.085, aim: 'wpn_ks7_fp_aim', aimMuzzle: [0.435, 0.126], idle: 'wpn_ks7_fp_idle', fire: 'wpn_ks7_fp_fire', reload: ['wpn_ks7_fp_reload_01', 'wpn_ks7_fp_reload_02'], muzzle: [.09, .12], flash: 1, full: true },
 };
 const ICONS = { fists: 'wpn_fists_icon', pk9: 'wpn_pk9_icon', rattler: 'wpn_rattler_icon', ks7: 'wpn_ks7_icon', krait: 'wpn_krait_icon', grenade: 'wpn_grenade_icon' };
 function spriteFor(id) { if (save.opts.sprites === false) return null; const s = SPRITES[id]; return s && artImg(s.idle) ? s : null; }
@@ -2376,15 +2376,18 @@ function drawWeaponSprite(p, w, h) {
   if (vm.wpn !== p.weapon) { vm.wpn = p.weapon; vm.ox = vm.oy = vm.r = vm.vx = vm.vy = vm.vr = 0; }
   const W0 = WEAPONS[p.weapon] || {}, kw = clamp((W0.kick || .04) / .05, .6, 2.6);
   if (p.kick > vm.lastKick + .3) {               // a shot was just fired: kick up, back and twist
-    vm.vy -= 1500 * kw; vm.vx += 260 * kw * (Math.random() < .5 ? .6 : 1); vm.vr -= 2.2 * kw; vm.fireT = .075;
+    // recoil: the weapon is driven back toward you (down/right on screen) and the muzzle flips up
+    vm.vy += 950 * kw; vm.vx += 380 * kw * rand(.3, 1); vm.vr += 3.6 * kw * rand(.8, 1.15); vm.vx += rand(-1, 1) * 120 * kw; vm.fireT = .075;
   }
   vm.lastKick = p.kick; vm.fireT = Math.max(0, vm.fireT - dt);
   const K = 230, C = 24; // stiff, well-damped spring: snappy kick, smooth settle, no wobble
   vm.vx += (-K * vm.ox - C * vm.vx) * dt; vm.vy += (-K * vm.oy - C * vm.vy) * dt; vm.vr += (-K * vm.r - C * vm.vr) * dt;
   vm.ox += vm.vx * dt; vm.oy += vm.vy * dt; vm.r += vm.vr * dt;
   // sway: the weapon trails the view when turning
+  // sway: the weapon lags behind the view by its turn speed (time-based, so it's the same at any frame rate)
   const dyaw = angDiff(vm.yaw, p.yaw), dpit = p.pitch - vm.pitch; vm.yaw = p.yaw; vm.pitch = p.pitch;
-  vm.sx = lerp(vm.sx, clamp(dyaw * 900, -42, 42), Math.min(1, dt * 9)); vm.sy = lerp(vm.sy, clamp(-dpit * 700, -28, 28), Math.min(1, dt * 9));
+  const yawV = dt > 0 ? dyaw / dt : 0, pitV = dt > 0 ? dpit / dt : 0;
+  vm.sx = lerp(vm.sx, clamp(yawV * 9, -34, 34), Math.min(1, dt * 7)); vm.sy = lerp(vm.sy, clamp(-pitV * 7, -22, 22), Math.min(1, dt * 7));
   vm.bobK = lerp(vm.bobK, Math.min(1, p.speedNow / 5), Math.min(1, dt * 8));
   const rt = p.reload > 0 ? 1 - p.reload / p.reloadDur : -1;
   vm.aimK = lerp(vm.aimK, p.aim && rt < 0 && s.aim && artImg(s.aim) ? 1 : 0, Math.min(1, dt * 14));
@@ -2410,7 +2413,8 @@ function drawWeaponSprite(p, w, h) {
       else { puOff = pu < .12 ? pu / .12 * .05 : -Math.sin(clamp((pu - .12) / .68, 0, 1) * Math.PI) * .07; puScale = 1 + Math.sin(clamp((pu - .12) / .68, 0, 1) * Math.PI) * .07; }
     }
     if (s.full && !s.centre) img = fadedLeft(img);
-    const sh = puScale * (s.size || 1) * (s.centre ? Math.min(h * .9, w * .68) : s.full ? Math.min(h * .7, w * .5) : Math.min(h * .62, w * .48)), sw = sh * 4 / 3;
+    // sized so the hands match across weapons (measured from the art) and gun length follows the gun's class
+    const sh = puScale * (s.hipH || .65) * Math.min(h, w * .72), sw = sh * 4 / 3;
     let x = (s.centre ? (w - sw) / 2 : s.full ? w - sw + sw * .06 : w - sw + sw * .1) + bobX + vm.sx + vm.ox;
     let y = h - sh + sh * (s.full ? .1 : .06) + bobY + vm.sy + vm.oy;
     let rRot = 0;
@@ -2425,20 +2429,20 @@ function drawWeaponSprite(p, w, h) {
     x += vm.aimK * sw * .25; y += vm.aimK * sh * .5;                       // drops away as the sights come up
     hx.save(); hx.globalAlpha = 1 - vm.aimK;
     const px = x + sw * .85, py = y + sh;                                   // pivot at the wrist, bottom right
-    hx.translate(px, py); hx.rotate(vm.r * .06 - rRot); hx.translate(-px, -py);
+    hx.translate(px, py); hx.rotate((s.centre ? 0 : vm.r) - rRot); hx.translate(-px, -py);
     hx.filter = light; hx.drawImage(img, x, y, sw, sh); hx.filter = 'none';
     if (s.muzzle && rt < 0 && !painted) flashAt(x + s.muzzle[0] * sw, y + s.muzzle[1] * sh, sh * .32 * s.flash * (silenced ? .6 : 1));
     hx.restore();
   }
   // ---- down the sights ----
   if (vm.aimK > .02 && s.aim && artImg(s.aim)) {
-    const ai = artImg(s.aim), ah = Math.min(h * 1.05, w * .8) * (s.aimScale || 1), aw = ah * 4 / 3;
+    const ai = artImg(s.aim), ah = Math.min(h * 1.05, w * .76) * (s.aimScale || 1), aw = ah * 4 / 3;
     const cx = w / 2 + p.rx * w / 2, cy = h / 2 - p.ry * h / 2;
-    let ax = cx - aw * s.aimMuzzle[0] + vm.ox * .5 + vm.sx * .4 + bobX * .3, ay = cy + h * .015 - ah * s.aimMuzzle[1];
+    let ax = cx - aw * s.aimMuzzle[0] + vm.ox * .3 + vm.sx * .4 + bobX * .3, ay = cy + h * .015 - ah * s.aimMuzzle[1];
     if (ay + ah < h) ay = h - ah;
-    ay += vm.oy * .5 + vm.sy * .4 + bobY * .35 + (1 - vm.aimK) * ah * .45;
+    ay += vm.oy * .35 + vm.sy * .4 + bobY * .35 + (1 - vm.aimK) * ah * .45;
     hx.save(); hx.globalAlpha = vm.aimK;
-    const px = ax + aw * s.aimMuzzle[0], py = ay + ah; hx.translate(px, py); hx.rotate(vm.r * .03); hx.translate(-px, -py);
+    const px = ax + aw * s.aimMuzzle[0], py = ay + ah; hx.translate(px, py); hx.translate(0, -vm.r * ah * .35); hx.translate(-px, -py);   // sights rise with the muzzle flip
     hx.filter = light; hx.drawImage(ai, ax, ay, aw, ah); hx.filter = 'none';
     flashAt(ax + aw * s.aimMuzzle[0], ay + ah * (s.aimMuzzle[1] + .03) - ah * .3 * .05, ah * .3 * (s.flash || 1) * (silenced ? .55 : 1));
     hx.restore();
