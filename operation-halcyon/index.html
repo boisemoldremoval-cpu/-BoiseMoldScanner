@@ -2292,6 +2292,21 @@ function useAction() {
 }
 
 // ---------- touch ----------
+// Look: about 0.08-0.15 degrees per pixel dragged (slow drags are finer for aiming, quick flicks turn further).
+// The Options "Look speed" slider scales this as well.
+function touchLook(dx, dy) {
+  const sp = Math.hypot(dx, dy), acc = clamp(.6 + sp / 28, .6, 1.15);
+  const aimK = G.player && G.player.aim ? .6 : 1;
+  look(dx * acc * aimK, dy * acc * aimK * .85, .00225);
+}
+// Stick: small dead zone, gentle curve so a light push is a walk and a full push is a run.
+function stickTo(dx, dy) {
+  const R = 60, d = Math.hypot(dx, dy), k = d > R ? R / d : 1; dx *= k; dy *= k;
+  $('#knob').style.transform = `translate(${dx}px,${dy}px)`;
+  const m = Math.min(1, d / R), dz = .18, mag = m < dz ? 0 : Math.pow((m - dz) / (1 - dz), 1.6);
+  const n = d > 0 ? mag / Math.max(1e-6, Math.min(d, R) / R) : 0;
+  touch.mx = dx / R * n; touch.mz = -dy / R * n;
+}
 function setupTouch() {
   touchMode = true; $('#touch').hidden = false;
   const stick = $('#stick'), knob = $('#knob'); let sid = null, sx = 0, sy = 0;
@@ -2299,11 +2314,11 @@ function setupTouch() {
   // a thumb anywhere on the left side moves too: the stick jumps to it
   const leftPad = document.createElement('div'); leftPad.style.cssText = 'position:absolute;left:0;top:15%;width:38%;height:85%;pointer-events:auto;touch-action:none'; $('#touch').insertBefore(leftPad, stick);
   leftPad.addEventListener('touchstart', e => { if (sid != null) return; const t = e.changedTouches[0]; sid = t.identifier; const r = stick.getBoundingClientRect(); sx = r.left + r.width / 2; sy = r.top + r.height / 2;
-    const dx = clamp(t.clientX - sx, -55, 55), dy = clamp(t.clientY - sy, -55, 55); knob.style.transform = `translate(${dx}px,${dy}px)`; touch.mx = dx / 55; touch.mz = -dy / 55; AU.init(); goFull(); e.preventDefault(); }, { passive: false });
+    stickTo(t.clientX - sx, t.clientY - sy); AU.init(); goFull(); e.preventDefault(); }, { passive: false });
   addEventListener('touchmove', e => {
     for (const t of e.changedTouches) {
-      if (t.identifier === sid) { const dx = clamp(t.clientX - sx, -55, 55), dy = clamp(t.clientY - sy, -55, 55); knob.style.transform = `translate(${dx}px,${dy}px)`; touch.mx = dx / 55; touch.mz = -dy / 55; }
-      if (t.identifier === lid || t.identifier === fid) { const k = t.identifier === fid ? fx : null; const ox = k ? k.x : lx, oy = k ? k.y : ly; look((t.clientX - ox) * 2.2, (t.clientY - oy) * 2.2, .0022); if (k) { k.x = t.clientX; k.y = t.clientY; } else { lx = t.clientX; ly = t.clientY; } }
+      if (t.identifier === sid) { stickTo(t.clientX - sx, t.clientY - sy); }
+      if (t.identifier === lid || t.identifier === fid) { const k = t.identifier === fid ? fx : null; const ox = k ? k.x : lx, oy = k ? k.y : ly; touchLook(t.clientX - ox, t.clientY - oy); if (k) { k.x = t.clientX; k.y = t.clientY; } else { lx = t.clientX; ly = t.clientY; } }
     }
   }, { passive: false });
   const endT = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; touch.mx = touch.mz = 0; knob.style.transform = ''; } if (t.identifier === lid) lid = null; if (t.identifier === fid) { fid = null; touch.fire = false; $('#tFire').classList.remove('on'); } } };
