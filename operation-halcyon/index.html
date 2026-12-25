@@ -2302,9 +2302,9 @@ function setViewModel(id) {
   vmFlash.parent && vmFlash.parent.remove(vmFlash); vmCur.userData.muzzle.add(vmFlash);
 }
 const SPRITES = {
-  pk9: { size: 1, aimScale: 1.14, aim: 'wpn_pk9_fp_aim', aimMuzzle: [0.475, 0.121], idle: 'wpn_pk9_fp_idle', fire: 'wpn_pk9_fp_fire', reload: ['wpn_pk9_fp_reload_01', 'wpn_pk9_fp_reload_02'], muzzle: [.26, .13], flash: .5 },
-  krait: { size: 1.05, aimScale: 1.015, aim: 'wpn_krait_fp_aim', aimMuzzle: [0.499, 0.107], idle: 'wpn_krait_fp_idle', fire: 'wpn_krait_fp_fire', reload: ['wpn_krait_fp_reload_01', 'wpn_krait_fp_reload_02'], muzzle: [.36, .12], flash: 1.15 },
-  rattler: { size: 1.35, aimScale: 0.955, aim: 'wpn_rattler_fp_aim', aimMuzzle: [0.356, 0.164], idle: 'wpn_rattler_fp_idle', fire: 'wpn_rattler_fp_fire', reload: ['wpn_rattler_fp_reload_01', 'wpn_rattler_fp_reload_02'], muzzle: [.34, .17], flash: .85 },
+  pk9: { size: 1, aimScale: 1.14, aim: 'wpn_pk9_fp_aim', aimMuzzle: [0.475, 0.121], idle: 'wpn_pk9_fp_idle', fire: 'wpn_pk9_fp_fire', reload: [], reloadArt: ['wpn_pk9_fp_reload_01', 'wpn_pk9_fp_reload_02'], muzzle: [.26, .13], flash: .5 },
+  krait: { size: 1.05, aimScale: 1.015, aim: 'wpn_krait_fp_aim', aimMuzzle: [0.499, 0.107], idle: 'wpn_krait_fp_idle', fire: 'wpn_krait_fp_fire', reload: [], reloadArt: ['wpn_krait_fp_reload_01', 'wpn_krait_fp_reload_02'], muzzle: [.36, .12], flash: 1.15 },
+  rattler: { size: 1.35, aimScale: 0.955, aim: 'wpn_rattler_fp_aim', aimMuzzle: [0.356, 0.164], idle: 'wpn_rattler_fp_idle', fire: 'wpn_rattler_fp_fire', reload: ['wpn_rattler_fp_reload_02'], reloadArt: ['wpn_rattler_fp_reload_01', 'wpn_rattler_fp_reload_02'], muzzle: [.34, .17], flash: .85 },
   grenade: { idle: 'wpn_grenade_fp_idle', thrown: 'wpn_grenade_fp_throw', reload: [] },
   fists: { idle: 'wpn_fists_fp_idle', thrown: 'wpn_fists_fp_punch', reload: [], full: true, centre: true },
   ks7: { size: 1.15, aimScale: 1.32, aim: 'wpn_ks7_fp_aim', aimMuzzle: [0.435, 0.126], idle: 'wpn_ks7_fp_idle', fire: 'wpn_ks7_fp_fire', reload: ['wpn_ks7_fp_reload_01', 'wpn_ks7_fp_reload_02'], muzzle: [.09, .12], flash: 1, full: true },
@@ -2348,7 +2348,9 @@ function drawWeaponSprite(p, w, h) {
   // ---- hip frame ----
   if (vm.aimK < .98) {
     let img = artImg(s.idle), painted = false;
-    if (rt >= 0 && s.reload.length) img = artImg(s.reload[Math.min(s.reload.length - 1, Math.floor(rt * s.reload.length))]) || img;
+    // matching painted frames play in the middle of the reload (KS-7: both; Rattler: the magazine-in frame)
+    if (rt >= 0 && s.reload.length) { const n = s.reload.length, mid = clamp((rt - .18) / .64, 0, .999);
+      if (rt > .18 && rt < .82) img = artImg(s.reload[n === 1 ? 0 : Math.floor(mid * n)]) || img; }
     // the painted firing frame, when it matches the idle pose (the PK-9's doesn't, so it recoils from idle instead)
     if (rt < 0 && vm.fireT > 0 && s.fire && artImg(s.fire) && s.fire !== 'wpn_pk9_fp_fire') { img = artImg(s.fire); painted = true; }
     if (s.thrown && p.punchT > 0) img = artImg(s.thrown) || img;
@@ -2356,22 +2358,29 @@ function drawWeaponSprite(p, w, h) {
     const sh = (s.size || 1) * (s.centre ? Math.min(h * .95, w * .72) : s.full ? Math.min(h * .8, w * .64) : Math.min(h * .72, w * .58)), sw = sh * 4 / 3;
     let x = (s.centre ? (w - sw) / 2 : s.full ? w - sw + sw * .06 : w - sw + sw * .1) + bobX + vm.sx + vm.ox;
     let y = h - sh + sh * (s.full ? .1 : .06) + bobY + vm.sy + vm.oy;
-    if (rt >= 0 && s.reload.length < 2) y += Math.sin(rt * Math.PI) * sh * .14;
+    let rRot = 0;
+    if (rt >= 0) { // ease down, hold low with a small jolt as the magazine seats, ease back up
+      const dn = s.reload.length > 1 ? .08 : .2, e = t => t * t * (3 - 2 * t);
+      const k = rt < .2 ? e(rt / .2) : rt > .8 ? e((1 - rt) / .2) : 1;
+      const jolt = rt > .62 && rt < .72 ? Math.sin((rt - .62) / .1 * Math.PI) * .03 : 0;
+      y += (k * dn - jolt) * sh; x -= k * dn * .3 * sw; rRot = -k * (s.reload.length > 1 ? .04 : .2);   // muzzle tips up, magazine well turns toward you
+    }
     if (p.switchT > 0) y += p.switchT * sh * 1.2;
     x += vm.aimK * sw * .25; y += vm.aimK * sh * .5;                       // drops away as the sights come up
     hx.save(); hx.globalAlpha = 1 - vm.aimK;
     const px = x + sw * .85, py = y + sh;                                   // pivot at the wrist, bottom right
-    hx.translate(px, py); hx.rotate(vm.r * .06); hx.translate(-px, -py);
+    hx.translate(px, py); hx.rotate(vm.r * .06 - rRot); hx.translate(-px, -py);
     hx.filter = light; hx.drawImage(img, x, y, sw, sh); hx.filter = 'none';
     if (s.muzzle && rt < 0 && !painted) flashAt(x + s.muzzle[0] * sw, y + s.muzzle[1] * sh, sh * .32 * s.flash * (silenced ? .6 : 1));
     hx.restore();
   }
   // ---- down the sights ----
   if (vm.aimK > .02 && s.aim && artImg(s.aim)) {
-    const ai = artImg(s.aim), ah = h * .66 * (s.aimScale || 1) * (s.size || 1), aw = ah * 4 / 3;
+    const ai = artImg(s.aim), ah = Math.min(h * 1.05, w * .8) * (s.aimScale || 1), aw = ah * 4 / 3;
     const cx = w / 2 + p.rx * w / 2, cy = h / 2 - p.ry * h / 2;
-    let ax = cx - aw * s.aimMuzzle[0] + vm.ox * .5 + vm.sx * .4 + bobX * .3, ay = cy + h * .05 - ah * s.aimMuzzle[1];
-    ay = Math.max(ay, h - ah) + vm.oy * .5 + vm.sy * .4 + bobY * .35 + (1 - vm.aimK) * ah * .45;
+    let ax = cx - aw * s.aimMuzzle[0] + vm.ox * .5 + vm.sx * .4 + bobX * .3, ay = cy + h * .015 - ah * s.aimMuzzle[1];
+    if (ay + ah < h) ay = h - ah;
+    ay += vm.oy * .5 + vm.sy * .4 + bobY * .35 + (1 - vm.aimK) * ah * .45;
     hx.save(); hx.globalAlpha = vm.aimK;
     const px = ax + aw * s.aimMuzzle[0], py = ay + ah; hx.translate(px, py); hx.rotate(vm.r * .03); hx.translate(-px, -py);
     hx.filter = light; hx.drawImage(ai, ax, ay, aw, ah); hx.filter = 'none';
@@ -2966,7 +2975,7 @@ resize();
 titleScreen();
 requestAnimationFrame(frame);
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
