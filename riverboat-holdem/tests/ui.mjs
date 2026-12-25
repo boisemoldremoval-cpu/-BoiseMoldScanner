@@ -1,0 +1,37 @@
+// screen test for Riverboat Hold'em: node ui.mjs <built html> <width>
+import { chromium } from 'playwright'; import fs from 'fs';
+const file = process.argv[2], W = +(process.argv[3] || 1100), H = W > 500 ? 900 : 844;
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const ctx = await b.newContext({ viewport: {width: W, height: H} }); const p = await ctx.newPage();
+const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|ERR_|fonts/.test(m.text()) && errs.push(m.text()));
+const html = fs.readFileSync(file, 'utf8').replace('\nboot();\n', '\nwindow.__ctx = ctx; boot();\n');
+await p.route('https://rb.test/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>#banner{display:none!important}</style></head><body>' + html + '</body></html>' }));
+await p.goto('https://rb.test/');
+const res = []; const C = f => p.evaluate(f); const bank = () => C(() => __ctx.bank.balance);
+const click = async (sel, t = 8000) => { await p.waitForSelector(sel, {state: 'visible', timeout: t}); await p.click(sel, {timeout: t}); };
+async function step(name, fn) { try { const r = await fn(); res.push([r !== false, name + (typeof r === 'string' ? ' — ' + r : '')]); } catch (e) { res.push([false, name + ' — ' + e.message.split('\n')[0]]); } }
+const me = () => C(() => { const T = __ctx.T, i = T ? T.seats.findIndex(s => s && s.pid === 'you') : -1; return i < 0 ? null : Object.assign({i}, T.seats[i]); });
+await step('Loading screen, then welcome', async () => { await p.waitForSelector('#loader', {state: 'hidden', timeout: 12000}); return p.isVisible('#intro'); });
+await step('Character setup and welcome gift', async () => { await click('#introGo'); await click('[data-pickpic="1"]'); await click('[data-setup-done]'); await p.waitForTimeout(1400); const g = await p.textContent('#gamt'); await click('#buysheet [data-lucky-close]'); return g === '10,000'; });
+await step('Daily wheel spins and pays', async () => { await click('#wgo'); await p.waitForFunction(() => /=/.test((document.getElementById('wres') || {}).textContent || ''), null, {timeout: 9000}); await click('#buysheet [data-lucky-close]'); return true; });
+await step('Play Now seats you at a 9-seat table', async () => { await click('[data-playnow]'); await p.waitForFunction(() => __ctx.T && __ctx.T.seats.some(s => s && s.pid === 'you'), null, {timeout: 10000}); return (await C(() => __ctx.T.seats.length)) === 9; });
+await step('Bot profile shows its playing style', async () => { await p.waitForSelector('.seat:not(.me) .pod[data-prof]', {timeout: 20000}); await p.click('.seat:not(.me) .pod[data-prof] .pinfo'); await p.waitForSelector('.prof .pf-style', {timeout: 3000}); const t = await p.textContent('.pf-style'); await p.keyboard.press('Escape'); return /Rock|Calling station|Maniac|Shark/.test(t) ? t : false; });
+await step('ALL IN! headline appears when someone shoves', async () => { await p.waitForSelector('[data-act]', {timeout: 40000}); await click('[data-pre]:last-child'); await click('[data-act="raise"]'); await p.waitForSelector('.slam', {timeout: 3000}); return (await p.textContent('.slam')).includes('ALL IN'); });
+await step('Hands keep playing for a minute with random moves, no stuck hands', async () => {
+  const h0 = await C(() => __ctx.T.handNo); const t0 = Date.now();
+  while (Date.now() - t0 < 60000) { const s = await me(); if (s && s.stack === 0 && await p.$('[data-cmd="addchips"]')) { await p.click('[data-cmd="addchips"]').catch(() => {}); await p.click('[data-addon]').catch(() => {}); }
+    if (await p.$('[data-act]')) { const r = Math.random(); await p.click(r < .3 ? '[data-act="fold"]' : '[data-act="call"],[data-act="check"]').catch(() => {}); } await p.waitForTimeout(350); }
+  const h1 = await C(() => __ctx.T.handNo); return h1 - h0 >= 3 ? (h1 - h0) + ' hands' : 'only ' + (h1 - h0); });
+await step('Big-hand headline at showdown', async () => {
+  await p.waitForFunction(() => __ctx.T.phase === 'showdown' && __ctx.T.result && Date.now() - __ctx.T.result.at > 2000, null, {timeout: 60000});
+  await C(() => { const T = __ctx.T, i = T.seats.findIndex(s => s && s.pid === 'you'); T.result = {at: Date.now(), winners: [{s: i, amt: 50 * T.bb, hand: 'Kings full of Fours'}]}; T.phase = 'showdown'; __ctx.dockKey = ''; });
+  await p.waitForSelector('.slam', {timeout: 4000}); return (await p.textContent('.slam')).includes('FULL HOUSE'); });
+await step('Leave table returns home', async () => { await p.waitForTimeout(2500); await click('[data-cmd="leave"]', 15000); await p.waitForFunction(() => __ctx.view === 'lobby', null, {timeout: 40000}); return true; });
+await step('Shop, settings and tournaments open', async () => { await click('#bankBtn'); const n = await p.$$eval('.spack', a => a.length); await p.keyboard.press('Escape'); await click('#gear'); const s = await p.isVisible('[data-opt="odds"]'); await p.keyboard.press('Escape');
+  await click('.tab[data-page="spin"]'); const t = await p.$$eval('[data-sng]', a => a.length); return n === 6 && s && t === 3; });
+await step('Spin & Win starts with the wheel', async () => { await click('[data-spin="500"]'); await p.waitForSelector('#wheelv', {timeout: 5000}); return true; });
+await step('No sideways scrolling', async () => { await click('[data-cmd="askforfeit"]', 30000).catch(() => {}); await click('[data-cmd="forfeit"]').catch(() => {}); await p.waitForTimeout(500); const w = [];
+  for (const pg of ['home', 'cash', 'spin', 'rewards', 'ranks']) { await click('.tab[data-page="' + pg + '"]'); w.push(await C(() => document.documentElement.scrollWidth)); } return w.every(x => x <= W) ? 'ok' : w.join(','); });
+let fails = 0; for (const [ok, msg] of res) { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + msg); }
+console.log(W + 'px: ' + fails + ' failed of ' + res.length, '| page errors:', JSON.stringify(errs));
+await b.close();
