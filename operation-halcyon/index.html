@@ -2045,7 +2045,7 @@ function animate(a, dt) {
     [rA, rZ] = ps[0]; fr = ps[1]; if (ps[2]) { [lA, lZ] = ps[2]; fl = ps[3]; }
     if (a.pose === 'run' && !a.longGun) rA += sw * .2;
   }
-  if (a.pose === 'cower') { rA = lA = -2.9; rZ = -.1; lZ = .1; fr = fl = -.5; }
+  if (a.pose === 'cower') { rA = lA = -2.45; rZ = -.45; lZ = .45; fr = fl = -1.95; }   // forearms over the head
   P.armL.rotation.x = lerp(P.armL.rotation.x, lA, k); P.armR.rotation.x = lerp(P.armR.rotation.x, rA, k);
   P.armL.rotation.z = lerp(P.armL.rotation.z, lZ - (a.armSpread || 0), k); P.armR.rotation.z = lerp(P.armR.rotation.z, rZ + (a.armSpread || 0), k);
   if (P.shinL) {
@@ -2057,27 +2057,71 @@ function animate(a, dt) {
   const rec = a.flashT > 0 ? 1 : 0; a.recoilK = lerp(a.recoilK || 0, rec, Math.min(1, dt * (rec ? 40 : 10)));
   P.armR.rotation.x -= a.recoilK * (a.gun === 'krait' ? .32 : a.longGun ? .12 : .2);
   if (a.longGun || a.gun === 'krait') P.armL.rotation.x -= a.recoilK * .1;
-  P.upper.rotation.x = -a.flinch * 1.3 + (a.posture || 0) + (a.gaitLean || 0) - a.recoilK * .06;
+  // hit reaction: eased snap back (no single-frame jump) that springs back as the flinch wears off
+  a.flinchV = lerp(a.flinchV || 0, a.flinch / .35, Math.min(1, dt * (a.flinch > (a.flinchV || 0) * .35 ? 30 : 9)));
+  const fv = a.flinchV;
+  P.upper.rotation.x = -fv * .42 + (a.posture || 0) + (a.gaitLean || 0) - a.recoilK * .06;
+  P.head.rotation.x = -fv * .25;
+  if (fv > .01 && P.shinL) { P.shinL.rotation.x += fv * .25; P.shinR.rotation.x += fv * .2; P.legL.rotation.x -= fv * .12; P.legR.rotation.x -= fv * .1; a.gaitBob = (a.gaitBob || 0) - fv * .03; }
   P.upper.rotation.y = (a.gaitTwist || 0) * .7 * (a.pose === 'aim' ? .25 : 1);   // shoulders counter-rotate with the stride
-  P.upper.rotation.z = a.flinch * (a.flinchSide || 1) * .8;
-  if (a.pose === 'cower') P.upper.rotation.x = .25;
+  P.upper.rotation.z = fv * (a.flinchSide || 1) * .22;
+  if (a.pose === 'cower') {   // crouched low, head down, feet kept under the hips
+    a.cowerK = lerp(a.cowerK || 0, 1, Math.min(1, dt * 6)); const c = a.cowerK;
+    P.legL.rotation.x = lerp(P.legL.rotation.x, -1.0 * c, k); P.legR.rotation.x = lerp(P.legR.rotation.x, -.85 * c, k);
+    if (P.shinL) { P.shinL.rotation.x = lerp(P.shinL.rotation.x, 1.9 * c, k); P.shinR.rotation.x = lerp(P.shinR.rotation.x, 1.7 * c, k); }
+    a.gaitBob = -.37 * c; P.upper.rotation.x = .55 * c; P.head.rotation.x = .3 * c;
+  } else a.cowerK = 0;
 }
 function updateDeath(a, dt) {
   if (a.shadow) { const k = Math.min(1, a.deathT / 1.1); const f = new V3(0, 1, 0).applyEuler(a.group.rotation);
     a.shadow.position.set(a.group.position.x + f.x * .9 * k, .025, a.group.position.z + f.z * .9 * k); a.shadow.scale.set(.8 + .3 * k, .8 + 1.2 * k, 1); a.shadow.rotation.z = -a.group.rotation.y; }
   a.deathT += dt; const t = a.deathT; if (t > 3) return;
-  const g = a.group, P = a.parts; const k = Math.min(1, t / 1.0), e = k * k * (3 - 2 * k);
-  const flail = Math.sin(t * 18) * (1 - k);
-  P.armL.rotation.z = -1.2 * e + flail * .5; P.armR.rotation.z = 1.2 * e - flail * .5;
+  const g = a.group, P = a.parts, ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, fall = x => { x = clamp(x, 0, 1); return x * x; };
+  if (!a.death0) a.death0 = { tl: P.legL.rotation.x, tr: P.legR.rotation.x, sl: P.shinL ? P.shinL.rotation.x : 0, sr: P.shinR ? P.shinR.rotation.x : 0, up: P.upper.rotation.x };
+  const D0 = a.death0, mix = (from, to, k) => from + (to - from) * k;
+  // legs: blend from wherever the stride left them to the death pose (no frozen mid-stride splits)
+  const legs = (tl, tr, sl, sr, k) => { P.legL.rotation.x = mix(D0.tl, tl, k); P.legR.rotation.x = mix(D0.tr, tr, k);
+    if (P.shinL) { P.shinL.rotation.x = mix(D0.sl, sl, k); P.shinR.rotation.x = mix(D0.sr, sr, k); } };
+  const flail = Math.sin(t * 16) * Math.max(0, 1 - t / .7);
+  const land = t2 => t2 > 0 && t2 < .25 ? Math.sin(t2 / .25 * Math.PI) * .06 : 0;   // small bounce as the body hits the floor
+  P.upper.rotation.y = 0; P.upper.rotation.z = 0; P.head.rotation.y *= .9;
   switch (a.deathType) {
-    case 'back': g.rotation.x = -e * 1.5; P.armL.rotation.x = -2.4 * e; P.armR.rotation.x = -2.6 * e; break;
-    case 'forward': g.rotation.x = e * 1.5; P.armL.rotation.x = -2.8 * e; P.armR.rotation.x = -2.8 * e; break;
-    case 'spin': { const k2 = Math.min(1, t / 1.3); g.rotation.y = a.heading + a.deathSpin * (1 - Math.pow(1 - k2, 2)); g.rotation.z = (k2 > .45 ? (k2 - .45) / .55 : 0) * 1.5 * Math.sign(a.deathSpin); break; }
-    case 'crumple': { const k1 = Math.min(1, t / .45); P.legL.rotation.x = 1.4 * k1; P.legR.rotation.x = 1.2 * k1; g.position.y = -.42 * k1; P.upper.rotation.x = .5 * k1;
-      const k3 = clamp((t - .45) / .6, 0, 1); g.rotation.x = k3 * k3 * 1.45; return; }
-    case 'blast': g.rotation.x = -e * 1.55; if (t < .5) { a.pos.addScaledVector(a.blastV, dt * (1 - t / .5)); collide(a.pos, .3, false); g.position.x = a.pos.x; g.position.z = a.pos.z; } break;
+    case 'back': {   // knees give, then the body topples backwards, arms thrown up
+      const kb = ease(t / .25), kf = fall((t - .12) / .6);
+      legs(-.25 * (1 - kf) - .1 * kf, -.1 * (1 - kf) - .05 * kf, .55 * (1 - kf) + .15 * kf, .35 * (1 - kf) + .1 * kf, kb);
+      g.rotation.x = -kf * 1.52 + land(t - .72); g.position.y = -.08 * kb * (1 - kf) + .11 * kf;
+      P.armL.rotation.x = -2.5 * ease(t / .5); P.armR.rotation.x = -2.7 * ease(t / .5);
+      P.armL.rotation.z = -.9 * ease(t / .5) + flail * .4; P.armR.rotation.z = .9 * ease(t / .5) - flail * .4;
+      P.upper.rotation.x = mix(D0.up, -.15, kb); break; }
+    case 'forward': {   // doubles over, knees fold, falls face down with arms out in front
+      const kb = ease(t / .3), kf = fall((t - .2) / .6);
+      legs(-.55 * (1 - kf) + .05 * kf, -.4 * (1 - kf) + .1 * kf, .95 * (1 - kf) + .2 * kf, .8 * (1 - kf) + .25 * kf, kb);
+      g.rotation.x = kf * 1.5 - land(t - .8); g.position.y = -.14 * kb * (1 - kf) + .11 * kf;
+      P.upper.rotation.x = mix(D0.up, .45, kb) * (1 - kf * .8);
+      P.armL.rotation.x = -.6 - 2.1 * ease((t - .3) / .5); P.armR.rotation.x = -.6 - 2.2 * ease((t - .3) / .5);
+      P.armL.rotation.z = -.25 + flail * .3; P.armR.rotation.z = .25 - flail * .3; break; }
+    case 'spin': {   // spun round by the hit, legs buckle, drops sideways
+      const k2 = ease(t / 1.1), kd = fall((t - .45) / .6), kb = ease(t / .4);
+      g.rotation.y = a.heading + a.deathSpin * (1 - Math.pow(1 - clamp(t / 1.1, 0, 1), 2));
+      legs(-.3, .1, .7, .3, kb); g.rotation.z = kd * 1.5 * Math.sign(a.deathSpin) - land(t - 1.05) * Math.sign(a.deathSpin);
+      g.position.y = -.1 * kb * (1 - kd) + .12 * kd;
+      P.armL.rotation.z = -1.3 * k2 + flail * .5; P.armR.rotation.z = 1.3 * k2 - flail * .5; P.armL.rotation.x = -.5 * k2; P.armR.rotation.x = -.8 * k2;
+      P.upper.rotation.x = mix(D0.up, .2, kb); break; }
+    case 'crumple': {   // knees fold to the floor, slumps, then tips forward onto the face
+      const kk = ease(t / .45), kf = fall((t - .6) / .55);
+      legs(-.15 * (1 - kf), -.05 * (1 - kf), 1.55 * (1 - kf) + .25 * kf, 1.5 * (1 - kf) + .3 * kf, kk);
+      g.position.y = -.43 * kk * (1 - kf) + .11 * kf;
+      g.rotation.x = kf * 1.5 - land(t - 1.15);
+      P.upper.rotation.x = mix(D0.up, .45, kk) * (1 - kf);
+      P.armL.rotation.x = mix(0, -.25, kk) - 2.3 * ease((t - .7) / .45); P.armR.rotation.x = mix(0, -.15, kk) - 2.3 * ease((t - .7) / .45);
+      P.armL.rotation.z = -.15; P.armR.rotation.z = .15; break; }
+    case 'blast': {   // thrown back off the feet, limbs flung out, lands flat
+      const kf = ease(t / .55);
+      legs(-.6 * (1 - kf) - .05 * kf, -.2 * (1 - kf) - .1 * kf, .9 * (1 - kf) + .1 * kf, .4 * (1 - kf) + .15 * kf, ease(t / .2));
+      g.rotation.x = -kf * 1.55 + land(t - .55); g.position.y = Math.sin(clamp(t / .55, 0, 1) * Math.PI) * .35 + .11 * kf;
+      P.armL.rotation.x = -2.6 * kf; P.armR.rotation.x = -2.4 * kf; P.armL.rotation.z = -1.2 * kf + flail * .5; P.armR.rotation.z = 1.2 * kf - flail * .5;
+      if (t < .5) { a.pos.addScaledVector(a.blastV, dt * (1 - t / .5)); collide(a.pos, .3, false); g.position.x = a.pos.x; g.position.z = a.pos.z; } break; }
   }
-  g.position.y = .12 * e;
 }
 
 // =====================================================================
@@ -2353,9 +2397,16 @@ function drawWeaponSprite(p, w, h) {
       if (rt > .18 && rt < .82) img = artImg(s.reload[n === 1 ? 0 : Math.floor(mid * n)]) || img; }
     // the painted firing frame, when it matches the idle pose (the PK-9's doesn't, so it recoils from idle instead)
     if (rt < 0 && vm.fireT > 0 && s.fire && artImg(s.fire) && s.fire !== 'wpn_pk9_fp_fire') { img = artImg(s.fire); painted = true; }
-    if (s.thrown && p.punchT > 0) img = artImg(s.thrown) || img;
+    // punch / throw: wind up, swap to the strike frame at speed, then recover
+    let pu = -1, puOff = 0, puScale = 1;
+    if (s.thrown && p.punchT > 0) { const dur = p.weapon === 'grenade' ? .35 : .25; pu = 1 - p.punchT / dur;
+      const strike = p.weapon === 'grenade' ? pu > .3 && pu < .85 : pu > .12 && pu < .8;
+      if (strike) img = artImg(s.thrown) || img;
+      if (p.weapon === 'grenade') puOff = pu < .3 ? Math.sin(pu / .3 * Math.PI / 2) * .14 : (1 - Math.sin(clamp((pu - .3) / .55, 0, 1) * Math.PI / 2)) * .14 - Math.sin(clamp((pu - .3) / .55, 0, 1) * Math.PI) * .08;
+      else { puOff = pu < .12 ? pu / .12 * .05 : -Math.sin(clamp((pu - .12) / .68, 0, 1) * Math.PI) * .07; puScale = 1 + Math.sin(clamp((pu - .12) / .68, 0, 1) * Math.PI) * .07; }
+    }
     if (s.full && !s.centre) img = fadedLeft(img);
-    const sh = (s.size || 1) * (s.centre ? Math.min(h * .95, w * .72) : s.full ? Math.min(h * .8, w * .64) : Math.min(h * .72, w * .58)), sw = sh * 4 / 3;
+    const sh = puScale * (s.size || 1) * (s.centre ? Math.min(h * .95, w * .72) : s.full ? Math.min(h * .8, w * .64) : Math.min(h * .72, w * .58)), sw = sh * 4 / 3;
     let x = (s.centre ? (w - sw) / 2 : s.full ? w - sw + sw * .06 : w - sw + sw * .1) + bobX + vm.sx + vm.ox;
     let y = h - sh + sh * (s.full ? .1 : .06) + bobY + vm.sy + vm.oy;
     let rRot = 0;
@@ -2365,7 +2416,8 @@ function drawWeaponSprite(p, w, h) {
       const jolt = rt > .62 && rt < .72 ? Math.sin((rt - .62) / .1 * Math.PI) * .03 : 0;
       y += (k * dn - jolt) * sh; x -= k * dn * .3 * sw; rRot = -k * (s.reload.length > 1 ? .04 : .2);   // muzzle tips up, magazine well turns toward you
     }
-    if (p.switchT > 0) y += p.switchT * sh * 1.2;
+    if (p.switchT > 0) y += Math.pow(p.switchT / .35, 1.6) * sh * .9;   // raises with an ease-out
+    y += puOff * sh;
     x += vm.aimK * sw * .25; y += vm.aimK * sh * .5;                       // drops away as the sights come up
     hx.save(); hx.globalAlpha = 1 - vm.aimK;
     const px = x + sw * .85, py = y + sh;                                   // pivot at the wrist, bottom right
@@ -2975,7 +3027,7 @@ resize();
 titleScreen();
 requestAnimationFrame(frame);
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { updateDeath, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
