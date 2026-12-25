@@ -276,7 +276,9 @@ function styleOf(name) { let h = 7; for (const c of String(name)) h = (h * 31 + 
 function botMove(T, P, i) {
   const s = T.seats[i], toCall = Math.min(T.curBet - s.bet, s.stack), pot = potOf(T);
   const L = live(T), opp = Math.max(1, Math.min(4, L.length - 1));
-  const eq = equity(P.holes[i], T.board, opp, 360), r = Math.random(), sty = styleOf(s.bot), t = sty.tight;
+  // the same hand on the same street against the same field: reuse the estimate, so bots never stall the screen
+  P.eqMemo = P.eqMemo || {}; const ek = i + ":" + T.board.length + ":" + opp;
+  const eq = P.eqMemo[ek] ?? (P.eqMemo[ek] = equity(P.holes[i], T.board, opp, 220)), r = Math.random(), sty = styleOf(s.bot), t = sty.tight;
   const strength = eq * (opp + 1);              // above 1 = better than an average hand against this many opponents
   const late = i === T.button;
   const odds = toCall / (pot + toCall || 1);

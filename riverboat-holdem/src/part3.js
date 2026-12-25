@@ -1012,7 +1012,8 @@ function fly(from, to, n, delay) {
     el.innerHTML = '<span class="chipi" style="--img:var(--ct-' + DENOMS[(k + 1) % 5][0] + ')"></span>';
     el.style.left = (from.x + (Math.random() - .5) * 2) + "%"; el.style.top = (from.y + (Math.random() - .5) * 2) + "%";
     fx.appendChild(el);
-    setTimeout(() => { el.style.left = (to.x + (Math.random() - .5) * 2) + "%"; el.style.top = (to.y + (Math.random() - .5) * 2) + "%"; el.style.opacity = "0"; }, 30 + (delay || 0) + k * 40);
+    const dx = (to.x - from.x + (Math.random() - .5) * 2) / 100 * fx.clientWidth, dy = (to.y - from.y + (Math.random() - .5) * 2) / 100 * fx.clientHeight;
+    setTimeout(() => { el.style.transform = "translate(calc(-50% + " + dx.toFixed(1) + "px), calc(-50% + " + dy.toFixed(1) + "px))"; el.style.opacity = "0"; }, 30 + (delay || 0) + k * 40);
     setTimeout(() => el.remove(), 900 + (delay || 0) + k * 40);
   }
 }
@@ -1448,12 +1449,23 @@ function endSpin() { detach(); $("navTable").hidden = true; setView("lobby"); }
 let renderTimer = null;
 function scheduleRender(ms) { if (renderTimer) return; renderTimer = setTimeout(() => { renderTimer = null; render(); }, ms); }
 
+// the hand history only redraws while it is on screen, so it never slows the table
+ctx.logVis = true;
+if (window.IntersectionObserver) new IntersectionObserver(es => { ctx.logVis = es[0].isIntersecting; if (ctx.logVis && ctx.T && ctx.view === "table") { ctx.logKey = ""; renderLog(); } }).observe($("log"));
 function renderLog() {
+  if (!ctx.logVis) return;
   const T = ctx.T; const key = (T.logN || T.log.length) + ":" + (T.log[T.log.length - 1] || {}).t + ":" + Object.keys(ctx.names).length;
   if (key === ctx.logKey) return; ctx.logKey = key;
-  const items = T.log.slice(-40).map(l => l.t.startsWith("#") ? '<li class="hd">' + esc(l.t.slice(1)) + "</li>" :
-    "<li>" + (l.p ? "<b>" + esc(nameOf(l.p)) + "</b> " : "") + esc(l.p === ctx.me ? youText(l.t) : l.t) + "</li>");
-  const el = $("log"); el.innerHTML = items.join("") || "<li>No hands played yet.</li>"; el.scrollTop = el.scrollHeight;
+  const li = l => l.t.startsWith("#") ? '<li class="hd">' + esc(l.t.slice(1)) + "</li>" :
+    "<li>" + (l.p ? "<b>" + esc(nameOf(l.p)) + "</b> " : "") + esc(l.p === ctx.me ? youText(l.t) : l.t) + "</li>";
+  const el = $("log"), n = T.logN || T.log.length, base = T.id + ":" + Object.keys(ctx.names).length, add = n - (ctx.logN || 0);
+  // usually only a line or two is new: add those instead of rebuilding the whole list
+  if (ctx.logBase === base && add > 0 && add <= Math.min(10, T.log.length) && el.children.length) {
+    el.insertAdjacentHTML("beforeend", T.log.slice(-add).map(li).join(""));
+    while (el.children.length > 40) el.firstElementChild.remove();
+  } else el.innerHTML = T.log.slice(-40).map(li).join("") || "<li>No hands played yet.</li>";
+  ctx.logBase = base; ctx.logN = n;
+  requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
 }
 
 // chance to win from here against everyone still in, by dealing the rest out a few hundred times
@@ -1461,7 +1473,7 @@ const oddsMemo = {k: "", v: 0};
 function winChance(hole, board, opp) {
   const key = hole.join() + "|" + board.join() + "|" + opp; if (oddsMemo.k === key) return oddsMemo.v;
   const used = new Set([...hole, ...board]), deck = []; for (let c = 0; c < 52; c++) if (!used.has(c)) deck.push(c);
-  const bl = 5 - board.length, need = bl + 2 * opp, n = 500; let win = 0;
+  const bl = 5 - board.length, need = bl + 2 * opp, n = opp > 3 ? 240 : 340; let win = 0;
   for (let it = 0; it < n; it++) {
     for (let j = 0; j < need; j++) { const r = j + Math.floor(Math.random() * (deck.length - j)); const x = deck[j]; deck[j] = deck[r]; deck[r] = x; }
     const b = board.concat(deck.slice(0, bl)), mine = evalHand(hole.concat(b));
@@ -1526,7 +1538,7 @@ function renderDock(force) {
   const hole = myHole();
   let hn = hole && T.board.length >= 3 && !s.folded ? '<span class="handname">' + esc(handName(evalHand([...hole, ...T.board]))) + "</span>" : "";
   if (hole && loadOpts().odds && s.inHand && !s.folded && BETTING.includes(T.phase) && !T.eq) {
-    const opp = Math.min(8, T.seats.filter((o, j) => o && j !== me && o.inHand && !o.folded).length);
+    const opp = Math.min(6, T.seats.filter((o, j) => o && j !== me && o.inHand && !o.folded).length);
     if (opp > 0) { const w = winChance(hole, T.board, opp); hn += '<span class="odds' + (w < 25 ? " lo" : w < 45 ? " mid" : "") + '" title="Your chance to win if everyone stays in">Win chance ' + w + "%</span>"; }
   }
   const canAdd = s.stack < T.maxBuy && !(s.inHand && BETTING.includes(T.phase)) && !s.leaving;

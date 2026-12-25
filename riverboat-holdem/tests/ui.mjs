@@ -22,6 +22,7 @@ await step('Hands keep playing for a minute with random moves, no stuck hands', 
   while (Date.now() - t0 < 60000) { const s = await me(); if (s && s.stack === 0 && await p.$('[data-cmd="addchips"]')) { await p.click('[data-cmd="addchips"]').catch(() => {}); await p.click('[data-addon]').catch(() => {}); }
     if (await p.$('[data-act]')) { const r = Math.random(); await p.click(r < .3 ? '[data-act="fold"]' : '[data-act="call"],[data-act="check"]').catch(() => {}); } await p.waitForTimeout(350); }
   const h1 = await C(() => __ctx.T.handNo); return h1 - h0 >= 3 ? (h1 - h0) + ' hands' : 'only ' + (h1 - h0); });
+await step('Hand history keeps up with play', async () => { const t = await p.textContent('#log'); return /posts (small|big) blind/.test(t) && t.includes('You') ? 'ok' : t.slice(-120); });
 await step('Big-hand headline at showdown', async () => {
   await p.waitForFunction(() => __ctx.T.phase === 'showdown' && __ctx.T.result && Date.now() - __ctx.T.result.at > 2000, null, {timeout: 60000});
   await C(() => { const T = __ctx.T, i = T.seats.findIndex(s => s && s.pid === 'you'); T.result = {at: Date.now(), winners: [{s: i, amt: 50 * T.bb, hand: 'Kings full of Fours'}]}; T.phase = 'showdown'; __ctx.dockKey = ''; });
