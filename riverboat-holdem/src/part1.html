@@ -650,6 +650,11 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
   #overlay{position:fixed;inset:0;border-radius:0;z-index:35}
 }
 #overlay .obox{max-height:100%;overflow-y:auto}
+/* your hand's name under your seat, like Zynga */
+.hstr{position:absolute;top:100%;margin-top:6px;z-index:4;white-space:nowrap;font-family:var(--f-ui);font-weight:700;font-size:13px;letter-spacing:.04em;padding:2px 10px;border-radius:999px;background:#120e0bee;color:var(--win);border:1px solid var(--brass-lo);box-shadow:0 4px 10px #000a}
+.seat.me .hstr{top:auto;bottom:8px;left:100%;margin:0 0 0 8px}
+.seat.me .won ~ .hstr{display:none}
+#potrow .pot + .pot{background:#00000040}
 /* private tables */
 .privcard{margin-top:14px;display:grid;gap:10px}
 .privcard h2{margin:0}

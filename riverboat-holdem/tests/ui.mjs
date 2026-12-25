@@ -26,7 +26,7 @@ await step('Hand history keeps up with play', async () => { const t = await p.te
 await step('Big-hand headline at showdown', async () => {
   await p.waitForFunction(() => __ctx.T.phase === 'showdown' && __ctx.T.result && Date.now() - __ctx.T.result.at > 2000, null, {timeout: 60000});
   await C(() => { const T = __ctx.T, i = T.seats.findIndex(s => s && s.pid === 'you'); T.result = {at: Date.now(), winners: [{s: i, amt: 50 * T.bb, hand: 'Kings full of Fours'}]}; T.phase = 'showdown'; __ctx.dockKey = ''; dispatchEvent(new Event('resize')); });
-  await p.waitForSelector('.slam', {timeout: 4000}); return (await p.textContent('.slam')).includes('FULL HOUSE'); });
+  return p.waitForFunction(() => [...document.querySelectorAll('.slam')].some(e => e.textContent.includes('FULL HOUSE')), null, {timeout: 5000}).then(() => true); });
 await step('Going broke opens Rebuy by itself, with free chips and a way to leave', async () => {
   await p.waitForFunction(() => __ctx.T.phase === 'showdown' || __ctx.T.phase === 'waiting' || !__ctx.T.seats.find(z => z && z.pid === 'you').inHand, null, {timeout: 60000});
   await C(() => { const s = __ctx.T.seats.find(z => z && z.pid === 'you'); s.stack = 0; s.inHand = false; __ctx.bank.balance = 0; __ctx.bank.refill = 0; __ctx.addOn = false; __ctx.dockKey = ''; });

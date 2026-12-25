@@ -651,6 +651,11 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
   #overlay{position:fixed;inset:0;border-radius:0;z-index:35}
 }
 #overlay .obox{max-height:100%;overflow-y:auto}
+/* your hand's name under your seat, like Zynga */
+.hstr{position:absolute;top:100%;margin-top:6px;z-index:4;white-space:nowrap;font-family:var(--f-ui);font-weight:700;font-size:13px;letter-spacing:.04em;padding:2px 10px;border-radius:999px;background:#120e0bee;color:var(--win);border:1px solid var(--brass-lo);box-shadow:0 4px 10px #000a}
+.seat.me .hstr{top:auto;bottom:8px;left:100%;margin:0 0 0 8px}
+.seat.me .won ~ .hstr{display:none}
+#potrow .pot + .pot{background:#00000040}
 /* private tables */
 .privcard{margin-top:14px;display:grid;gap:10px}
 .privcard h2{margin:0}
@@ -1567,6 +1572,12 @@ function handleAction(pid, a) {
       for (const [p, v] of Object.entries(T.throws)) if (now - v.at > 60000) delete T.throws[p];
       T.throws[pid] = {to: o.pid, k, at: now}; break;
     }
+    case "show": {
+      // the winner of an uncontested pot may flash their cards, as in Zynga
+      const P = ctx.P; if (!s || T.phase !== "showdown" || !T.result || s.shown || !P || !P.holes[seatOf] || P.handNo !== T.handNo) break;
+      if (!T.result.winners.some(w => w.s === seatOf && !w.hand)) break;
+      s.shown = P.holes[seatOf]; log(T, pid, "shows " + s.shown.map(cardText).join(" ")); break;
+    }
     case "say": {
       const k = Number(a.k); if (!(k >= 0 && k < PHRASES.length)) break;
       say(T, pid, k); break;
@@ -1605,6 +1616,8 @@ function botBanter(T) {
   if (!T.result || T.result.chat) return false;
   T.result.chat = true;
   const wins = new Set(T.result.winners.map(w => w.s)); let said = false;
+  // now and then a bot that took the pot without a showdown shows what it had (a bluff, or the goods)
+  for (const w of T.result.winners) { const s = T.seats[w.s]; if (s && s.bot && !w.hand && !s.shown && ctx.P && ctx.P.holes[w.s] && Math.random() < 0.18) { s.shown = ctx.P.holes[w.s]; log(T, s.pid, "shows " + s.shown.map(cardText).join(" ")); said = true; } }
   T.seats.forEach((s, i) => {
     if (!s || !s.bot || !s.inHand) return;
     if (wins.has(i) && Math.random() < 0.25) said = say(T, s.pid, Math.random() < 0.5 ? 5 : 1) || said;
@@ -2444,11 +2457,15 @@ function noteTransitions(T, pos) {
     if (!runPreAction(T, me)) { sfx.turn(); if (loadOpts().buzz && navigator.vibrate) { try { navigator.vibrate([90, 60, 90]); } catch (e) {} } }
   }
 }
+function prePrune(T) { if (ctx.pre === "call" && T.curBet !== ctx.preBet) ctx.pre = null; if (ctx.pre === "check" && T.seats[mySeat()] && T.curBet > T.seats[mySeat()].bet) ctx.pre = null; }
 function runPreAction(T, me) {
   if (!ctx.pre || ctx.preHand !== T.handNo) { ctx.pre = null; return false; }
   const s = T.seats[me], toCall = T.curBet - s.bet, pre = ctx.pre;
   let kind = null;
   if (pre === "checkfold") kind = toCall > 0 ? "fold" : "check";
+  else if (pre === "fold") kind = "fold";
+  else if (pre === "check") kind = toCall > 0 ? null : "check";                       // someone bet: you decide
+  else if (pre === "call") kind = T.curBet === ctx.preBet ? (toCall > 0 ? "call" : "check") : null;  // the bet changed: you decide
   else if (pre === "callany") kind = toCall > 0 ? "call" : "check";
   ctx.pre = null;
   if (!kind) return false;
@@ -2649,6 +2666,7 @@ function render() {
       '<div class="stk">' + fmt(s.stack) + "</div>" + state + "</div>" + (lvl ? '<span class="lvl" title="Level ' + lvl + '">' + lvl + "</span>" : "") + "</div>" +
       (bst ? '<div class="bubble k-' + bub.kind + '" style="' + bst + '">' + esc(bub.text) + "</div>" : "") +
       (w ? '<div class="won">+' + fmt(w.amt) + "</div>" : "") +
+      (isMe && hole && T.board.length >= 3 && s.inHand && !s.folded && (BETTING.includes(T.phase) || T.phase === "showdown") ? '<div class="hstr">' + esc(handName(evalHand([...hole, ...T.board]))) + "</div>" : "") +
       (eq != null ? '<div class="eq' + (eqTop ? " top" : "") + '" title="Chance to win from here">' + eq + "%</div>" : "") +
       (syst ? '<div class="say" style="' + syst + '">' + esc(PHRASES[sy.k] || "") + "</div>" : "") + "</div>";
     if (s.bet > 0) {
@@ -2670,7 +2688,10 @@ function render() {
 
   const pot = T.phase === "waiting" ? 0 : potOf(T) - T.seats.reduce((a, s) => a + (s && s.inHand ? s.bet : 0), 0);
   const showPot = pot > 0 && !(T.phase === "showdown" && T.result && since(T.result.at) > 0.6);
-  $("potrow").innerHTML = showPot ? chipsHTML(pot) + '<span class="pot">Pot ' + fmt(pot) + "</span>" : "";
+  // like Zynga, an all-in splits the pot: show the main pot and each side pot
+  const pots = showPot ? potsOf(T) : [];
+  $("potrow").innerHTML = !showPot ? "" : pots.length > 1 ? chipsHTML(pot) + pots.map((v, k) => '<span class="pot">' + (k ? "Side pot " + (pots.length > 2 ? k + " " : "") : "Main pot ") + fmt(v) + "</span>").join("") :
+    chipsHTML(pot) + '<span class="pot">Pot ' + fmt(pot) + "</span>";
   let bh = "";
   for (let j = 0; j < 5; j++) {
     const c = T.board[j];
@@ -2801,6 +2822,14 @@ function winChance(hole, board, opp) {
   }
   oddsMemo.k = key; oddsMemo.v = Math.round(win / n * 100); return oddsMemo.v;
 }
+// chips already in the middle (not counting this street's bets), split at each all-in player's level
+function potsOf(T) {
+  const set = T.seats.map(o => o && o.inHand ? Math.max(0, o.contrib - o.bet) : 0);
+  const caps = [...new Set(T.seats.map((o, i) => o && o.inHand && !o.folded && o.allIn && set[i] > 0 ? set[i] : 0).filter(v => v > 0))].sort((a, b) => a - b);
+  const out = []; let prev = 0;
+  for (const lv of caps.concat([Infinity])) { const amt = set.reduce((a, c) => a + Math.min(c, lv) - Math.min(c, prev), 0); if (amt > 0) out.push(amt); prev = lv; }
+  return out;
+}
 function renderDock(force) {
   const T = ctx.T, dock = $("dock"), me = mySeat();
   const s = me >= 0 && T ? T.seats[me] : null;
@@ -2877,6 +2906,7 @@ function renderDock(force) {
     (ctx.local || T.tourney ? "" : '<button class="mini" data-cmd="sitout">' + (s.sitOut ? "I'm back" : "Sit out") + "</button>") +
     (T.tourney ? leaveBtn : s.leaving ? "" : '<button class="mini" data-cmd="leave">Leave table</button>');
   if (!myTurn) {
+    if (ctx.pre) prePrune(T);
     const t = "Seat " + (me + 1) + " <small>" + fmt(s.stack) + " chips</small>";
     const inPlay = s.inHand && !s.folded && !s.allIn && BETTING.includes(T.phase);
     let h = T.runout ? "All-in. The rest of the board is being dealt." : s.sitOut ? "You're sitting out. You won't be dealt in until you come back." :
@@ -2884,11 +2914,16 @@ function renderDock(force) {
       s.inHand && !s.folded && BETTING.includes(T.phase) ? "Waiting for " + esc(nameOf(T.seats[T.toAct] ? T.seats[T.toAct].pid : "")) + "." :
       T.phase === "showdown" ? "Next hand starts in a few seconds." : "You're out of this hand.";
     if (s.leaving) h = "You'll leave when this hand ends.";
+    const iWonQuiet = T.phase === "showdown" && T.result && !s.shown && T.result.winners.some(w => w.s === me && !w.hand);
+    if (iWonQuiet) h = "Everyone folded. Show your cards, or keep them hidden.";
     const toCall = T.curBet - s.bet;
-    const pre = inPlay ? '<div class="pre"><span>Act in advance:</span>' +
-      '<button class="mini" data-pre-act="checkfold" aria-pressed="' + (ctx.pre === "checkfold") + '">' + (toCall > 0 ? "Fold" : "Check / Fold") + "</button>" +
-      '<button class="mini" data-pre-act="callany" aria-pressed="' + (ctx.pre === "callany") + '">' + (toCall > 0 ? "Call any" : "Check / Call any") + "</button></div>" : "";
-    dock.innerHTML = '<div class="dock-top"><div class="dock-title">' + t + "</div>" + hn + '<div class="dock-tools">' + tools + '</div></div>' + chatRow + '<div class="hint">' + h + "</div>" + pre;
+    // the same act-in-advance boxes Zynga shows while you wait
+    const pb = (v, label) => '<button class="mini" data-pre-act="' + v + '" aria-pressed="' + (ctx.pre === v) + '">' + label + "</button>";
+    const pre = inPlay ? '<div class="pre"><span>Act in advance:</span>' + (toCall > 0 ?
+      pb("fold", "Fold") + pb("call", "Call " + fmt(Math.min(toCall, s.stack))) + pb("callany", "Call any") :
+      pb("checkfold", "Check / Fold") + pb("check", "Check") + pb("callany", "Call any")) + "</div>" : "";
+    const showBtn = iWonQuiet ? '<div class="pre"><button class="mini gold" data-cmd="showcards">Show cards</button></div>' : "";
+    dock.innerHTML = '<div class="dock-top"><div class="dock-title">' + t + "</div>" + hn + '<div class="dock-tools">' + tools + '</div></div>' + chatRow + '<div class="hint">' + h + "</div>" + pre + showBtn;
     return;
   }
   const toCall = Math.min(T.curBet - s.bet, s.stack), max = s.bet + s.stack;
@@ -3013,7 +3048,7 @@ document.addEventListener("click", async e => {
   if (b.hasAttribute("data-cancel-addon")) { ctx.addOn = false; return renderDock(true); }
   if (b.dataset.act) return doAct(b.dataset.act);
   if (b.dataset.pre) return setRaise(b.dataset.pre);
-  if (b.dataset.preAct) { const v = b.dataset.preAct; ctx.pre = ctx.pre === v ? null : v; ctx.preHand = ctx.T.handNo; return renderDock(true); }
+  if (b.dataset.preAct) { const v = b.dataset.preAct; ctx.pre = ctx.pre === v ? null : v; ctx.preHand = ctx.T.handNo; ctx.preBet = ctx.T.curBet; return renderDock(true); }
   if (b.dataset.sit) { ctx.buySeat = Number(b.dataset.sit); ctx.buyAmt = 0; render(); return $("dock").scrollIntoView({behavior: "smooth", block: "nearest"}); }
   if (b.dataset.bot) return send({type: "bot", seat: Number(b.dataset.bot)});
   if (b.dataset.kick) return send({type: "kick", seat: Number(b.dataset.kick)});
@@ -3023,6 +3058,7 @@ document.addEventListener("click", async e => {
   else if (cmd === "sitout") send({type: "sitout", on: !(s && s.sitOut)});
   else if (cmd === "leave") { send({type: "leave"}).then(() => setTimeout(() => goPage("home"), 500)); }
   else if (cmd === "timebank") send({type: "timebank"});
+  else if (cmd === "showcards") send({type: "show"});
   else if (cmd === "chat") { ctx.chatOpen = !ctx.chatOpen; renderDock(true); }
   else if (cmd === "askforfeit") { ctx.forfeit = true; renderDock(true); }
   else if (cmd === "noforfeit") { ctx.forfeit = false; renderDock(true); }
