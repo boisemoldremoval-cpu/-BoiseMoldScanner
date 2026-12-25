@@ -182,22 +182,30 @@ async function pushT() {
 const db_table = id => ctx.db.doc("tables/" + id);
 
 async function startHand() {
-  const T = ctx.T; const el = eligible(T); if (el.length < 2) return;
+  const T = ctx.T; const all = eligible(T); if (all.length < 2) return;
+  // wait for the big blind (as in Zynga): someone who sat down mid-game is dealt in when the big blind reaches them, or once they post it
+  let ready = all.filter(i => !T.seats[i].waitBB || T.seats[i].postNow);
+  if (ready.length < 2 || T.tourney) { all.forEach(i => { T.seats[i].waitBB = false; T.seats[i].postNow = false; }); ready = all; }
+  const btn = nextFrom(T.button < 0 ? N - 1 : T.button, i => ready.includes(i));
+  const sbI = ready.length === 2 ? btn : nextFrom(btn, i => ready.includes(i));
+  const bbI = nextFrom(sbI, i => all.includes(i));        // a waiting player right after the small blind takes the big blind
+  const el = ready.includes(bbI) ? ready : ready.concat([bbI]);
   ctx.busy = true;
   if (T.tourney) tourneyBlinds(T);
   T.runout = false; T.eq = null;
   T.handNo++; T.board = []; T.result = null; T.toAct = -1; T.curBet = T.bb; T.minRaise = T.bb;
   for (const i of el) { const z = T.seats[i]; z.tbHands = (z.tbHands || 0) + 1; if (z.tbHands >= 10 && (z.tb ?? 3) < 3) { z.tb = (z.tb ?? 3) + 1; z.tbHands = 0; } }
   T.seats.forEach((s, i) => { if (s) Object.assign(s, {inHand: el.includes(i), bet: 0, contrib: 0, folded: false, allIn: false, acted: false, shown: null, enc: null}); });
-  T.button = nextFrom(T.button < 0 ? N - 1 : T.button, i => el.includes(i));
+  T.button = btn;
   const deck = shuffledDeck(); const P = {handNo: T.handNo, deck, ptr: 0, holes: {}};
-  const sbI = el.length === 2 ? T.button : nextFrom(T.button, i => el.includes(i));
-  const bbI = nextFrom(sbI, i => el.includes(i));
   let d = sbI; for (let r = 0; r < 2; r++) for (let k = 0; k < el.length; k++) { (P.holes[d] = P.holes[d] || []).push(dealCard(P)); d = nextFrom(d, i => el.includes(i)); }
   ctx.P = P;
   log(T, null, "#Hand " + T.handNo);
   put(T.seats[sbI], T.sb); log(T, T.seats[sbI].pid, "posts small blind " + fmt(T.seats[sbI].bet));
   put(T.seats[bbI], T.bb); log(T, T.seats[bbI].pid, "posts big blind " + fmt(T.seats[bbI].bet));
+  for (const i of el) { const z = T.seats[i];
+    if (z.postNow && i !== sbI && i !== bbI) { put(z, T.bb); log(T, z.pid, "posts the big blind to play now"); }
+    z.waitBB = false; z.postNow = false; }
   T.phase = "preflop";
   if (ctx.db) {
     for (const i of el) { const s = T.seats[i]; if (!s.bot && s.pub) { try { s.enc = Object.assign(await sealFor(s.pub, P.holes[i]), {h: T.handNo}); } catch (e) { s.enc = null; } } }
@@ -220,7 +228,8 @@ function handleAction(pid, a) {
       if (amt < T.minBuy || amt > T.maxBuy) { credit(T, pid, amt); break; }
       const i = Number.isInteger(a.seat) && a.seat >= 0 && a.seat < N && !T.seats[a.seat] ? a.seat : T.seats.findIndex(x => !x);
       if (i < 0) { credit(T, pid, amt); break; }
-      T.seats[i] = freshSeat(pid, {pub: a.pub || null, stack: amt}); log(T, pid, "sits down with " + fmt(amt));
+      const midGame = !T.tourney && T.handNo > 0 && eligible(T).length >= 2;
+      T.seats[i] = freshSeat(pid, {pub: a.pub || null, stack: amt, waitBB: midGame}); log(T, pid, "sits down with " + fmt(amt));
       break;
     }
     case "addon": {
@@ -237,7 +246,8 @@ function handleAction(pid, a) {
       const i = Number(a.seat); if (!(i >= 0 && i < N) || T.seats[i]) break;
       const used = new Set(T.seats.filter(x => x && x.bot).map(x => x.bot));
       const name = BOTS.find(n => !used.has(n)) || "Bot";
-      T.seats[i] = freshSeat("bot:" + name + ":" + Date.now().toString(36), {bot: name, stack: botBuy(T)});
+      const midGame = !T.tourney && T.handNo > 0 && eligible(T).length >= 2;
+      T.seats[i] = freshSeat("bot:" + name + ":" + Date.now().toString(36), {bot: name, stack: botBuy(T), waitBB: midGame});
       log(T, T.seats[i].pid, "joins the table");
       break;
     }
@@ -259,6 +269,7 @@ function handleAction(pid, a) {
       if (!T.result.winners.some(w => w.s === seatOf && !w.hand)) break;
       s.shown = P.holes[seatOf]; log(T, pid, "shows " + s.shown.map(cardText).join(" ")); break;
     }
+    case "postnow": if (s && s.waitBB && !s.inHand) { s.postNow = true; log(T, pid, "will post the big blind to play next hand"); } break;
     case "say": {
       const k = Number(a.k); if (!(k >= 0 && k < PHRASES.length)) break;
       say(T, pid, k); break;
@@ -311,7 +322,8 @@ function botBanter(T) {
 function addBot(T, i) {
   const used = new Set(T.seats.filter(x => x && x.bot).map(x => x.bot));
   const pool = BOTS.filter(n => !used.has(n)); const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : "Bot";
-  T.seats[i] = freshSeat("bot:" + name + ":" + Date.now().toString(36), {bot: name, stack: botBuy(T)});
+  const midGame = !T.tourney && T.handNo > 0 && eligible(T).length >= 2;
+  T.seats[i] = freshSeat("bot:" + name + ":" + Date.now().toString(36), {bot: name, stack: botBuy(T), waitBB: midGame});
   log(T, T.seats[i].pid, "joins the table");
 }
 function autoBots(T, needCompany) {
@@ -1330,6 +1342,7 @@ function render() {
       else if (!s.folded) cards = [0, 1].map(k => { const o = cls(null, k); return cardHTML(null, o.c, o.st); }).join("");
     }
     const state = s.allIn && s.inHand && !s.folded && BETTING.includes(T.phase) ? '<div class="state allin">All-in</div>' :
+      s.waitBB && !s.inHand ? '<div class="state">' + (s.postNow ? "Plays next hand" : "Waiting for big blind") + "</div>" :
       s.sitOut ? '<div class="state">Sitting out</div>' : s.stack === 0 && !s.inHand ? '<div class="state">Busted</div>' : "";
     const bub = anim.bubbles[s.pid], bst = bub && animStyle(bub.at, 0, 1.7);
     const sy = anim.says[s.pid], syst = sy && sy.seenAt && animStyle(sy.seenAt, 0, 3.2);
@@ -1515,7 +1528,7 @@ function renderDock(force) {
   const T = ctx.T, dock = $("dock"), me = mySeat();
   const s = me >= 0 && T ? T.seats[me] : null;
   const myTurn = !!(s && T.toAct === me && BETTING.includes(T.phase));
-  const key = [ctx.chatOpen, ctx.forfeit, s && s.tb, T && T.tourney && T.tourney.winner, ctx.tableId, ctx.buySeat, ctx.addOn, ctx.bank && ctx.bank.balance, !!T, me, s && s.stack, s && s.bet, s && s.sitOut, s && s.leaving, s && s.folded, T && T.handNo, T && T.phase, T && T.toAct, T && T.curBet, T && T.minRaise,
+  const key = [s && s.waitBB, s && s.postNow, ctx.chatOpen, ctx.forfeit, s && s.tb, T && T.tourney && T.tourney.winner, ctx.tableId, ctx.buySeat, ctx.addOn, ctx.bank && ctx.bank.balance, !!T, me, s && s.stack, s && s.bet, s && s.sitOut, s && s.leaving, s && s.folded, T && T.handNo, T && T.phase, T && T.toAct, T && T.curBet, T && T.minRaise,
     T && T.board.length, ctx.pending, ctx.canWrite, !!ctx.keys, ctx.pre, (myHole() || []).join()].join("|");
   if (!force && key === ctx.dockKey) return; ctx.dockKey = key;
   dock.classList.toggle("yours", myTurn);
@@ -1595,6 +1608,8 @@ function renderDock(force) {
       s.inHand && !s.folded && BETTING.includes(T.phase) ? "Waiting for " + esc(nameOf(T.seats[T.toAct] ? T.seats[T.toAct].pid : "")) + "." :
       T.phase === "showdown" ? "Next hand starts in a few seconds." : "You're out of this hand.";
     if (s.leaving) h = "You'll leave when this hand ends.";
+    const waitBB = s.waitBB && !s.inHand && !s.leaving;
+    if (waitBB) h = s.postNow ? "You'll be dealt in next hand." : "You'll be dealt in when the big blind reaches you, or post it now to play the next hand.";
     const iWonQuiet = T.phase === "showdown" && T.result && !s.shown && T.result.winners.some(w => w.s === me && !w.hand);
     if (iWonQuiet) h = "Everyone folded. Show your cards, or keep them hidden.";
     const toCall = T.curBet - s.bet;
@@ -1603,7 +1618,8 @@ function renderDock(force) {
     const pre = inPlay ? '<div class="pre"><span>Act in advance:</span>' + (toCall > 0 ?
       pb("fold", "Fold") + pb("call", "Call " + fmt(Math.min(toCall, s.stack))) + pb("callany", "Call any") :
       pb("checkfold", "Check / Fold") + pb("check", "Check") + pb("callany", "Call any")) + "</div>" : "";
-    const showBtn = iWonQuiet ? '<div class="pre"><button class="mini gold" data-cmd="showcards">Show cards</button></div>' : "";
+    const showBtn = (iWonQuiet ? '<div class="pre"><button class="mini gold" data-cmd="showcards">Show cards</button></div>' : "") +
+      (waitBB && !s.postNow ? '<div class="pre"><button class="mini gold" data-cmd="postnow">Post big blind now · ' + fmt(T.bb) + "</button></div>" : "");
     dock.innerHTML = '<div class="dock-top"><div class="dock-title">' + t + "</div>" + hn + '<div class="dock-tools">' + tools + '</div></div>' + chatRow + '<div class="hint">' + h + "</div>" + pre + showBtn;
     return;
   }
@@ -1740,6 +1756,7 @@ document.addEventListener("click", async e => {
   else if (cmd === "leave") { send({type: "leave"}).then(() => setTimeout(() => goPage("home"), 500)); }
   else if (cmd === "timebank") send({type: "timebank"});
   else if (cmd === "showcards") send({type: "show"});
+  else if (cmd === "postnow") send({type: "postnow"});
   else if (cmd === "chat") { ctx.chatOpen = !ctx.chatOpen; renderDock(true); }
   else if (cmd === "askforfeit") { ctx.forfeit = true; renderDock(true); }
   else if (cmd === "noforfeit") { ctx.forfeit = false; renderDock(true); }
