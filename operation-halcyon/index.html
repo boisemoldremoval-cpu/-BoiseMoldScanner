@@ -1875,26 +1875,30 @@ function noise(p, radius) {
 function findPath(sx, sz, tx, tz) {
   if (sx === tx && sz === tz) return [];
   const W = G.W, N = W * G.Hh, prev = new Int32Array(N).fill(-1); const start = sz * W + sx, goal = tz * W + tx;
-  const q = [start]; prev[start] = start; let qi = 0;
+  const q = [start]; prev[start] = start; let qi = 0, best = start, bestD = Math.abs(sx - tx) + Math.abs(sz - tz);
   while (qi < q.length) {
     const cur = q[qi++]; if (cur === goal) break; const cx = cur % W, cz = (cur / W) | 0;
+    const dd = Math.abs(cx - tx) + Math.abs(cz - tz); if (dd < bestD) { bestD = dd; best = cur; }
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, nz = cz + dz; const c = cellAt(nx, nz); const ni = nz * W + nx; if (!c || prev[ni] !== -1 || !walkable(c)) continue; prev[ni] = cur; q.push(ni); }
   }
-  if (prev[goal] === -1) return null;
-  const path = []; let c = goal; while (c !== start) { path.push([c % W, (c / W) | 0]); c = prev[c]; }
+  // unreachable (locked door, sealed room): head for the closest reachable cell instead of running into walls
+  const end = prev[goal] === -1 ? best : goal; if (end === start) return prev[goal] === -1 ? null : [];
+  const path = []; let c = end; while (c !== start) { path.push([c % W, (c / W) | 0]); c = prev[c]; }
   return path.reverse();
 }
 function followPath(a, tx, tz, speed, dt) {
   const [sx, sz] = cellOf(a.pos), [gx, gz] = cellOf({ x: tx, z: tz });
   const key = gx + ',' + gz; a.pathT -= dt;
-  if (key !== a.pathKey || a.pathT <= 0) { a.path = findPath(sx, sz, gx, gz) || []; a.pathKey = key; a.pathT = 1; }
+  if (key !== a.pathKey || a.pathT <= 0) { const fp = findPath(sx, sz, gx, gz); a.path = fp || []; a.noRoute = !fp; a.pathKey = key; a.pathT = 1; }
+  if (a.noRoute && !a.path.length) return 0;   // nowhere closer to go: stand and search rather than push into a wall
   let wx, wz;
+  const partial = a.path.length && (a.path[a.path.length - 1][0] !== gx || a.path[a.path.length - 1][1] !== gz);
   if (a.path.length) {
     const [nx, nz] = a.path[0];
     if (nx === sx && nz === sz && a.path.length > 1) { a.path.shift(); }
     const n = a.path[0]; const c = cellAt(n[0], n[1]);
     if (c.door && c.door.open < .85) { tryDoor(c.door, false); a.moveHeading = Math.atan2(c.door.wx - a.pos.x, c.door.wz - a.pos.z); return 0; }
-    [wx, wz] = a.path.length === 1 ? [tx, tz] : center(n[0], n[1]);
+    [wx, wz] = a.path.length === 1 && !partial ? [tx, tz] : center(n[0], n[1]);
     if (Math.hypot(wx - a.pos.x, wz - a.pos.z) < .35) { a.path.shift(); if (!a.path.length) return 0; }
   } else { wx = tx; wz = tz; }
   const dx = wx - a.pos.x, dz = wz - a.pos.z, d = Math.hypot(dx, dz); if (d < .2) return 0;
@@ -2406,7 +2410,7 @@ function drawWeaponSprite(p, w, h) {
       else { puOff = pu < .12 ? pu / .12 * .05 : -Math.sin(clamp((pu - .12) / .68, 0, 1) * Math.PI) * .07; puScale = 1 + Math.sin(clamp((pu - .12) / .68, 0, 1) * Math.PI) * .07; }
     }
     if (s.full && !s.centre) img = fadedLeft(img);
-    const sh = puScale * (s.size || 1) * (s.centre ? Math.min(h * .95, w * .72) : s.full ? Math.min(h * .8, w * .64) : Math.min(h * .72, w * .58)), sw = sh * 4 / 3;
+    const sh = puScale * (s.size || 1) * (s.centre ? Math.min(h * .9, w * .68) : s.full ? Math.min(h * .7, w * .5) : Math.min(h * .62, w * .48)), sw = sh * 4 / 3;
     let x = (s.centre ? (w - sw) / 2 : s.full ? w - sw + sw * .06 : w - sw + sw * .1) + bobX + vm.sx + vm.ox;
     let y = h - sh + sh * (s.full ? .1 : .06) + bobY + vm.sy + vm.oy;
     let rRot = 0;
@@ -2537,7 +2541,11 @@ function drawHUD() {
     for (let i = 0; i < max; i++) { const r = Math.floor(i / per), c = i % per; hx.fillStyle = i < n ? '#e3b23c' : 'rgba(60,55,45,.6)'; hx.fillRect(bx - 70 - c * (bw + 2), by - 30 - r * (bh + 4), bw, bh); }
     hx.fillStyle = '#efe8d2'; hx.fillText(String(p.ammo[wdef.ammo]), bx, by - 18);
   } else if (wdef.thrown) { hx.fillText('x ' + p.ammo.grenade, bx, by - 18); }
-  if (p.weaponNameT > 0) { hx.globalAlpha = Math.min(1, p.weaponNameT); hx.font = '600 17px Oswald, sans-serif'; hx.fillText(wdef.name.toUpperCase(), bx, by + 6); const ic = artImg(ICONS[p.weapon]); if (ic) hx.drawImage(ic, bx - 150, by - 150, 150, 75); hx.globalAlpha = 1; }
+  if (p.weaponNameT > 0) {   // weapon switched: icon and name centred low on screen, clear of the weapon art
+    const al = Math.min(1, p.weaponNameT), ic = artImg(ICONS[p.weapon]), cx = w / 2, cy = Math.max(110, h * .14 + 50);
+    hx.save(); hx.globalAlpha = al * .5; hx.fillStyle = '#05080a'; hx.fillRect(cx - 110, cy - 50, 220, 92); hx.globalAlpha = al;
+    if (ic) hx.drawImage(ic, cx - 70, cy - 46, 140, 70);
+    hx.textAlign = 'center'; hx.font = '600 17px Oswald, sans-serif'; hx.fillStyle = '#efe8d2'; hx.fillText(wdef.name.toUpperCase(), cx, cy + 36); hx.restore(); }
   if (p.keycard) { const kc = artImg('ui_keycard_icon'); if (kc) hx.drawImage(kc, w - 64, 16, 44, 44); else { hx.fillStyle = '#e3b23c'; hx.fillRect(w - 52, 24, 26, 17); hx.fillStyle = '#222'; hx.fillRect(w - 52, 28, 26, 4); } }
   if (p.crouch) { hx.textAlign = 'left'; hx.font = '600 14px Oswald, sans-serif'; hx.fillStyle = '#efe8d2'; hx.fillText('CROUCHED', 22, h - 22); }
   hx.shadowOffsetX = 0; hx.shadowOffsetY = 0;
@@ -3027,7 +3035,7 @@ resize();
 titleScreen();
 requestAnimationFrame(frame);
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { updateDeath, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { spawnPickup, updateDeath, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
