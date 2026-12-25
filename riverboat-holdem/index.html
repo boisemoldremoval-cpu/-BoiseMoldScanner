@@ -1494,7 +1494,9 @@ async function pushT() {
   dirty = true; if (writing) return; writing = true;
   while (dirty && ctx.isHost && ctx.T) {
     dirty = false;
-    try { await db_table(ctx.T.id).set(clone(ctx.T)); } catch (e) { if (e && e.code === "revoked") stopHost(); }
+    // a save that never answers must not block every later save
+    try { await Promise.race([db_table(ctx.T.id).set(clone(ctx.T)), new Promise((_, no) => setTimeout(() => no({code: "timeout"}), 8000))]); }
+    catch (e) { if (e && e.code === "revoked") stopHost(); else if (e && e.code === "timeout") dirty = true; }
   }
   writing = false;
 }
@@ -1558,8 +1560,8 @@ function handleAction(pid, a) {
       break;
     }
     case "leave": if (s) leaveSeat(T, P, seatOf); break;
-    case "sitout": if (s && !T.tourney) { s.sitOut = !!a.on; log(T, pid, a.on ? "sits out" : "is back"); } break;
-    case "act": if (s && a.hand === T.handNo) act(T, P, seatOf, a.kind, a.to); break;
+    case "sitout": if (s && !T.tourney) { s.sitOut = !!a.on; s.missed = 0; log(T, pid, a.on ? "sits out" : "is back"); } break;
+    case "act": if (s && a.hand === T.handNo && act(T, P, seatOf, a.kind, a.to)) s.missed = 0; break;
     case "bot": {
       if (!s && pid !== ctx.me) break;
       const i = Number(a.seat); if (!(i >= 0 && i < N) || T.seats[i]) break;
@@ -1668,8 +1670,12 @@ function autoBots(T, needCompany) {
 
 let tickTimer = null, unsubActions = null;
 function hostTick() {
-  const T = ctx.T; if (!T || ctx.busy || !ctx.isHost) return;
+  const T = ctx.T; if (!T || !ctx.isHost) return;
   const now = Date.now();
+  // safety nets: a hand set-up that never finished, or an end-of-hand screen with no result, can't freeze the table
+  if (ctx.busy) { if (!ctx.busySince) ctx.busySince = now; if (now - ctx.busySince < 15000) return; ctx.busy = false; }
+  ctx.busySince = 0;
+  if (T.phase === "showdown" && !T.result) { betweenHands(T); pushT(); return; }
   if (T.tourney && (T.tourney.winner || now < T.tourney.start || !T.seats.some(z => z && z.pid === ctx.me))) return;
   if (T.runout) { if (now - T.runAt > 1700) { runoutStep(T, ctx.P); pushT(); } return; }
   if (T.phase === "showdown" && T.result && !T.result.chat && now - T.result.at > 1300) { if (botBanter(T)) pushT(); return; }
@@ -1701,7 +1707,9 @@ function hostTick() {
     const i = T.toAct; const canCheck = T.curBet === s.bet;
     log(T, s.pid, "ran out of time");
     act(T, ctx.P, i, canCheck ? "check" : "fold");
-    if (!ctx.local && !T.tourney) s.sitOut = true;
+    // like Zynga: one slow turn just checks or folds for you; two in a row sit you out until you say you're back
+    s.missed = (s.missed || 0) + 1;
+    if (!ctx.local && !T.tourney && s.missed >= 2) { s.sitOut = true; s.missed = 0; log(T, s.pid, "missed two turns and is sitting out"); }
     pushT();
   }
 }
@@ -1783,13 +1791,14 @@ function stopHost() {
 }
 async function leaseLoop(gen) {
   if (gen !== hostGen || !ctx.tableId) return;
-  let wait = 12000 + Math.random() * 6000;
+  // the dealer renews a short claim often, so if they leave another player's browser takes over within seconds
+  let wait = 4000 + Math.random() * 3000;
   try {
-    const r = await ctx.db.doc("meta/host-" + ctx.tableId).acquire({holder: ctx.me + ":" + ctx.tab, ttlMs: 30000});
+    const r = await ctx.db.doc("meta/host-" + ctx.tableId).acquire({holder: ctx.me + ":" + ctx.tab, ttlMs: 15000});
     if (gen !== hostGen) return;
     if (r.acquired && !ctx.isHost) await becomeHost(gen);
     else if (!r.acquired && ctx.isHost) stopHost();
-    if (ctx.isHost) wait = 9000;
+    if (ctx.isHost) wait = 5000;
   } catch (e) {
     if (e && (e.code === "invalid_argument" || e.code === "revoked" || e.code === "not_granted")) { stopHost(); ctx.canWrite = false; render(); return; }
   }
@@ -2934,9 +2943,10 @@ function renderDock(force) {
     const toCall = T.curBet - s.bet;
     // the same act-in-advance boxes Zynga shows while you wait
     const pb = (v, label) => '<button class="mini" data-pre-act="' + v + '" aria-pressed="' + (ctx.pre === v) + '">' + label + "</button>";
-    const pre = inPlay ? '<div class="pre"><span>Act in advance:</span>' + (toCall > 0 ?
+    const back = s.sitOut && !s.leaving ? '<div class="pre"><button class="big raise" data-cmd="sitout" style="flex:1">I\'m back · deal me in</button></div>' : "";
+    const pre = back + (inPlay ? '<div class="pre"><span>Act in advance:</span>' + (toCall > 0 ?
       pb("fold", "Fold") + pb("call", "Call " + fmt(Math.min(toCall, s.stack))) + pb("callany", "Call any") :
-      pb("checkfold", "Check / Fold") + pb("check", "Check") + pb("callany", "Call any")) + "</div>" : "";
+      pb("checkfold", "Check / Fold") + pb("check", "Check") + pb("callany", "Call any")) + "</div>" : "");
     const showBtn = (iWonQuiet ? '<div class="pre"><button class="mini gold" data-cmd="showcards">Show cards</button></div>' : "") +
       (waitBB && !s.postNow ? '<div class="pre"><button class="mini gold" data-cmd="postnow">Post big blind now · ' + fmt(T.bb) + "</button></div>" : "");
     dock.innerHTML = '<div class="dock-top"><div class="dock-title">' + t + "</div>" + hn + '<div class="dock-tools">' + tools + '</div></div>' + chatRow + '<div class="hint">' + h + "</div>" + pre + showBtn;
