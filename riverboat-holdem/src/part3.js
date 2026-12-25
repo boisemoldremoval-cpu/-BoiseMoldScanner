@@ -1270,13 +1270,13 @@ function render() {
   const canSit = !T.tourney && ctx.canWrite && me < 0 && (ctx.local || !!ctx.keys) && !!ctx.bank;
   const canBot = !T.tourney && (ctx.local || (ctx.canWrite && (me >= 0 || ctx.isHost)));
   const tbl = $("table"), W = tbl.clientWidth || 800, H = tbl.clientHeight || 430;
-  const rx = Math.min(46, 50 - ((W < 720 ? 50 : 78) + 2) / W * 100);
+  const rx = Math.min(46, 50 - ((W < 720 ? 50 : 78) + 2) / W * 100), tall = H > W * 0.8;
   const pos = [];
   for (let i = 0; i < N; i++) {
     const k = (i - base + N) % N;
     // nine fixed spots around the rail, like the big poker apps; you're always bottom centre
-    if (N === 9) { const [x, y] = (W < 720 ? SEATS_PHONE : SEATS_WIDE)[k], ang = Math.atan2(y - 50, x - 50);
-      pos[i] = {x, y, bx: 50 + (x - 50) * (W < 720 ? 0.58 : 0.66), by: 50 + (y - 50) * (W < 720 ? 0.62 : 0.56), ang}; continue; }
+    if (N === 9) { const [x, y] = (tall ? SEATS_PHONE : SEATS_WIDE)[k], ang = Math.atan2(y - 50, x - 50);
+      pos[i] = {x, y, bx: 50 + (x - 50) * (tall ? 0.58 : 0.66), by: 50 + (y - 50) * (tall ? 0.62 : 0.56), ang}; continue; }
     const ang = (90 + k * 360 / N) * Math.PI / 180, cx = Math.cos(ang), cy = Math.sin(ang);
     pos[i] = {x: 50 + rx * cx, y: 50 + 45 * cy + (W < 720 && Math.abs(cx) > 0.9 ? 14 : 0), bx: 50 + rx * 0.64 * cx, by: 50 + 28 * cy, ang};
   }
@@ -1339,8 +1339,8 @@ function render() {
     if (T.button === i && T.phase !== "waiting") {
       // phones: keep the puck beside its seat so it never sits on the board
       const tx = -Math.sin(ang), ty = Math.cos(ang);
-      const dx = W < 720 ? x + (50 - x) * 0.3 + tx * 9 : 50 + rx * 0.74 * Math.cos(ang - 0.36);
-      const dy = W < 720 ? y + (50 - y) * 0.3 + ty * 5 : 50 + 33 * Math.sin(ang - 0.36);
+      const dx = tall ? x + (50 - x) * 0.3 + tx * 9 : 50 + rx * 0.74 * Math.cos(ang - 0.36);
+      const dy = tall ? y + (50 - y) * 0.3 + ty * 5 : 50 + 33 * Math.sin(ang - 0.36);
       html += '<div class="dealer" style="left:' + dx + "%;top:" + dy + '%" title="Dealer button">D</div>';
     }
   }
