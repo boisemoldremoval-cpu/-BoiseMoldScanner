@@ -2010,6 +2010,10 @@ function updateAlly(a, dt) {
   if (d > 4) { const s = followPath(a, p.pos.x, p.pos.z, d > 8 ? 4.2 : 2.5, dt); if (s) turnTo(a, a.moveHeading, dt, 6); return s; }
   turnTo(a, Math.atan2(p.pos.x - a.pos.x, p.pos.z - a.pos.z), dt, 3); return 0;
 }
+// Motion-captured gait (Mixamo walk/run clips), sampled as 32 joint angles per stride and retargeted to the rig
+const GAIT = { walk: {tl:[-0.684,-0.66,-0.627,-0.631,-0.675,-0.691,-0.666,-0.609,-0.529,-0.436,-0.334,-0.227,-0.123,-0.021,0.075,0.168,0.267,0.335,0.362,0.326,0.216,0.064,-0.099,-0.243,-0.361,-0.449,-0.503,-0.519,-0.492,-0.523,-0.59,-0.664],tr:[0.152,0.22,0.297,0.304,0.221,0.076,-0.087,-0.241,-0.379,-0.5,-0.604,-0.692,-0.757,-0.782,-0.752,-0.673,-0.602,-0.628,-0.674,-0.703,-0.706,-0.683,-0.638,-0.569,-0.479,-0.374,-0.257,-0.145,-0.054,-0.007,0.036,0.091],kl:[0.282,0.287,0.301,0.392,0.593,0.748,0.823,0.837,0.804,0.748,0.673,0.588,0.506,0.426,0.356,0.292,0.221,0.225,0.298,0.453,0.691,0.976,1.205,1.329,1.344,1.267,1.107,0.873,0.553,0.352,0.263,0.273],kr:[0.418,0.411,0.384,0.465,0.659,0.932,1.178,1.331,1.396,1.403,1.362,1.275,1.136,0.932,0.683,0.425,0.256,0.328,0.47,0.617,0.726,0.801,0.826,0.802,0.74,0.645,0.523,0.418,0.348,0.362,0.393,0.415],al:[0.44,0.429,0.396,0.352,0.303,0.245,0.175,0.095,0.015,-0.062,-0.135,-0.202,-0.262,-0.322,-0.387,-0.452,-0.504,-0.528,-0.513,-0.46,-0.382,-0.307,-0.241,-0.176,-0.102,-0.016,0.082,0.172,0.257,0.332,0.392,0.43],ar:[-0.475,-0.49,-0.474,-0.425,-0.348,-0.265,-0.194,-0.133,-0.068,0.002,0.072,0.144,0.218,0.284,0.338,0.378,0.404,0.41,0.393,0.351,0.298,0.24,0.184,0.125,0.058,-0.006,-0.057,-0.118,-0.18,-0.255,-0.341,-0.423],el:[-0.106,-0.079,-0.075,-0.088,-0.112,-0.146,-0.188,-0.234,-0.289,-0.356,-0.434,-0.535,-0.656,-0.771,-0.87,-0.953,-1.006,-1.02,-1.005,-0.96,-0.882,-0.762,-0.602,-0.438,-0.322,-0.239,-0.193,-0.193,-0.191,-0.183,-0.17,-0.144],er:[-0.588,-0.559,-0.518,-0.468,-0.425,-0.389,-0.341,-0.281,-0.23,-0.197,-0.175,-0.166,-0.172,-0.183,-0.19,-0.192,-0.188,-0.178,-0.164,-0.158,-0.17,-0.197,-0.232,-0.269,-0.307,-0.352,-0.405,-0.452,-0.524,-0.575,-0.599,-0.604],lean:[-0.015,-0.024,-0.042,-0.059,-0.07,-0.077,-0.079,-0.08,-0.08,-0.082,-0.084,-0.082,-0.074,-0.063,-0.055,-0.047,-0.04,-0.038,-0.045,-0.052,-0.056,-0.056,-0.047,-0.037,-0.031,-0.025,-0.019,-0.015,-0.01,-0.009,-0.012,-0.015],tw:[0.295,0.322,0.33,0.321,0.303,0.276,0.233,0.172,0.104,0.039,-0.022,-0.081,-0.137,-0.189,-0.238,-0.278,-0.299,-0.304,-0.299,-0.293,-0.284,-0.26,-0.213,-0.15,-0.087,-0.033,0.005,0.052,0.1,0.153,0.207,0.254],bob:[-0.072,-0.083,-0.088,-0.093,-0.1,-0.104,-0.103,-0.094,-0.081,-0.067,-0.054,-0.044,-0.04,-0.04,-0.045,-0.053,-0.064,-0.077,-0.088,-0.097,-0.102,-0.101,-0.094,-0.081,-0.064,-0.045,-0.028,-0.018,-0.016,-0.024,-0.04,-0.058]}, run: {tl:[-0.776,-0.718,-0.699,-0.737,-0.744,-0.723,-0.651,-0.519,-0.355,-0.142,0.024,0.154,0.209,0.237,0.247,0.225,0.142,0.026,-0.059,-0.152,-0.256,-0.428,-0.612,-0.806,-0.946,-1.052,-1.12,-1.135,-1.123,-1.085,-1.016,-0.918],tr:[0.176,0.079,-0.04,-0.189,-0.374,-0.571,-0.775,-0.925,-1.039,-1.09,-1.099,-1.081,-1.017,-0.937,-0.856,-0.818,-0.749,-0.67,-0.664,-0.679,-0.708,-0.68,-0.612,-0.507,-0.335,-0.151,0.048,0.148,0.213,0.232,0.246,0.233],kl:[0.468,0.415,0.471,0.657,0.867,1.056,1.178,1.192,1.133,0.954,0.81,0.704,0.688,0.737,0.828,0.972,1.196,1.464,1.667,1.853,2.026,2.178,2.286,2.354,2.288,2.179,2.023,1.816,1.595,1.357,1.078,0.783],kr:[1.145,1.353,1.567,1.785,1.96,2.1,2.179,2.158,2.08,1.924,1.71,1.461,1.166,0.915,0.703,0.602,0.471,0.342,0.418,0.576,0.795,0.984,1.102,1.156,1.077,0.949,0.769,0.714,0.701,0.736,0.827,0.959],al:[1.237,1.196,1.127,1.013,0.836,0.614,0.331,0.131,-0.009,-0.067,-0.12,-0.177,-0.237,-0.314,-0.388,-0.398,-0.342,-0.236,-0.077,0.092,0.264,0.406,0.529,0.644,0.757,0.866,0.969,1.05,1.116,1.169,1.207,1.232],ar:[-0.835,-0.756,-0.658,-0.537,-0.377,-0.211,-0.059,0.112,0.302,0.534,0.71,0.852,0.96,1.034,1.086,1.091,1.073,1.034,0.941,0.817,0.667,0.467,0.199,-0.12,-0.359,-0.525,-0.63,-0.706,-0.78,-0.848,-0.875,-0.874],el:[-1.347,-1.441,-1.536,-1.619,-1.654,-1.652,-1.582,-1.521,-1.496,-1.58,-1.687,-1.804,-1.924,-2.012,-2.082,-2.136,-2.164,-2.172,-2.144,-2.082,-1.993,-1.856,-1.715,-1.571,-1.436,-1.342,-1.294,-1.279,-1.265,-1.25,-1.258,-1.287],er:[-1.55,-1.511,-1.465,-1.428,-1.398,-1.366,-1.328,-1.358,-1.434,-1.59,-1.703,-1.793,-1.855,-1.893,-1.911,-1.886,-1.848,-1.802,-1.767,-1.75,-1.744,-1.737,-1.68,-1.576,-1.415,-1.323,-1.307,-1.352,-1.402,-1.453,-1.492,-1.525],lean:[0.088,0.079,0.075,0.079,0.102,0.128,0.147,0.156,0.161,0.166,0.162,0.155,0.145,0.133,0.121,0.105,0.099,0.099,0.104,0.11,0.119,0.144,0.169,0.191,0.18,0.169,0.16,0.151,0.138,0.125,0.116,0.105],tw:[0.602,0.519,0.424,0.325,0.228,0.138,0.055,-0.049,-0.166,-0.301,-0.399,-0.479,-0.542,-0.588,-0.623,-0.63,-0.612,-0.572,-0.493,-0.401,-0.3,-0.182,-0.054,0.085,0.216,0.339,0.453,0.529,0.587,0.624,0.636,0.631],bob:[-0.069,-0.079,-0.094,-0.116,-0.134,-0.152,-0.168,-0.172,-0.168,-0.151,-0.13,-0.108,-0.09,-0.077,-0.067,-0.064,-0.065,-0.07,-0.083,-0.101,-0.123,-0.142,-0.156,-0.166,-0.16,-0.147,-0.129,-0.112,-0.096,-0.081,-0.073,-0.069]},
+  walkDur: 1.033, runDur: 0.700, walkSpeed: 1.49, runSpeed: 2.9 };
+function gaitAt(T, u, f) { const x = (((u % 1) + 1) % 1) * 32, i = Math.floor(x), t = x - i, a = T[f][i], b = T[f][(i + 1) % 32]; return a + (b - a) * t; }
 function animate(a, dt) {
   if (a.lids) { a.blinkT -= dt; const t = -a.blinkT;
     if (a.blinkT <= 0) { const k = t < .07 ? t / .07 : t < .16 ? 1 - (t - .07) / .09 : 0; a.lids.visible = k > .02; a.lids.scale.y = Math.max(.001, k);
@@ -2020,16 +2024,22 @@ function animate(a, dt) {
     if (pl && !pl.dead) { const dx = pl.pos.x - a.pos.x, dz = pl.pos.z - a.pos.z, dd = Math.hypot(dx, dz);
       if (dd < 14 && (a.state !== 'idle' || a.kind === 'ally' || dd < 6)) want = clamp(angDiff(a.heading, Math.atan2(dx, dz)), -.8, .8); }
     P0.head.rotation.y = lerp(P0.head.rotation.y, want, Math.min(1, dt * 4)); }
-  const P = a.parts, sp = a.speed; a.walkPhase += dt * (2 + sp * 2.4);
-  // gait: walk blends into run; thighs swing, the knee folds as each leg comes through, the body bobs and leans
-  const ph = a.walkPhase, wk = sp > .15 ? Math.min(1, sp / 1.6) : 0, run = clamp((sp - 2.2) / 1.6, 0, 1);
-  const sw = Math.sin(ph) * wk * (.42 + .18 * run);
-  const k = Math.min(1, dt * 12), kl = Math.min(1, dt * 20);
-  P.legL.rotation.x = lerp(P.legL.rotation.x, sw, kl); P.legR.rotation.x = lerp(P.legR.rotation.x, -sw, kl);
-  a.gaitBob = wk * (.012 + .03 * run) * Math.abs(Math.sin(ph)) - wk * (.01 + .02 * run);
-  a.gaitLean = wk * (.04 + .14 * run);
-  const pump = .75 + .45 * run;
-  let lA = -sw * pump, rA = sw * pump, lZ = .05, rZ = -.05, fr = -.2 - run * 1.1 - Math.max(0, -sw) * .4, fl = -.2 - run * 1.1 - Math.max(0, sw) * .4;
+  const P = a.parts, sp = a.speed;
+  // gait from motion capture: walk and run strides blended by speed; stride rate set so planted feet don't slide
+  const wk = sp > .15 ? Math.min(1, sp / 1.2) : 0, run = clamp((sp - 1.8) / 1.6, 0, 1);
+  const legS = a.group.scale.y || 1;
+  const rate = lerp(1 / GAIT.walkDur * (sp / (GAIT.walkSpeed * legS)), 1 / GAIT.runDur * (sp / (GAIT.runSpeed * legS)), run);
+  a.gaitU = (a.gaitU == null ? Math.random() : a.gaitU) + dt * clamp(rate, .35, 2.4) * (wk ? 1 : 0);
+  a.walkPhase = a.gaitU * Math.PI * 2;
+  const ph = a.walkPhase, u = a.gaitU;
+  const G2 = f => lerp(gaitAt(GAIT.walk, u, f), gaitAt(GAIT.run, u, f), run) * wk;
+  const k = Math.min(1, dt * 12), kl = Math.min(1, dt * 22);
+  P.legL.rotation.x = lerp(P.legL.rotation.x, G2('tl'), kl); P.legR.rotation.x = lerp(P.legR.rotation.x, G2('tr'), kl);
+  a.gaitBob = G2('bob') + wk * .02;            // hips drop with bent knees so the feet stay on the floor
+  a.gaitLean = G2('lean');
+  a.gaitTwist = G2('tw');
+  const sw = Math.sin(ph) * wk * .5;
+  let lA = G2('al') * .85, rA = G2('ar') * .85, lZ = .05, rZ = -.05, fl = Math.min(-.12, G2('el') * .9), fr = Math.min(-.12, G2('er') * .9);
   if (a.gun) {
     const ps = POSES[a.longGun ? 'long' : 'pistol'][a.pose === 'aim' ? 'aim' : a.pose === 'run' ? 'run' : 'idle'];
     [rA, rZ] = ps[0]; fr = ps[1]; if (ps[2]) { [lA, lZ] = ps[2]; fl = ps[3]; }
@@ -2039,10 +2049,8 @@ function animate(a, dt) {
   P.armL.rotation.x = lerp(P.armL.rotation.x, lA, k); P.armR.rotation.x = lerp(P.armR.rotation.x, rA, k);
   P.armL.rotation.z = lerp(P.armL.rotation.z, lZ - (a.armSpread || 0), k); P.armR.rotation.z = lerp(P.armR.rotation.z, rZ + (a.armSpread || 0), k);
   if (P.shinL) {
-    const swingL = Math.max(0, -Math.cos(ph)), swingR = Math.max(0, Math.cos(ph));
-    const kb = .16 + .16 * run, kf = .7 + .75 * run;
-    P.shinL.rotation.x = lerp(P.shinL.rotation.x, wk * (kb + kf * Math.pow(swingL, 1.4)), kl);
-    P.shinR.rotation.x = lerp(P.shinR.rotation.x, wk * (kb + kf * Math.pow(swingR, 1.4)), kl);
+    P.shinL.rotation.x = lerp(P.shinL.rotation.x, G2('kl'), kl);
+    P.shinR.rotation.x = lerp(P.shinR.rotation.x, G2('kr'), kl);
     P.foreR.rotation.x = lerp(P.foreR.rotation.x, fr, k); P.foreL.rotation.x = lerp(P.foreL.rotation.x, fl, k);
   }
   // recoil: the shooting arm kicks up and the shoulders rock back for a moment after each shot
@@ -2050,7 +2058,7 @@ function animate(a, dt) {
   P.armR.rotation.x -= a.recoilK * (a.gun === 'krait' ? .32 : a.longGun ? .12 : .2);
   if (a.longGun || a.gun === 'krait') P.armL.rotation.x -= a.recoilK * .1;
   P.upper.rotation.x = -a.flinch * 1.3 + (a.posture || 0) + (a.gaitLean || 0) - a.recoilK * .06;
-  P.upper.rotation.y = Math.sin(ph) * wk * (.05 + .05 * run) * (a.pose === 'aim' ? .2 : 1);   // shoulders counter-rotate with the stride
+  P.upper.rotation.y = (a.gaitTwist || 0) * .7 * (a.pose === 'aim' ? .25 : 1);   // shoulders counter-rotate with the stride
   P.upper.rotation.z = a.flinch * (a.flinchSide || 1) * .8;
   if (a.pose === 'cower') P.upper.rotation.x = .25;
 }
