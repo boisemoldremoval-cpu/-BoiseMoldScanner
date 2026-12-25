@@ -19,14 +19,20 @@ await step('Bot profile shows its playing style', async () => { await p.waitForS
 await step('ALL IN! headline appears when someone shoves', async () => { await p.waitForSelector('[data-act]', {timeout: 40000}); await click('[data-pre]:last-child'); await click('[data-act="raise"]'); await p.waitForSelector('.slam', {timeout: 3000}); return (await p.textContent('.slam')).includes('ALL IN'); });
 await step('Hands keep playing for a minute with random moves, no stuck hands', async () => {
   const h0 = await C(() => __ctx.T.handNo); const t0 = Date.now();
-  while (Date.now() - t0 < 60000) { const s = await me(); if (s && s.stack === 0 && await p.$('[data-cmd="addchips"]')) { await p.click('[data-cmd="addchips"]').catch(() => {}); await p.click('[data-addon]').catch(() => {}); }
+  while (Date.now() - t0 < 60000) { const s = await me(); if (s && s.stack === 0) { if (await p.$('[data-cmd="addchips"]')) await p.click('[data-cmd="addchips"]').catch(() => {}); if (await p.$('#dock [data-refill]')) await p.click('#dock [data-refill]').catch(() => {}); await p.waitForTimeout(200); if (await p.$('[data-addon]')) await p.click('[data-addon]').catch(() => {}); }
     if (await p.$('[data-act]')) { const r = Math.random(); await p.click(r < .3 ? '[data-act="fold"]' : '[data-act="call"],[data-act="check"]').catch(() => {}); } await p.waitForTimeout(350); }
   const h1 = await C(() => __ctx.T.handNo); return h1 - h0 >= 3 ? (h1 - h0) + ' hands' : 'only ' + (h1 - h0); });
 await step('Hand history keeps up with play', async () => { const t = await p.textContent('#log'); return /posts (small|big) blind/.test(t) && t.includes('You') ? 'ok' : t.slice(-120); });
 await step('Big-hand headline at showdown', async () => {
   await p.waitForFunction(() => __ctx.T.phase === 'showdown' && __ctx.T.result && Date.now() - __ctx.T.result.at > 2000, null, {timeout: 60000});
-  await C(() => { const T = __ctx.T, i = T.seats.findIndex(s => s && s.pid === 'you'); T.result = {at: Date.now(), winners: [{s: i, amt: 50 * T.bb, hand: 'Kings full of Fours'}]}; T.phase = 'showdown'; __ctx.dockKey = ''; });
+  await C(() => { const T = __ctx.T, i = T.seats.findIndex(s => s && s.pid === 'you'); T.result = {at: Date.now(), winners: [{s: i, amt: 50 * T.bb, hand: 'Kings full of Fours'}]}; T.phase = 'showdown'; __ctx.dockKey = ''; dispatchEvent(new Event('resize')); });
   await p.waitForSelector('.slam', {timeout: 4000}); return (await p.textContent('.slam')).includes('FULL HOUSE'); });
+await step('Going broke opens Rebuy by itself, with free chips and a way to leave', async () => {
+  await p.waitForFunction(() => __ctx.T.phase === 'showdown' || __ctx.T.phase === 'waiting' || !__ctx.T.seats.find(z => z && z.pid === 'you').inHand, null, {timeout: 60000});
+  await C(() => { const s = __ctx.T.seats.find(z => z && z.pid === 'you'); s.stack = 0; s.inHand = false; __ctx.bank.balance = 0; __ctx.bank.refill = 0; __ctx.addOn = false; __ctx.dockKey = ''; });
+  await p.waitForSelector('#dock [data-refill]', {timeout: 8000}); const t = await p.textContent('#dock'); const lv = !!(await p.$('#dock [data-cmd="leave"]'));
+  await click('#dock [data-refill]'); await click('[data-addon]'); await p.waitForTimeout(400); const st = (await me()).stack;
+  return t.includes('Rebuy?') && lv && st > 0 ? 'rebought ' + st : JSON.stringify({t: t.slice(0, 80), lv, st}); });
 await step('Leave table returns home', async () => { await p.waitForTimeout(2500); await click('[data-cmd="leave"]', 15000); await p.waitForFunction(() => __ctx.view === 'lobby', null, {timeout: 40000}); return true; });
 await step('Shop, settings and tournaments open', async () => { await click('#bankBtn'); const n = await p.$$eval('.spack', a => a.length); await p.keyboard.press('Escape'); await click('#gear'); const s = await p.isVisible('[data-opt="odds"]'); await p.keyboard.press('Escape');
   await click('.tab[data-page="spin"]'); const t = await p.$$eval('[data-sng]', a => a.length); return n === 6 && s && t === 3; });

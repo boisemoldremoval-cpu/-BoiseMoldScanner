@@ -858,7 +858,8 @@ const SHOP = [
 // real payments are switched off until a payment account and a server that confirms payments are connected
 const STORE = {live: false};
 const SHOP_ART = {};
-const REFILL = {below: 1000, amt: 5000, every: 4 * 3600 * 1000};
+// while chip packs can't be bought, a broke player gets a free refill every hour (every 4 once the shop is live)
+const REFILL = {below: 1000, amt: 5000, every: (STORE.live ? 4 : 1) * 3600 * 1000};
 const RANKS = "23456789TJQKA", SUITS = ["s","h","d","c"], SYM = {s:"♠",h:"♥",d:"♦",c:"♣"};
 const BOTS = ["Ada","Boone","Cass","Dex","Ezra","Fern","Gus","Hollis","Ivy","Juno","Lola","Moss","Nell","Otis","Pearl","Rufus","Sadie","Tex","Vera","Wade","Della","Jasper","Mabel","Silas"];
 const BETTING = ["preflop","flop","turn","river"];

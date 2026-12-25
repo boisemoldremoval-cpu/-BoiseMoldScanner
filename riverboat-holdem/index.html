@@ -859,7 +859,8 @@ const SHOP = [
 // real payments are switched off until a payment account and a server that confirms payments are connected
 const STORE = {live: false};
 const SHOP_ART = {};
-const REFILL = {below: 1000, amt: 5000, every: 4 * 3600 * 1000};
+// while chip packs can't be bought, a broke player gets a free refill every hour (every 4 once the shop is live)
+const REFILL = {below: 1000, amt: 5000, every: (STORE.live ? 4 : 1) * 3600 * 1000};
 const RANKS = "23456789TJQKA", SUITS = ["s","h","d","c"], SYM = {s:"♠",h:"♥",d:"♦",c:"♣"};
 const BOTS = ["Ada","Boone","Cass","Dex","Ezra","Fern","Gus","Hollis","Ivy","Juno","Lola","Moss","Nell","Otis","Pearl","Rufus","Sadie","Tex","Vera","Wade","Della","Jasper","Mabel","Silas"];
 const BETTING = ["preflop","flop","turn","river"];
@@ -1952,18 +1953,19 @@ function freeRows() {
   return '<div class="freebar">' +
     row("Daily wheel", dr ? "Ready to spin" : "Spin again tomorrow", dr ? '<button class="mini gold" data-daily>Spin</button>' : "") +
     row("Lucky bonus", ll ? "Next spin in " + hm(ll) : "Ready to spin", ll ? "" : '<button class="mini gold" data-lucky>Spin</button>') +
-    row("Free refill", low ? (rl ? "Next refill in " + hm(rl) : "You're low on chips: take " + fmt(REFILL.amt)) : "When you're under " + fmt(REFILL.below) + " chips, every 4 hours",
+    row("Free refill", low ? (rl ? "Next refill in " + hm(rl) : "You're low on chips: take " + fmt(REFILL.amt)) : "When you're under " + fmt(REFILL.below) + " chips, every " + (REFILL.every / 3600e3 === 1 ? "hour" : REFILL.every / 3600e3 + " hours"),
       refillOk(b) ? '<button class="mini gold" data-refill>+' + fmt(REFILL.amt) + "</button>" : "") + "</div>";
 }
 function openShop() {
   const base = SHOP[0].chips / parseFloat(SHOP[0].price.slice(1));
   $("buysheet").innerHTML = '<div class="bs shop"><div class="olab">Chip shop</div><h3 id="bsTitle">Get more chips</h3>' +
+    '<div class="sub">Free chips</div>' + freeRows() + '<div class="sub" style="margin-top:4px">Chip packs</div>' +
     '<div class="shopgrid">' + SHOP.map(p => { const bonus = Math.round((p.chips / parseFloat(p.price.slice(1)) / base - 1) * 100);
       return '<div class="spack' + (p.tag ? " hot" : "") + '">' + (p.tag ? '<span class="stag">' + p.tag + "</span>" : "") +
         '<div class="sart"' + (SHOP_ART[p.id] ? ' style="background-image:url(' + SHOP_ART[p.id] + ')">' : ">" + chipsHTML(Math.min(p.chips / 100, 9000))) + "</div>" +
         '<div class="samt">' + fmt(p.chips) + '</div><div class="sbonus">' + (bonus > 0 ? "+" + bonus + "% more chips" : "&nbsp;") + "</div>" +
         '<button class="sbuy" data-buypack="' + p.id + '">' + p.price + "</button></div>"; }).join("") + "</div>" +
-    '<div class="sub" style="margin-top:4px">Free chips</div>' + freeRows() +
+
     '<p class="fine" style="margin:0">Chips are for entertainment only. They have no cash value and can\'t be cashed out or traded.</p>' +
     '<div class="bs-row"><button class="big" data-lucky-close>Close</button></div></div>';
   ctx.buyFor = null; showSheet();
@@ -2121,7 +2123,10 @@ function autoChips() {
   const i = mySeat(), s = i >= 0 ? T.seats[i] : null; if (!s || s.leaving || !ctx.bank) return;
   if (s.inHand && BETTING.includes(T.phase)) return;
   const key = T.id + ":" + T.handNo; if (ctx.autoKey === key) return;
-  const o = loadOpts(); if (!o.topoff && !o.rebuy) return;
+  const o = loadOpts();
+  // like Zynga: going broke opens the rebuy panel by itself (once per bust), with free chips there if the bank is empty
+  if (s.stack === 0 && !o.rebuy && !ctx.addOn && ctx.bustKey !== key) { ctx.bustKey = key; ctx.addOn = true; ctx.buyAmt = 0; ctx.autoKey = key; sfx.fold(); renderDock(true); return; }
+  if (!o.topoff && !o.rebuy) return;
   const pref = loadPref(), want = ctx.autoBuy && ctx.autoBuy.id === T.id ? ctx.autoBuy.amt : pref && pref.id === T.id ? pref.amt : T.maxBuy;
   const target = Math.min(T.maxBuy, o.max ? T.maxBuy : want);
   let add = 0;
@@ -2807,8 +2812,13 @@ function renderDock(force) {
   if (!T) { dock.innerHTML = '<div class="dock-title">Opening ' + esc((CFG[ctx.tableId] || {}).name || "the table") + '…</div><div class="hint">The first person to open a table deals its cards. This takes a few seconds.</div>'; return; }
   const bal = ctx.bank ? ctx.bank.balance : 0;
   const buyPanel = (title, lo, hi, def, confirmAttr, cancelAttr, note) => {
-    if (hi < lo) return '<div class="dock-top"><div class="dock-title">' + title + '</div></div><div class="hint">You need at least ' + fmt(lo) + " chips and your bank has " + fmt(bal) +
-      '.</div><div class="dock-tools"><button class="mini gold" data-shop>Get more chips</button><button class="mini" ' + cancelAttr + ">Cancel</button></div>";
+    if (hi < lo) {
+      const b0 = ctx.bank, free = refillOk(b0) ? '<button class="mini gold" data-refill>Take ' + fmt(REFILL.amt) + " free chips</button>" :
+        dailyReady(b0) ? '<button class="mini gold" data-daily>Spin the daily wheel</button>' : b0 && !luckyLeft(b0) ? '<button class="mini gold" data-lucky>Spin the Lucky bonus</button>' : "";
+      const wait = free ? "" : " Your next free refill is in " + hm(refillLeft(b0)) + ".";
+      return '<div class="dock-top"><div class="dock-title">' + title + '</div></div><div class="hint">You need at least ' + fmt(lo) + " chips and your bank has " + fmt(bal) + "." + wait +
+        '</div><div class="dock-tools">' + free + '<button class="mini' + (free ? "" : " gold") + '" data-shop>More free chips</button><button class="mini" ' + cancelAttr + ">Cancel</button></div>";
+    }
     if (!(ctx.buyAmt >= lo && ctx.buyAmt <= hi)) ctx.buyAmt = Math.max(lo, Math.min(hi, def));
     return '<div class="dock-top"><div class="dock-title">' + title + " <small>Bank " + fmt(bal) + "</small></div></div>" +
       '<div class="buyin"><input type="range" id="ba" min="' + lo + '" max="' + hi + '" step="' + (T.bb >= 100 ? 100 : 10) + '" value="' + ctx.buyAmt + '" aria-label="Chips to bring">' +
@@ -2821,8 +2831,11 @@ function renderDock(force) {
     return;
   }
   if (s && ctx.addOn) {
-    dock.innerHTML = buyPanel("Add chips", T.bb >= 100 ? 100 : 10, Math.min(T.maxBuy - s.stack, bal), T.maxBuy - s.stack, "data-addon", "data-cancel-addon",
+    dock.innerHTML = buyPanel(s.stack === 0 ? "You're out of chips · Rebuy?" : "Add chips", T.bb >= 100 ? 100 : 10, Math.min(T.maxBuy - s.stack, bal), T.maxBuy - s.stack, "data-addon", "data-cancel-addon",
       "You can have up to " + fmt(T.maxBuy) + " chips at this table. Chips come out of your bank.");
+    // broke: you can always walk away from the table instead
+    if (s.stack === 0 && !s.leaving) { const tools = dock.querySelector(".dock-tools"), lv = '<button class="mini" data-cmd="leave">Leave table</button>';
+      if (tools) tools.insertAdjacentHTML("beforeend", lv); else dock.insertAdjacentHTML("beforeend", '<div class="dock-tools">' + lv + "</div>"); }
     return;
   }
   if (T.tourney && T.tourney.winner) {
