@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Halcyon"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Operation Halcyon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,10 @@
 }
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;background:var(--desk);color:var(--hud);overflow:hidden;font-family:var(--f-type)}
-#app{position:fixed;inset:0;background:#000;user-select:none;-webkit-user-select:none;touch-action:none}
+#app{position:fixed;inset:0;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#gl,#hud,#touch,#lookpad{touch-action:none}
+#menu{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#menu button,#menu .mrow,#menu select{touch-action:manipulation}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;background:#000}
 #gl.smooth{image-rendering:auto}
 #hud{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -118,9 +121,15 @@ html,body{height:100%;margin:0;background:var(--desk);color:var(--hud);overflow:
 #touch{position:absolute;inset:0;pointer-events:none}
 #touch .stick{position:absolute;left:calc(22px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.2);pointer-events:auto}
 #touch .knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.35)}
-#touch .tb{position:absolute;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.3);color:#fff;font-family:var(--f-display);font-size:13px;letter-spacing:.08em;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+#touch .tb{position:absolute;width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.22);-webkit-tap-highlight-color:transparent;padding:0;font-size:11px!important;color:#fff;font-family:var(--f-display);font-size:13px;letter-spacing:.08em;pointer-events:auto;display:flex;align-items:center;justify-content:center}
 #touch .tb.on{background:rgba(216,64,44,.6)}
-#lookpad{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto}
+#lookpad{position:absolute;right:0;top:0;width:62%;height:100%;pointer-events:auto}
+#tbtns{position:absolute;right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);width:0;height:0}
+@media (max-height:340px){#tbtns{transform:scale(.86);transform-origin:right bottom}}
+#rotate{position:absolute;inset:0;z-index:50;background:rgba(5,8,10,.94);display:flex;align-items:center;justify-content:center;text-align:center;color:#efe8d2;font-family:var(--f-display);letter-spacing:.08em;font-size:18px}
+#rotate[hidden]{display:none}
+body.touch #msgs{bottom:auto!important;top:calc(64px + env(safe-area-inset-top,0px))!important;left:50%!important;right:auto!important;transform:translateX(-50%);width:min(70vw,520px);text-align:center;font-size:13px}
+body.touch #sub{bottom:auto!important;top:42%!important}
 @media (prefers-reduced-motion:reduce){#alarm{animation:none}}
 </style>
 
@@ -134,14 +143,17 @@ html,body{height:100%;margin:0;background:var(--desk);color:var(--hud);overflow:
   <div id="touch" hidden>
     <div id="lookpad"></div>
     <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
-    <button class="tb" id="tFire" style="right:24px;bottom:110px;width:84px;height:84px">FIRE</button>
-    <button class="tb" id="tAim" style="right:120px;bottom:40px">AIM</button>
-    <button class="tb" id="tUse" style="right:24px;bottom:20px">USE</button>
-    <button class="tb" id="tReload" style="right:120px;bottom:120px">RELOAD</button>
-    <button class="tb" id="tWpn" style="right:200px;bottom:30px">GUN</button>
-    <button class="tb" id="tCrouch" style="right:200px;bottom:110px">DUCK</button>
-    <button class="tb" id="tPause" style="right:24px;top:calc(18px + env(safe-area-inset-top,0px));width:52px;height:52px">II</button>
+    <div id="tbtns">
+      <button class="tb" id="tFire" style="right:34px;bottom:92px;width:88px;height:88px;font-size:14px!important;border-color:rgba(255,120,100,.6)">FIRE</button>
+      <button class="tb" id="tReload" style="right:140px;bottom:150px">RELOAD</button>
+      <button class="tb" id="tAim" style="right:140px;bottom:72px">AIM</button>
+      <button class="tb" id="tUse" style="right:34px;bottom:18px;width:64px;height:56px;border-radius:28px">USE</button>
+      <button class="tb" id="tWpn" style="right:46px;bottom:196px;width:64px;height:56px;border-radius:28px">GUN</button>
+      <button class="tb" id="tCrouch" style="right:140px;bottom:4px;width:58px;height:58px">DUCK</button>
+    </div>
+    <button class="tb" id="tPause" style="right:calc(16px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));width:46px;height:46px">II</button>
   </div>
+  <div id="rotate" hidden><div><div style="font-size:46px;line-height:1">&#x21BB;</div>Turn your phone sideways to play</div></div>
   <div id="engage" hidden><div>Click to take control</div></div>
   <div id="watch" hidden></div>
   <div id="menu"></div>
@@ -3418,7 +3430,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 //  Save data (per-viewer convenience only)
 // =====================================================================
 const SAVE_KEY = 'op-halcyon-v1';
-let save = { unlocked: 1, best: {}, cheats: [], cheatsOn: {}, opts: { music: 0.5, sfx: 0.8, autoaim: true, sight: true, invert: false, pixel: true, sens: 1, gfx: 'enhanced', quality: 'auto', art: true, sprites: true, voice: true } };
+let save = { unlocked: 1, best: {}, cheats: [], cheatsOn: {}, opts: { music: 0.5, sfx: 0.8, autoaim: true, sight: true, invert: false, pixel: true, sens: 1, gfx: (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window) ? 'retro' : 'enhanced', quality: 'auto', art: true, sprites: true, voice: true } };
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY));
   if (s) save = Object.assign(save, s, { opts: Object.assign(save.opts, s.opts || {}) });
@@ -5523,24 +5535,42 @@ function setupTouch() {
   touchMode = true; $('#touch').hidden = false;
   const stick = $('#stick'), knob = $('#knob'); let sid = null, sx = 0, sy = 0;
   stick.addEventListener('touchstart', e => { const t = e.changedTouches[0]; sid = t.identifier; const r = stick.getBoundingClientRect(); sx = r.left + r.width / 2; sy = r.top + r.height / 2; e.preventDefault(); }, { passive: false });
+  // a thumb anywhere on the left side moves too: the stick jumps to it
+  const leftPad = document.createElement('div'); leftPad.style.cssText = 'position:absolute;left:0;top:15%;width:38%;height:85%;pointer-events:auto;touch-action:none'; $('#touch').insertBefore(leftPad, stick);
+  leftPad.addEventListener('touchstart', e => { if (sid != null) return; const t = e.changedTouches[0]; sid = t.identifier; const r = stick.getBoundingClientRect(); sx = r.left + r.width / 2; sy = r.top + r.height / 2;
+    const dx = clamp(t.clientX - sx, -55, 55), dy = clamp(t.clientY - sy, -55, 55); knob.style.transform = `translate(${dx}px,${dy}px)`; touch.mx = dx / 55; touch.mz = -dy / 55; AU.init(); goFull(); e.preventDefault(); }, { passive: false });
   addEventListener('touchmove', e => {
     for (const t of e.changedTouches) {
       if (t.identifier === sid) { const dx = clamp(t.clientX - sx, -55, 55), dy = clamp(t.clientY - sy, -55, 55); knob.style.transform = `translate(${dx}px,${dy}px)`; touch.mx = dx / 55; touch.mz = -dy / 55; }
-      if (t.identifier === lid) { look((t.clientX - lx) * 2.2, (t.clientY - ly) * 2.2, .0022); lx = t.clientX; ly = t.clientY; }
+      if (t.identifier === lid || t.identifier === fid) { const k = t.identifier === fid ? fx : null; const ox = k ? k.x : lx, oy = k ? k.y : ly; look((t.clientX - ox) * 2.2, (t.clientY - oy) * 2.2, .0022); if (k) { k.x = t.clientX; k.y = t.clientY; } else { lx = t.clientX; ly = t.clientY; } }
     }
   }, { passive: false });
-  const endT = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; touch.mx = touch.mz = 0; knob.style.transform = ''; } if (t.identifier === lid) lid = null; } };
+  const endT = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; touch.mx = touch.mz = 0; knob.style.transform = ''; } if (t.identifier === lid) lid = null; if (t.identifier === fid) { fid = null; touch.fire = false; $('#tFire').classList.remove('on'); } } };
   addEventListener('touchend', endT); addEventListener('touchcancel', endT);
   let lid = null, lx = 0, ly = 0; const pad = $('#lookpad');
-  pad.addEventListener('touchstart', e => { const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; if (G.state === 'intro') G.intro = 99; e.preventDefault(); }, { passive: false });
+  let fid = null; const fx = { x: 0, y: 0 };
+  pad.addEventListener('touchstart', e => { const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; if (G.state === 'intro') G.intro = 99; AU.init(); goFull(); e.preventDefault(); }, { passive: false });
+  // FIRE: hold to shoot, and drag your thumb on it to keep aiming while you fire
+  $('#tFire').addEventListener('touchstart', e => { const t = e.changedTouches[0]; fid = t.identifier; fx.x = t.clientX; fx.y = t.clientY; }, { passive: false });
   const btn = (id, down, up) => { const b = $(id); b.addEventListener('touchstart', e => { e.preventDefault(); AU.init(); b.classList.add('on'); down(); }, { passive: false }); b.addEventListener('touchend', e => { e.preventDefault(); b.classList.remove('on'); up && up(); }, { passive: false }); };
-  btn('#tFire', () => { touch.fire = true; if (G.state === 'play') playerFire(); }, () => touch.fire = false);
+  btn('#tFire', () => { touch.fire = true; if (G.state === 'play') playerFire(); }, () => { touch.fire = false; fid = null; });
   btn('#tAim', () => { if (G.player) G.player.aim = !G.player.aim; });
   btn('#tUse', () => G.state === 'play' && useAction());
   btn('#tReload', () => G.state === 'play' && startReload());
   btn('#tWpn', () => G.state === 'play' && cycleWeapon(1));
   btn('#tCrouch', () => { if (G.player) G.player.crouch = !G.player.crouch; });
   btn('#tPause', () => G.state === 'play' ? pauseGame() : null);
+  document.body.classList.add('touch');
+  const sk = document.querySelector('#introCard .skip'); if (sk) sk.textContent = 'Tap to skip';
+  // portrait: ask for landscape while a mission is on screen
+  const orient = () => { const port = innerHeight > innerWidth; $('#rotate').hidden = !(port && G.state !== 'menu'); };
+  addEventListener('resize', orient); setInterval(orient, 500);
+}
+// full screen and landscape on phones that allow it (Android Chrome; iPhone Safari ignores it — add to Home Screen instead)
+function goFull() {
+  if (!touchMode || document.fullscreenElement || goFull.tried) return; goFull.tried = true;
+  const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+  try { const r = rq && rq.call(el, { navigationUI: 'hide' }); const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }; if (r && r.then) r.then(lock, () => {}); else lock(); } catch (e) {}
 }
 if (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window) setupTouch();
 
@@ -5778,7 +5808,7 @@ function drawHUD() {
   // ammo
   const wdef = WEAPONS[p.weapon];
   hx.font = '600 22px Oswald, "Arial Narrow", sans-serif'; hx.textAlign = 'right'; hx.fillStyle = '#efe8d2'; hx.shadowColor = '#000'; hx.shadowOffsetX = 2; hx.shadowOffsetY = 2;
-  const bx = w - 26, by = h - 28;
+  const bx = touchMode ? w - 80 : w - 26, by = touchMode ? 92 : h - 28;
   if (wdef.mag) {
     const n = p.mag[p.weapon], max = wdef.mag; const per = Math.min(max, 16); const bw = wdef.ammo === 'magnum' ? 7 : 5, bh = wdef.ammo === 'rifle' ? 16 : 12;
     for (let i = 0; i < max; i++) { const r = Math.floor(i / per), c = i % per; hx.fillStyle = i < n ? '#e3b23c' : 'rgba(60,55,45,.6)'; hx.fillRect(bx - 70 - c * (bw + 2), by - 30 - r * (bh + 4), bw, bh); }
@@ -5789,8 +5819,8 @@ function drawHUD() {
     hx.save(); hx.globalAlpha = al * .5; hx.fillStyle = '#05080a'; hx.fillRect(cx - 110, cy - 50, 220, 92); hx.globalAlpha = al;
     if (ic) hx.drawImage(ic, cx - 70, cy - 46, 140, 70);
     hx.textAlign = 'center'; hx.font = '600 17px Oswald, sans-serif'; hx.fillStyle = '#efe8d2'; hx.fillText(wdef.name.toUpperCase(), cx, cy + 36); hx.restore(); }
-  if (p.keycard) { const kc = artImg('ui_keycard_icon'); if (kc) hx.drawImage(kc, w - 64, 16, 44, 44); else { hx.fillStyle = '#e3b23c'; hx.fillRect(w - 52, 24, 26, 17); hx.fillStyle = '#222'; hx.fillRect(w - 52, 28, 26, 4); } }
-  if (p.crouch) { hx.textAlign = 'left'; hx.font = '600 14px Oswald, sans-serif'; hx.fillStyle = '#efe8d2'; hx.fillText('CROUCHED', 22, h - 22); }
+  if (p.keycard) { const kx = touchMode ? w - 260 : w - 64; const kc = artImg('ui_keycard_icon'); if (kc) hx.drawImage(kc, kx, 16, 44, 44); else { hx.fillStyle = '#e3b23c'; hx.fillRect(kx + 12, 24, 26, 17); hx.fillStyle = '#222'; hx.fillRect(kx + 12, 28, 26, 4); } }
+  if (p.crouch) { hx.textAlign = 'left'; hx.font = '600 14px Oswald, sans-serif'; hx.fillStyle = '#efe8d2'; hx.fillText('CROUCHED', 22, touchMode ? 34 : h - 22); }
   hx.shadowOffsetX = 0; hx.shadowOffsetY = 0;
 }
 
