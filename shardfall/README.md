@@ -10,14 +10,35 @@ A 3D real-time strategy game in the browser: three asymmetric factions, three ma
 | `view.js` | three.js rendering, building models, effects, camera |
 | `gfx.js` | PBR shaders, reflections, ambient occlusion, bloom, filmic grade |
 | `tex.js` | Photo-scanned surfaces, packed as data (colour, normal, roughness) |
-| `units.js` | Baked unit sculpts, full and light detail. Generated, do not edit |
-| `tools/units.src.js` | The unit sculpts themselves: edit these, then run `tools/sculpt.js` |
-| `ui.js` | Input, HUD, sound, menus, autosave |
+| `units.js` | Baked units and buildings, full and light detail, with their moving parts. Generated, do not edit |
+| `scans.js` | Photo-scanned rocks, crates, barrels and machines with one shared texture atlas. Generated |
+| `audio.js` | Mixer: clips, unit replies, race adviser, music, distance and echo |
+| `snd/` | The sound itself as data, loaded after the game appears. Generated |
+| `tools/units.src.js`, `tools/buildings.src.js` | The sculpts: edit these, then run `tools/sculpt.js`. `mv(...)` marks a part that moves |
+| `tools/scans.js` | Cuts scanned models down to game size |
+| `tools/voices.py`, `tools/speak.py`, `tools/sound.py` | Spoken lines, text to speech, and mastering into `snd/` |
+| `ui.js` | Input, HUD, menus, autosave |
 
 `node sim.test.js 1 hard v` plays every matchup, checks invariants and prints balance.
 
 To rebuild the units: `cd tools && npm i meshoptimizer@0.22.0 && node sculpt.js && node sculpt.js join`.
 
+To rebuild the props: `node tools/scans.js <folder>`, where the folder holds one Poly Haven glTF model per subfolder, saved as `m.gltf`. It needs Python with Pillow.
+
+To rebuild the sound: `python3 tools/speak.py <kokoro model> <say folder> 0 1`, then `python3 tools/sound.py <packs folder> <say folder>`. This needs `sherpa-onnx==1.12.26`, numpy and ffmpeg.
+
+## Rules worth knowing
+
+- Mycel units hatch from larvae, one every `LARVA` seconds for each headquarters, up to three.
+- Cloaked and burrowed units can be hit only near a detector or inside a headquarters scan.
+- Casters and headquarters spend energy, which refills over time.
+- Vanguard production buildings can lift off and land elsewhere. Below a third of their life they burn.
+- Orders include attack-move, hold, stop and patrol.
+
 ## Credits
 
-Surface scans are from [Poly Haven](https://polyhaven.com), CC0: Dirt Aerial 03, Brown Mud Rocks 01, Rock Face 03, Metal Plate 02, Rusty Metal 04 and Bark Willow. All models, effects and interface art are original to this project. Nothing is taken from StarCraft; Shardfall only aims for a similar mood.
+Surface scans are from [Poly Haven](https://polyhaven.com), CC0: Dirt Aerial 03, Brown Mud Rocks 01, Rock Face 03, Metal Plate 02, Rusty Metal 04, Bark Willow, Green Metal Rust and Fabric Leather 02. Scanned props are also from Poly Haven, CC0: Namaqualand Boulders 02, 04 and 06, Rock 07 and 09, Dead Quiver Trunk, Dead Tree Trunk, Barrel 01 and 03, Old Military Compressor, Portable Generator, Utility Box 02, Propane Tank, Concrete Road Barrier 02, Old Military Crate and Wooden Military Crate.
+
+Sound effects are from CC0 packs on [OpenGameArt](https://opengameart.org): 100 CC0 SFX, 50 and 60 CC0 Sci-Fi SFX, 80 CC0 Creature SFX 1 and 2, 150 Combat Sound Effects, 63 Digital Sound Effects, Monster Sound Pack, 16 Monster Growls, Impacts/Gun SFX and Space Sound Effects. Music, also CC0 there: Kohle und Stahl, Dark Horse, Deep Space Array, Another space background track and Claimed by the Void. Voices speak original lines, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
+
+All units, buildings, effects and interface art are original to this project. Nothing is taken from StarCraft; Shardfall only aims for a similar mood.

@@ -9,7 +9,7 @@ const DATA = (() => {
   // w: [damage, cooldown, range, splash, projectileSpeed(0=instant), hitsAir, hitsGround, bonus vs heavy]
   const U = (id, race, name, m, g, t, sup, hp, sh, ar, sp, r, sight, heavy, air, w, from, x = {}) => T[id] = { id, kind: 'u', race, name, m, g, t, sup, hp, sh, ar, sp, r, sight, heavy, air, w: w && { d: w[0], cd: w[1], rg: w[2], spl: w[3], pr: w[4], air: w[5], gnd: w[6], bh: w[7] || 0 }, from, n: 1, ...x };
   U('v_wrk', 0, 'Rigger', 50, 0, 11, 1, 45, 0, 0, 3.2, .36, 7, 0, 0, [4, 1.2, .3, 0, 0, 0, 1], 'v_hq', { role: 'wrk', text: 'Mines, builds, repairs.' });
-  U('v_inf', 0, 'Trooper', 50, 0, 14, 1, 55, 0, 0, 2.8, .36, 8, 0, 0, [6.6, .68, 5, 0, 0, 1, 1], 'v_t1', { role: 'core', strip: 2.4, text: 'Cheap rifle that hits air and ground. Its slugs tear through shields.', ab: { id: 'stim', name: 'Adrenal', kind: 'self', cd: 9, text: 'Lose 10 life. Move and fire 50% faster for 8 s.' } });
+  U('v_inf', 0, 'Trooper', 50, 0, 14, 1, 55, 0, 0, 2.8, .36, 8, 0, 0, [6.6, .68, 5, 0, 0, 1, 1], 'v_t1', { role: 'core', strip: 1.6, text: 'Cheap rifle that hits air and ground. Its slugs tear through shields.', ab: { id: 'stim', name: 'Adrenal', kind: 'self', cd: 9, text: 'Lose 10 life. Move and fire 50% faster for 8 s.' } });
   U('v_fir', 0, 'Scorcher', 90, 25, 18, 2, 120, 0, 1, 2.5, .44, 7, 0, 0, [13, 1.1, 2.2, 1.5, 0, 0, 1], 'v_t1', { role: 'splash', req: 'v_lab', text: 'Fire cone that melts swarms.' });
   U('v_sge', 0, 'Longbow', 150, 75, 26, 3, 160, 0, 1, 2.2, .7, 9, 1, 0, [15, 1.2, 6, 0, 16, 0, 1, 14], 'v_t2', { role: 'siege', text: 'Tank that becomes a fortress gun.', ab: { id: 'siege', name: 'Deploy', kind: 'self', cd: 2, text: 'Anchor for range 12 and heavy splash. Cannot move, or hit up close.' } });
   U('v_air', 0, 'Kestrel', 140, 75, 26, 2, 125, 0, 0, 4, .6, 9, 0, 1, [11, .8, 5, 0, 20, 1, 1, 5], 'v_t3', { role: 'air', en: 200, text: 'Fast gunship that can vanish.', ab: { id: 'cloak', name: 'Ghost field', kind: 'self', cd: 1, cost: 25, text: 'Invisible until switched off or out of energy. Only detectors see it.' } });
@@ -21,7 +21,7 @@ const DATA = (() => {
   U('m_air', 1, 'Drifter', 100, 90, 25, 2, 125, 0, 0, 4.2, .55, 9, 0, 1, [9, 1, 3.5, 0, 14, 1, 1], 'm_hq', { role: 'air', req: 'm_t3', bounce: 1, text: 'Flying ray. Its barbs bounce to a second target.' });
   U('m_big', 1, 'Behemoth', 275, 175, 42, 6, 520, 0, 4, 2.9, 1, 9, 1, 0, [32, .95, .6, 1.5, 0, 0, 1], 'm_hq', { role: 'big', req: 'm_t3', text: 'A hill with tusks.', ab: { id: 'roar', name: 'War cry', kind: 'self', cd: 22, text: 'Nearby allies attack 40% faster for 6 s.' } });
   U('a_wrk', 2, 'Mote', 50, 0, 11, 1, 20, 22, 0, 3.2, .36, 7, 0, 0, [4, 1.2, .3, 0, 0, 0, 1], 'a_hq', { role: 'wrk', text: 'Mines. Calls in buildings and flies on.' });
-  U('a_inf', 2, 'Lancer', 100, 0, 21, 2, 85, 45, 1, 3.05, .42, 8, 0, 0, [14.5, .95, .5, 0, 0, 0, 1], 'a_t1', { role: 'core', text: 'Shielded duellist.' });
+  U('a_inf', 2, 'Lancer', 100, 0, 21, 2, 100, 45, 1, 3.05, .42, 8, 0, 0, [14.5, .95, .5, 0, 0, 0, 1], 'a_t1', { role: 'core', text: 'Shielded duellist.' });
   U('a_rng', 2, 'Prism', 125, 50, 26, 2, 75, 65, 1, 3, .46, 9, 1, 0, [12.5, 1.15, 6, 0, 20, 1, 1, 6], 'a_t1', { role: 'core', req: 'a_lab', text: 'Ranged glass walker, hits air and ground.', ab: { id: 'blink', name: 'Blink', kind: 'point', rg: 7, cd: 10, text: 'Teleport up to 7 cells, even up cliffs.' } });
   U('a_cst', 2, 'Oracle', 75, 125, 30, 2, 45, 60, 0, 2.6, .42, 9, 0, 0, [7, 1.2, 5, 0, 16, 1, 1], 'a_t2', { role: 'siege', en: 200, text: 'Weak alone, terrifying behind a line.', ab: { id: 'storm', name: 'Storm', kind: 'point', rg: 8, cd: 2, cost: 75, text: 'Lightning deals 80 damage over 4 s to everything beneath, friends too.' } });
   U('a_air', 2, 'Seraph', 200, 125, 34, 3, 130, 110, 1, 3.8, .7, 10, 1, 1, [20, 1.05, 5, 0, 22, 1, 1, 6], 'a_t3', { role: 'air', en: 200, text: 'Heavy fighter that hides the army below it.', ab: { id: 'veil', name: 'Veil', kind: 'self', cd: 2, cost: 75, text: 'Ground allies within 5 cells turn invisible for 9 s. Only detectors see them.' } });
@@ -54,6 +54,6 @@ const DATA = (() => {
   ];
   races.forEach((r, i) => r.sweep = ['Radar sweep', 'Scent bloom', 'Far sight'][i]);
   // ENR: energy a second. LARVA: seconds per larva. SWEEP: energy for the headquarters scan
-  return { N: 96, TPS: 20, CAP: 100, ENR: 1.4, LARVA: 6, SWEEP: 50, races, T, up, maps };
+  return { N: 96, TPS: 20, CAP: 100, ENR: 1.4, LARVA: 5, SWEEP: 50, races, T, up, maps };
 })();
 if (typeof module !== 'undefined') module.exports = DATA;

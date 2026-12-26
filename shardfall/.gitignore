@@ -1,2 +1,3 @@
 tools/baked/
 node_modules/
+__pycache__/

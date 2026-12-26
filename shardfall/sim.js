@@ -243,7 +243,7 @@ const SIM = ((D) => {
     if (a.id === 'pop') { u.hp = 0; u.boom = 1; blast(S, u.x, u.y, 2, T[u.t].w.d * (1 + S.p[u.p].up.atk * .12), u.p, u, 0, 1); S.rt.ev.push({ k: 'boom', x: u.x, y: u.y, r: 1 }); }
     if (a.id === 'dig') { u.dig = !u.dig; u.mv = 0; }
     if (a.id === 'roar') near(S, u.x, u.y, 7, e => { if (e.p === u.p && isU(e) && hyp(e.x - u.x, e.y - u.y) < 7) e.rage = t + sec(6); });
-    if (a.id === 'blink') { const L = hyp(x - u.x, y - u.y), k = Math.min(1, a.rg / (L || 1)); let X = u.x + (x - u.x) * k, Y = u.y + (y - u.y) * k;[X, Y] = freeNear(S, X, Y, 4); if (S.fog && !S.rt.exp[u.p][C(X, Y)]) return false; S.rt.ev.push({ k: 'blink', x: u.x, y: u.y }); u.x = u.px = X; u.y = u.py = Y; }
+    if (a.id === 'blink') { const L = hyp(x - u.x, y - u.y), k = Math.min(1, a.rg / (L || 1)); let X = u.x + (x - u.x) * k, Y = u.y + (y - u.y) * k;[X, Y] = freeNear(S, X, Y, 4); for (let q = 9; q >= 0 && blocked(S, X, Y); q--)[X, Y] = freeNear(S, u.x + (x - u.x) * k * q / 10, u.y + (y - u.y) * k * q / 10, 3); if (blocked(S, X, Y)) return false; if (S.fog && !S.rt.exp[u.p][C(X, Y)]) return false; S.rt.ev.push({ k: 'blink', x: u.x, y: u.y }); u.x = u.px = X; u.y = u.py = Y; }
     if (a.id === 'storm') S.zones.push({ k: 'storm', x, y, r: 2.6, p: u.p, by: u.id, end: t + sec(4) }); if (a.id === 'barrage') S.zones.push({ k: 'barrage', x, y, r: 2.3, p: u.p, by: u.id, end: t + sec(.9) });
     u.ac = t + sec(a.cd); S.rt.ev.push({ k: 'cast', a: a.id, x: u.x, y: u.y, id: u.id, p: u.p }); return true;
   }
