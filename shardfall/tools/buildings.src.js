@@ -4,7 +4,7 @@ module.exports = () => {
   const st = '#7d838a', dk = '#3b3f45', lt = '#a9adb0', fl = '#6b3d2e', f2 = '#452a33', bn = '#c4a981', go = '#e0a83c', g2 = '#9c7430', am = 'G#ffb648', bl = 'G#4fb4ff', re = 'G#ff4a2a', ac = 'G#a8e03a', vi = 'G#a06cff', gr = 'G#7dff5a', P = Math.PI;
   const ring = (n, r, f, o = 0) => Array.from({ length: n }, (_, i) => { const a = o + i / n * P * 2; return f(a, Math.sin(a) * r, Math.cos(a) * r); });
   // foundations and clutter shared by a faction's buildings
-  const pad = (s, h = .22) => [['d', dk, s, h, s, 0, h / 2, 0], ...ring(4, s * .62, (a, x, z) => ['b', st, .34, h * 1.7, .34, x, h * .7, z, 0, a], P / 4), ...ring(4, s * .49, (a, x, z) => ['b', am, .16, .05, .05, x, h * .7, z, 0, a])];
+  const pad = (s, h = .22) => [['d', dk, s, h, s, 0, h / 2, 0], ...ring(4, s * .62, (a, x, z) => ['d', st, .36, h * 1.5, .36, x, h * .6, z, 0, a], P / 4), ...ring(4, s * .62, (a, x, z) => ['b', dk, .2, .04, .2, x, h * 1.36, z, 0, a], P / 4), ...ring(4, s * .62, (a, x, z) => ['c', lt, .08, .05, .08, x, h * 1.36 + .035, z], P / 4), ...ring(4, s * .49, (a, x, z) => ['b', am, .16, .05, .05, x, h * .7, z, 0, a])];
   const pipes = (x, y, z, l) => [['c', lt, .09, l, .09, x, y, z, P / 2, 0, 0], ['c', dk, .09, l, .09, x, y + .13, z, P / 2, 0, 0], ['b', st, .16, .34, .1, x, y + .05, z + l * .3], ['b', st, .16, .34, .1, x, y + .05, z - l * .3]];
   const vent = (x, y, z, s = .4) => [['b', dk, s, s * .4, s, x, y, z], ...[-.3, 0, .3].map(k => ['b', lt, s * .9, s * .1, s * .14, x, y + s * .24, z + k * s])];
   const mast = (x, y, z, h) => [['c', lt, .05, h, .05, x, y + h / 2, z], ['b', dk, .3, .04, .04, x, y + h * .7, z], ['b', dk, .2, .04, .04, x, y + h * .85, z], ['s', re, .08, .08, .08, x, y + h, z]];

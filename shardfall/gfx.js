@@ -127,6 +127,7 @@ ${kind === 'team' ? 'float fl=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColo
 float hs=smoothstep(.90,.985,vn(vec2(dot(ou,vec2(.82,.57))*95.,dot(ou,vec2(-.57,.82))*3.3)))+smoothstep(.93,.99,vn(vec2(dot(ou,vec2(.34,-.94))*120.+5.,dot(ou,vec2(.94,.34))*4.1)));
 diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.31,.32),vec3(.80,.66,.42),gold),clamp(hs,0.,1.)*mt*.34);
 #endif
+${kind === 'body' ? 'diffuseColor.rgb*=1.-.34*mt*sc*(1.-gold);' : ''}
 if(gold>.5){float gl=dot(diffuseColor.rgb,vec3(.33));diffuseColor.rgb=mix(vec3(gl),diffuseColor.rgb,.90)*mix(.84,1.16,n1)*mix(.82,1.10,h21(pc2(ou)+5.));dn.w+=(n1-.5)*.34-.30+(n2-.5)*.08+.22*h21(pc2(ou)+7.)+cre*.35;}else dn.w+=mt*((n1-.45)*.42+(n2-.5)*.12);
 if(org>.5)dn.w+=(1.-bone)*mix(.20,-.16,smoothstep(.40,.62,n1));
 float mud=1.-smoothstep(.02,.42,hh+(n1-.5)*.55),top=smoothstep(.55,.95,up)*smoothstep(.40,.66,n1+n2*.16);
@@ -134,7 +135,7 @@ dust=mud*.80+top*.40+cre*.25*(.4+n1);dust=smoothstep(.20,.74,dust+(n2-.5)*.46)*.
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.150,.094,.055)*(.62+.75*n2),dust);dn.w+=dust*.5;
 }
 #endif`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rg+.05*gold+(dn.w-.55)*mix(.8,.75,gold)-wear*.1,.15,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(clamp(met,0.,1.),1.,gold)*(1.-dust*.9);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rg+.05*gold+(dn.w-.55)*mix(.8,.75,gold)-wear*.1,mix(.36,.15,max(gold,1.-mt)),1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(clamp(met,0.,1.),1.,gold)*(1.-dust*.9);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 vec3 oZ=cross(oX,oY);normal=normalize(normal+(oX*dn.x+oY*dn.y+oZ*dn.z)*mix(mix(1.4,1.15,gold),2.6,org)*mix(1.,.8,sc));
 #ifndef BARE
