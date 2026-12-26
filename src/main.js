@@ -17,6 +17,7 @@ import { Fighter, NAMES } from './fighter.js';
 import { Actor } from './actor.js';
 import { Bot, LEVELS } from './bot.js';
 import { Input } from './input.js';
+import { softShadows, pack } from './shadow.js';
 import { Hud } from './hud.js';
 import { GUNS, RARITY, ITEMS, AMMO, gun, stack, label } from './weapons.js';
 import { height } from './terrain.js';
@@ -24,22 +25,23 @@ import { clamp, damp, lerp, rand, pick, box } from './util.js';
 const $ = s => document.querySelector(s), SUN = new T.Vector3(.763, .327, .557).normalize();
 // Every preset keeps the scanned materials, HDR sky, soft shadows and reflections; they only trade resolution and density.
 const QUALITY = {
-  low: { name: 'Fast', pr: 1, shadow: 1536, ao: false, bloom: true, grass: .45, msaa: 0, span: 32 },
-  medium: { name: 'Balanced', pr: 1.25, shadow: 2048, ao: true, half: true, bloom: true, grass: .8, msaa: 0, span: 36 },
-  high: { name: 'High', pr: 1.5, shadow: 3072, ao: true, half: true, bloom: true, grass: 1.1, msaa: 4, span: 42 },
-  ultra: { name: 'Ultra', pr: 2, shadow: 4096, ao: true, bloom: true, grass: 1.7, msaa: 4, span: 48 },
+  low: { name: 'Fast', pr: 1, shadow: 1536, taps: 10, ao: false, bloom: true, grass: .45, msaa: 0, span: 32 },
+  medium: { name: 'Balanced', pr: 1.25, shadow: 2048, taps: 14, ao: true, half: true, bloom: true, grass: .8, msaa: 0, span: 36 },
+  high: { name: 'High', pr: 1.5, shadow: 3072, taps: 20, ao: true, half: true, bloom: true, grass: 1.1, msaa: 4, span: 42 },
+  ultra: { name: 'Ultra', pr: 2, shadow: 4096, taps: 30, ao: true, bloom: true, grass: 1.7, msaa: 4, span: 48 },
 };
 const store = { get() { try { return JSON.parse(localStorage.getItem('ashfall') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('ashfall', JSON.stringify(v)); } catch { } } };
 const Grade = { uniforms: { tDiffuse: { value: null }, hurt: { value: 0 }, ash: { value: 0 }, t: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform sampler2D tDiffuse;uniform float hurt,ash,t;varying vec2 u;void main(){vec4 q=texture2D(tDiffuse,u);vec3 c=q.rgb;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,mix(1.14,.45,max(ash,hurt*.8)));c=mix(c,c*c*(3.-2.*c),.32);c*=mix(vec3(.985,.995,1.03),vec3(1.03,1.,.955),smoothstep(.15,.75,l));vec2 p=u-.5;c*=1.-dot(p,p)*.62;c=mix(c,c*vec3(1.05,.72,.5),ash*.6);c.r+=hurt*dot(p,p)*.5;c+=(fract(sin(dot(u*vec2(1271.,911.)+t,vec2(12.9898,78.233)))*43758.5)-.5)*.018;gl_FragColor=vec4(c,1.);}` };
 
 class Game {
   async init() {
+    softShadows();
     this.set = Object.assign({ who: 'a', mode: 'match', level: 'veteran', quality: matchMedia('(pointer:coarse)').matches ? 'low' : 'medium', sens: 1, vol: .8, autorun: false, dyn: true }, store.get()); if (!QUALITY[this.set.quality]) this.set.quality = 'medium';
     const r = this.renderer = new T.WebGLRenderer({ canvas: $('#view'), antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .98; r.info.autoReset = false;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(68, innerWidth / innerHeight, .08, 900); this.audio = new Audio();
     const A = this.A = await loadAssets(k => { $('#load i').style.width = k * 92 + '%'; }); $('#load span').textContent = 'Building the island'; await new Promise(q => setTimeout(q, 30));
     this.scene.background = A.sky; this.scene.backgroundIntensity = .95; const pm = new T.PMREMGenerator(r); this.scene.environment = pm.fromEquirectangular(A.sky).texture; pm.dispose(); this.scene.environmentIntensity = 1.25; this.scene.fog = new T.FogExp2(new T.Color(.63, .60, .55), .0046);
-    const s = this.sun = new T.DirectionalLight(new T.Color(1, .845, .67), 4.7); s.castShadow = true; s.shadow.bias = -.0004; s.shadow.normalBias = .035; s.shadow.radius = 2.4; this.scene.add(s, s.target);
+    const s = this.sun = new T.DirectionalLight(new T.Color(1, .845, .67), 4.7); s.castShadow = true; s.shadow.bias = -.0004; s.shadow.normalBias = .035; this.scene.add(s, s.target);
     this.phys = new Physics(); this.fx = new FX(this.scene, A); this.fx.groundAt = (x, y, z) => { const h = height(x, z); return h; }; this.building = new Building(this.scene, this.phys, this.fx, this.audio, A.mats); this.world = new World(this.scene, A, this.phys, this.building, QUALITY[this.set.quality]); this.world.terrain.water.uniforms.sun.value.copy(SUN); this.world.terrain.water.uniforms.fogC.value.setRGB(.63, .60, .55);
     this.world.onFell = o => { this.fx.debris(o.x, o.y + .5, o.z, 0xc98a4b, 8, 1.5); this.audio.at('break1', o.x, o.y, o.z, .8, .7); };
     this.fighters = { a: new Fighter(this.scene, A, 'a'), b: new Fighter(this.scene, A, 'b') }; this.fighters.a.fx = this.fx; for (const f of Object.values(this.fighters)) f.ground = (x, y, z) => this.phys.ground(x, y + .55, z); this.actors = []; this.loot = []; this.lootGroup = new T.Group(); this.scene.add(this.lootGroup); this.frags = []; this.time = 0; this.version = 0; this.zoom = 1; this.score = [0, 0]; this.round = 1; this.phase = 'menu'; this.shake = 0; this.ring = { x: 0, z: 0, r: 90, nx: 0, nz: 0, nr: 90, wait: 99, shrink: false, st: 0 };
@@ -48,7 +50,7 @@ class Game {
   }
   // ---- rendering
   quality(q) {
-    const Q = this.Q = QUALITY[q], s = this.sun.shadow; this.scale = 1; s.mapSize.set(Q.shadow, Q.shadow); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -Q.span, right: Q.span, top: Q.span, bottom: -Q.span, near: 1, far: 190 }); s.camera.updateProjectionMatrix();
+    const Q = this.Q = QUALITY[q], s = this.sun.shadow; s.radius = pack(Q.span, Q.taps); this.scale = 1; s.mapSize.set(Q.shadow, Q.shadow); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -Q.span, right: Q.span, top: Q.span, bottom: -Q.span, near: 1, far: 190 }); s.camera.updateProjectionMatrix();
     this.composer?.renderTarget1.dispose(); this.composer?.renderTarget2.dispose(); const c = this.composer = new EffectComposer(this.renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: Q.ao ? 0 : Q.msaa }));
     if (Q.ao) { const n = this.ao = new N8AOPass(this.scene, this.camera, 4, 4); Object.assign(n.configuration, { aoRadius: 1.6, distanceFalloff: 1.1, intensity: 2.6, halfRes: !!Q.half, gammaCorrection: false }); n.configuration.color = new T.Color(.02, .015, .01); n.setQualityMode(Q.half ? 'Performance' : 'Medium'); c.addPass(n); } else c.addPass(new RenderPass(this.scene, this.camera));
     if (Q.bloom) c.addPass(new UnrealBloomPass(new T.Vector2(4, 4), .26, .55, 1.15)); c.addPass(new OutputPass()); this.grade = new ShaderPass(Grade); c.addPass(this.grade); this.smaa = new SMAAPass(4, 4); c.addPass(this.smaa);
@@ -160,7 +162,7 @@ class Game {
     const inAsh = this.phase !== 'menu' && this.player && !this.player.dead && Math.hypot(f.x - R.x, f.z - R.z) > R.r; U.ash.value = damp(U.ash.value, inAsh ? 1 : 0, 4, dt); U.hurt.value = damp(U.hurt.value, this.player && this.phase === 'fight' && this.player.hp < 25 ? .3 : 0, 4, dt); U.t.value = this.tt % 10; this.scene.fog.density = lerp(.0046, .055, U.ash.value); this.scene.fog.color.setRGB(lerp(.63, .22, U.ash.value), lerp(.60, .16, U.ash.value), lerp(.55, .12, U.ash.value)); this.scene.backgroundIntensity = lerp(.95, .22, U.ash.value);
     if (Math.random() < dt * 26) { const v = pick(this.world.vents); this.fx.steam(v); } if (Math.random() < dt * 5) this.fx.smoke.add({ x: rand(-3, 3), y: 2.4, z: rand(-3, 3), vx: rand(.2, 1), vy: rand(2, 3.2), vz: rand(-.3, .3), drag: .12, life: rand(5, 8), s0: 2, s1: 11, r: .12, gr: .105, b: .1, a: .3, fadeIn: 1 }); const c = this.camera.position; if (Math.random() < dt * (inAsh ? 90 : 10)) this.fx.glow.add({ x: c.x + rand(-9, 9), y: c.y + rand(-2, 5), z: c.z + rand(-9, 9), vx: rand(.3, 1.6), vy: rand(-.5, .5), vz: rand(-.6, .6), life: rand(1.5, 3.5), s0: .035, s1: .02, r: 5, gr: 1.5, b: .3, a: .8 });
     for (const l of this.loot) { l.r += dt; l.m.position.set(l.x, l.y, l.z); l.model.position.y = l.my + .16 + Math.sin(l.r * 2) * .04; l.m.rotation.y = l.r * .7; }
-    const Q = this.Q, tx = Q.span * 2 / Q.shadow * 8, sx = Math.round(f.x / tx) * tx, sz = Math.round(f.z / tx) * tx; this.sun.target.position.set(sx, 0, sz); this.sun.position.set(sx, 0, sz).addScaledVector(SUN, 95); this.sun.target.updateMatrixWorld(); this.audio.L.x = c.x; this.audio.L.y = c.y; this.audio.L.z = c.z; this.audio.L.yaw = this.player?.yaw || 0;
+    const Q = this.Q, tx = Q.span * 2 / Q.shadow * 8, sx = Math.round(f.x / tx) * tx, sz = Math.round(f.z / tx) * tx, sy = Math.round((f.y || 0) / 4) * 4; this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx, sy, sz).addScaledVector(SUN, 95); this.sun.target.updateMatrixWorld(); this.audio.L.x = c.x; this.audio.L.y = c.y; this.audio.L.z = c.z; this.audio.L.yaw = this.player?.yaw || 0;
     if (this.audio.ctx) { this.audio.sea.gain.setTargetAtTime(.02 + .22 * clamp((Math.hypot(c.x, c.z) - 32) / 30, 0, 1), this.audio.ctx.currentTime, .3); this.audio.storm.gain.setTargetAtTime(this.phase === 'menu' ? 0 : inAsh ? .9 : .5 * clamp(1 - (R.r - Math.hypot(c.x - R.x, c.z - R.z)) / 22, 0, 1), this.audio.ctx.currentTime, .3); }
     this.renderer.info.reset(); this.composer.render(dt);
   }
