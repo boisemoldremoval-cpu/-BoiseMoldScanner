@@ -1,8 +1,9 @@
 // The island "Cinder Key": hamlet, observatory, salvage yard, greenhouse farm, woods and a volcanic vent.
 import * as T from 'three';
-import { height, slope, POIS, CELL, LH, buildTerrain, buildGrass, layers } from './terrain.js';
+import { height, slope, POIS, CELL, LH, buildTerrain, buildGrass, buildField, layers } from './terrain.js';
 import { LodPool, thin, rng, pick, rand, box as rawBox, cyl, merge, boxUV } from './util.js';
 import { stone, grained } from './surface.js';
+import { furniture } from './details.js';
 import { bounds, meshOf } from './assets.js';
 const M4 = () => new T.Matrix4(), E = new T.Euler(), Q = new T.Quaternion(), V = new T.Vector3(), SC = new T.Vector3();
 const mtx = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => M4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), SC.setScalar(s)).clone();
@@ -11,13 +12,14 @@ const KIND = {
   oak: [320, 'timber', 22, .32, 4], ash: [320, 'timber', 22, .3, 4], pine: [300, 'timber', 22, .26, 5], stump: [120, 'timber', 18, .55, .4], deadlog: [110, 'timber', 18, 'box'],
   boulder: [420, 'stone', 22, 1.05, 1.7], rockA: [200, 'stone', 20, .75, .85], rockB: [140, 'stone', 18, .55, .45],
   crateA: [110, 'timber', 14, 'box'], crateB: [90, 'timber', 14, 'box'], barrel: [130, 'alloy', 18, .29, .87], tank: [90, 'alloy', 18, .18, .55], generator: [200, 'alloy', 24, 'box'], tub: [70, 'alloy', 12, 'box'], tyre: [60, 'alloy', 10, 'box'],
+  table: [70, 'timber', 12, 'box'], shelf: [80, 'timber', 12, 'box'], stool: [30, 'timber', 6, 'box'], fence: [60, 'timber', 8, 'box'], woodpile: [140, 'timber', 20, 'box'], lamp: [120, 'alloy', 14, .08, 2.7],
 };
 const HOUSES = [[0, 9, 3, 2], [-3, 10, 2, 2], [1, 12, 2, 2], [-2, -12, 3, 3], [9, -2, 3, 2], [-12, 0, 2, 3], [-10, -3, 2, 2]]; // footprints in cells, kept clear of plants
 const indoors = (x, z, p = .15) => HOUSES.some(([i, j, w, d]) => x > i * CELL - p && x < (i + w) * CELL + p && z > j * CELL - p && z < (j + d) * CELL + p);
 export class World {
   constructor(scene, A, phys, building, quality) {
     Object.assign(this, { scene, A, phys, building }); this.time = { value: 0 }; this.pools = {}; this.props = []; this.chests = []; this.spots = [];
-    this.terrain = buildTerrain(scene, A.tex); this.grass = buildGrass(scene, this.time, 1.7, indoors); this.density = quality.grass;
+    Object.assign(A.parts, furniture(A.mats)); this.terrain = buildTerrain(scene, A.tex); this.grass = buildGrass(scene, this.time, 1.7, indoors); this.density = quality.grass; this.field = buildField(scene, this.time, indoors); this.field.density(this.density);
     this.leafMats(); this.scatterPlants(quality.grass); this.landmarks(); this.rubble();
     this.vents = [[13.5, 9], [-15, 5], [2, -16.5]].map(([x, z]) => ({ x, z, y: height(x, z), t: 0 })); this.ventMeshes();
   }
@@ -81,6 +83,9 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
     for (let a = 0; a < 9; a++) { const t = a * .7 + R() * .3, r = 10.6 + R() * 2.2; this.prop('boulder', Math.cos(t) * r, Math.sin(t) * r, R() * 6, .8 + R() * .7); }
     for (const [x, z] of [[24, 24], [-25, 24], [26, -28], [-24, -26], [0, 17], [18, -15]]) this.chest(x, z, R() * 6);
     for (let i = 0; i < 26; i++) { const x = (R() - .5) * 100, z = (R() - .5) * 100; if (height(x, z) > -.1 && Math.hypot(x, z) > 9) this.spots.push([x, height(x, z), z]); }
+    const yard = (k, x, z, ry) => { const y = height(x, z); if (y > -.2 && !this.props.some(o => Math.hypot(o.x - x, o.z - z) < 1.1)) this.prop(k, x, z, ry); };
+    yard('woodpile', -13.1, 45, Math.PI / 2); yard('woodpile', -49, 12.9, 0); yard('lamp', 13.4, 35, 2.4); yard('lamp', 1.6, 47.2, .5); yard('lamp', -34, -4.6, 3); yard('lamp', -38, 6, 1.2); yard('lamp', 34.6, -1.4, 0);
+    for (let q = 0; q < 6; q++) yard('fence', -37 + q * .15, 14.6 + q * 2.42, Math.PI / 2 + .06); for (let q = 0; q < 5; q++) yard('fence', -14 - q * 2.42, 51 + q * .2, .08); for (let q = 0; q < 4; q++) yard('fence', 15.4 + q * 2.42, 47 - q * .1, -.04);
     for (const l of this.lamps) this.phys.add(l);
   }
   house(i, j, w, d, l, face, mat, stories, flat) { // corner cell, size in cells, ground level, door side, wall material
@@ -88,11 +93,12 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
     for (let s = 0; s < stories; s++) {
       const L = l + s; for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) if (!(s && a === 0 && b === d - 1)) B.place({ kind: 'floor', i: i + a, j: j + b, l: L }, 'timber', null, o);
       const ed = (side, k, len) => !s && side === face && k === (len / 2 | 0) ? 'door' : !s && side === (face + 2) % 4 && k === 0 ? 'door' : R() < .62 ? 'window' : 'solid';
-      for (let a = 0; a < w; a++) { B.place({ kind: 'wall', ax: 'z', i: i + a, j: j + d, l: L }, mat, null, { ...W, edit: ed(0, a, w) }); B.place({ kind: 'wall', ax: 'z', i: i + a, j, l: L }, mat, null, { ...W, edit: ed(2, a, w) }); }
-      for (let b = 0; b < d; b++) { B.place({ kind: 'wall', ax: 'x', i: i + w, j: j + b, l: L }, mat, null, { ...W, edit: ed(1, b, d) }); B.place({ kind: 'wall', ax: 'x', i, j: j + b, l: L }, mat, null, { ...W, edit: ed(3, b, d) }); }
+      for (let a = 0; a < w; a++) { B.place({ kind: 'wall', ax: 'z', i: i + a, j: j + d, l: L }, mat, null, { ...W, edit: ed(0, a, w) }); B.place({ kind: 'wall', ax: 'z', i: i + a, j, l: L, flip: true }, mat, null, { ...W, edit: ed(2, a, w) }); }
+      for (let b = 0; b < d; b++) { B.place({ kind: 'wall', ax: 'x', i: i + w, j: j + b, l: L, flip: true }, mat, null, { ...W, edit: ed(1, b, d) }); B.place({ kind: 'wall', ax: 'x', i, j: j + b, l: L }, mat, null, { ...W, edit: ed(3, b, d) }); }
       if (s < stories - 1) B.place({ kind: 'ramp', i, j: j + d - 1, l: L, dir: 3 }, 'timber', null, o);
       const y = L * LH + .1, x0 = i * CELL, z0 = j * CELL; if (R() < .9) this.chest(x0 + w * 4 - 1.3, z0 + 1.2 + R() * 1.2, -Math.PI / 2, y);
       this.prop(pick2(R, ['crateA', 'crateB', 'tub']), x0 + w * 4 - 1, z0 + d * 4 - 1.1, R() * 6, 1.15, y); if (R() < .6) this.prop('barrel', x0 + 5.2, z0 + .8, R() * 6, 1, y);
+      if (face === 0) { this.prop('table', x0 + .85, z0 + 3.1, Math.PI / 2, 1, y); this.prop('stool', x0 + 1.6, z0 + 3.3, .3, 1, y); this.prop('shelf', x0 + w * 4 - .34, z0 + 4, -Math.PI / 2, 1, y); } else { this.prop('table', x0 + 3.1, z0 + .8, 0, 1, y); this.prop('stool', x0 + 3, z0 + 1.55, .4, 1, y); this.prop('shelf', x0 + w * 4 - 2.8, z0 + d * 4 - .34, Math.PI, 1, y); }
       for (let k = 0; k < 2; k++) this.spots.push([x0 + 1.4 + R() * (w * 4 - 2.8), y, z0 + 1.4 + R() * (d * 4 - 2.8)]);
     }
     const T0 = l + stories;
@@ -121,6 +127,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
   ventMeshes() { for (const v of this.vents) { const g = []; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28; g.push({ a }); this.pool('rockB', 160).add(mtx(v.x + Math.cos(a) * 1.35, v.y - .1, v.z + Math.sin(a) * 1.35, a * 3, 1.1), 0x8a8078); } const m = new T.Mesh(new T.CircleGeometry(1.15, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color(1.6, .42, .1), transparent: true, opacity: .85 })); m.position.set(v.x, v.y + .05, v.z); this.scene.add(m); v.mesh = m; } }
   cull(cam, focus, zoom) { // only draw what can be seen
     cam.updateMatrixWorld(); const F = this.fr ||= new T.Frustum(); F.setFromProjectionMatrix((this.pm ||= new T.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k in this.pools) this.pools[k].cull(F, cam.position, focus, Math.min(3, zoom));
+    this.field.center.copy(cam.position);
     for (const g of this.grass) { const d = Math.max(0, Math.hypot(g.cx - cam.position.x, g.cz - cam.position.z) - 8); g.count = g.full * Math.min(1, this.density / 1.7) * (d < 14 ? 1 : Math.max(.45, 1 - (d - 14) / 45)) | 0; g.visible = d < 60 && g.count > 0; }
   }
   update(dt, t) {

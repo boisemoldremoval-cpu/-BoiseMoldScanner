@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { height, CELL as C, LH as L } from './terrain.js';
 import { Pool, box as rawBox, boxUV, merge, paint, clamp, rand } from './util.js';
+import { wallTrim, flatTrim, glassMat, ironMat } from './details.js';
 let seedUV = 0;
 const box = (...a) => { seedUV += .37; return boxUV(rawBox(...a), .42, seedUV % 1, (seedUV * 1.7) % 1); };
 const slab = (...a) => boxUV(rawBox(...a), .5);
@@ -35,13 +36,12 @@ function skin(mat, x0, y0, x1, y1, out, th = .2, seed = 0) { // fills a rectangl
 function wallGeo(mat, ed) {
   const o = [];
   if (ed.startsWith('gable')) { // tapered boards
-    const f = ed === 'gableL' ? 1 : -1; for (let i = 0; i < 8; i++) { const x = -2 + .5 * (i + .5), h = (f * x + 2) / 4 * 3; o.push(box(.487, h, .14, x, h / 2, 0, [0xffffff, 0xe6dccf, 0xf4ece0][i % 3])); }
+    const f = ed === 'gableL' ? 1 : -1; for (let i = 0; i < 8; i++) { const x = -2 + .5 * (i + .5), h = (f * x + 2) / 4 * 3, g = box(.487, h, .14, x, h / 2, 0, [0xffffff, 0xe6dccf, 0xf4ece0][i % 3]), p = g.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) > h / 2) p.setY(k, Math.max(.01, (f * p.getX(k) + 2) / 4 * 3 - .05)); g.computeVertexNormals(); o.push(g); }
   } else RECTS[ed].forEach((r, i) => skin(mat, ...r, o, .2, i));
-  if (ed === 'window') o.push(box(1.86, .1, .3, 0, 1, 0, 0xa39482), box(1.86, .1, .3, 0, 2.2, 0, 0xa39482), box(.08, 1.2, .26, -.86, 1.6, 0, 0xa39482), box(.08, 1.2, .26, .86, 1.6, 0, 0xa39482));
-  if (ed === 'door') o.push(box(.1, 2.35, .3, -.82, 1.175, 0, 0xa39482), box(.1, 2.35, .3, .82, 1.175, 0, 0xa39482), box(1.74, .1, .3, 0, 2.38, 0, 0xa39482));
+  if (!ed.startsWith('gable')) { const h = mat === 'alloy' ? 0x8c9094 : 0xffffff, t = mat === 'stone' ? 0 : -.02; o.push(slab(.262 + t, 3, .27 + t, -2, 1.5, 0, h), slab(.278 + t, 3, .286 + t, 2, 1.5, 0, h)); } // corner piers, so walls meet without a notch
   return merge(o);
 }
-function flatGeo(mat, len) { const o = []; skin(mat, -2, -len / 2, 2, len / 2, o); return merge(o).rotateX(-Math.PI / 2); }
+function flatGeo(mat, len) { const o = []; skin(mat, -2, -len / 2, 2, len / 2 + (mat === 'tile' ? .42 : 0), o); if (mat === 'tile') o.push(boxUV(paint(new T.CylinderGeometry(.13, .13, 4, 12, 1), 0xffffff).rotateZ(Math.PI / 2), .5).translate(0, -len / 2 + .02, .02)); return merge(o).rotateX(-Math.PI / 2); }
 function roofGeo(mat) { // four sloped sides, textured along the slope
   const o = [], k = Math.hypot(2, L);
   for (let s = 0; s < 4; s++) for (const inside of [0, 1]) {
@@ -60,7 +60,7 @@ export function pieceGeo(kind, mat, edit) {
 const _q = new T.Quaternion(), _e = new T.Euler(0, 0, 0, 'YXZ'), _p = new T.Vector3(), _s = new T.Vector3();
 // spec: {kind:'wall'|'floor'|'ramp'|'roof', ax:'x'|'z' (walls: plane of constant x or z), i, j, l, dir 0..3 (+x,+z,-x,-z)}
 export function pieceMatrix(s, out, scale = 1) {
-  if (s.kind === 'wall') { _p.set(s.ax === 'x' ? s.i * C : (s.i + .5) * C, s.l * L, s.ax === 'x' ? (s.j + .5) * C : s.j * C); _e.set(0, s.ax === 'x' ? -Math.PI / 2 : 0, 0); }
+  if (s.kind === 'wall') { _p.set(s.ax === 'x' ? s.i * C : (s.i + .5) * C, s.l * L, s.ax === 'x' ? (s.j + .5) * C : s.j * C); _e.set(0, (s.ax === 'x' ? -Math.PI / 2 : 0) + (s.flip ? Math.PI : 0), 0); }
   else { _p.set((s.i + .5) * C, s.l * L + (s.kind === 'ramp' ? L / 2 : 0), (s.j + .5) * C); s.kind === 'ramp' ? _e.set(-Math.atan2(L, C), [Math.PI / 2, 0, -Math.PI / 2, Math.PI][s.dir], 0) : _e.set(0, 0, 0); }
   return out.compose(_p, _q.setFromEuler(_e), _s.setScalar(scale));
 }
@@ -84,7 +84,8 @@ export class Building {
     this.ghostMat = { ok: new T.MeshBasicMaterial({ color: 0x7fe9ff, transparent: true, opacity: .38, depthWrite: false }), no: new T.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: .32, depthWrite: false }) };
     this.ghost = new T.Mesh(pieceGeo('wall', 'timber', 'solid'), this.ghostMat.ok); this.ghost.visible = false; this.ghost.renderOrder = 5; scene.add(this.ghost);
   }
-  pool(kind, mat, edit) { const k = kind + mat + edit; return this.pools[k] || (this.pools[k] = new Pool(this.scene, [{ geometry: pieceGeo(kind, mat, edit), material: this.mats[mat] }], 400)); }
+  pool(kind, mat, edit) { const k = kind + mat + edit; return this.pools[k] || (this.pools[k] = new Pool(this.scene, this.parts(kind, mat, edit), 400)); }
+  parts(kind, mat, edit) { const t = kind === 'wall' ? wallTrim(mat, edit) : kind === 'roof' ? {} : flatTrim(kind, mat, kind === 'ramp' ? R : C), o = [{ geometry: pieceGeo(kind, mat, edit), material: this.mats[mat] }]; if (t.wood) o.push({ geometry: t.wood, material: this.mats.timber }); if (t.iron) o.push({ geometry: t.iron, material: ironMat(), shadow: false }); if (t.glass) o.push({ geometry: t.glass, material: glassMat(), shadow: false }); return o; }
   supported(s) { return onGround(s) || edges(s).some(e => this.edge.get(e)?.size); }
   canPlace(s) { return Math.abs(s.i) < 20 && Math.abs(s.j) < 20 && s.l >= 0 && s.l < 14 && !this.pieces.has(slotKey(s)) && this.supported(s); }
   place(spec, mat, owner, { instant = false, tint = 0xffffff, edit = 'solid', silent = false } = {}) {

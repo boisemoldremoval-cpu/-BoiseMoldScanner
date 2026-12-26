@@ -51,9 +51,9 @@ const _m = new T.Matrix4(), _c = new T.Color();
 export class Pool {
   constructor(scene, parts, cap, shadow = true) {
     this.cap = cap; this.items = [];
-    this.meshes = parts.map(({ geometry, material }) => {
+    this.meshes = parts.map(({ geometry, material, shadow: cast = true }) => {
       const m = new T.InstancedMesh(geometry, material, cap);
-      m.count = 0; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true;
+      m.count = 0; m.frustumCulled = false; m.castShadow = shadow && cast; m.receiveShadow = true;
       m.setColorAt(0, _c.set(0xffffff)); scene.add(m); return m;
     });
   }

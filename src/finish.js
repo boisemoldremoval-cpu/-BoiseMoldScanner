@@ -19,7 +19,7 @@ export function walnut() { // long grain with darker figure and a few pores
   for (let i = 0; i < 500; i++) { x.fillStyle = 'rgba(30,14,6,.4)'; x.fillRect(Math.random() * 512, Math.random() * 256, 3 + Math.random() * 9, .8); } return wal = tile(c);
 }
 export function weave() { if (wea) return wea; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#efe9dd'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 4) for (let j = 0; j < 128; j += 4) { x.fillStyle = `rgba(90,74,50,${((i + j) / 4 % 2 ? .22 : .04) + Math.random() * .1})`; x.fillRect(i, j, 3, 3); } return wea = tile(c, 5, 5); }
-export function finish(m) { const n = m.name; if (/^(gunsteel|gunbrass|worksteel)$/.test(n)) { m.map = m.roughnessMap = patina(); m.envMapIntensity = 1.3; } if (n === 'walnut') { m.map = walnut(); m.envMapIntensity = 1.1; } if (n === 'cloth') m.map = weave(); return m; }
+export function finish(m) { const n = m.name; if (/^(gunsteel|gunbrass|worksteel)$/.test(n)) { m.map = m.roughnessMap = patina(); m.envMapIntensity = 1.15; if (n !== 'gunbrass' && !m.userData.warm) { m.userData.warm = true; m.color.multiply(new T.Color(1.22, 1.04, .82)); } } if (n === 'walnut') { m.map = walnut(); m.envMapIntensity = 1.1; } if (n === 'cloth') m.map = weave(); return m; }
 // ---- living surfaces: loose parts that swing, cloth with weave and folds, skin with colour and lines
 let clo;
 function clothMap() { // R herringbone thread, G soft folds, B wear and dust; every channel tiles
@@ -46,17 +46,17 @@ float freck(vec2 p){vec2 c=floor(p),f=fract(p);float h=hash2(c);vec2 o=.3+.4*vec
 vec3 tri(float k){vec3 w=pow(abs(normalize(vBn)),vec3(4.));w/=w.x+w.y+w.z;return texture2D(uCloth,vBp.zy*k).rgb*w.x+texture2D(uCloth,vBp.xz*k).rgb*w.y+texture2D(uCloth,vBp.xy*k).rgb*w.z;}\n` + s.fragmentShader;
     if (kind === 'cloth') f = f.replace('#include <map_fragment>', `#include <map_fragment>
 vec3 fin=tri(5.5),big=tri(1.9);float nearK=1.-smoothstep(2.5,9.,vViewPosition.z);
-diffuseColor.rgb*=mix(1.,.62+.72*fin.r,.35+.65*nearK)*(.7+.42*big.g)*(.92+.16*big.b);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+diffuseColor.rgb*=mix(1.,.62+.72*fin.r,.35+.65*nearK)*(.7+.42*big.g)*(.92+.16*big.b);float mud=(1.-smoothstep(.04,.62,vBp.y+(big.b-.5)*.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.082,.052)*(.7+.6*fin.r),mud*.6);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {float hh=big.g*.011+fin.r*.0007*nearK;normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(hh),dFdy(hh)),faceDirection);}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.12-.2*big.b,.3,1.);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);reflectedLight.indirectDiffuse+=diffuseColor.rgb*rim*.5*ambientLightColor+diffuseColor.rgb*rim*.05;}');
     if (kind === 'hide') f = f.replace('#include <map_fragment>', `#include <map_fragment>
 vec3 big=tri(3.1),wide=tri(1.3);float worn=smoothstep(.56,.8,big.b*.6+wide.g*.5);
-diffuseColor.rgb*=.62+.62*wide.b;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.9+vec3(.035,.02,.01),worn*.55);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{float hh=big.g*.0032;normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(hh),dFdy(hh)),faceDirection);}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*(1.05-.45*worn),.24,1.);');
+diffuseColor.rgb*=.62+.62*wide.b;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.9+vec3(.035,.02,.01),worn*.55);float mud=1.-smoothstep(.015,.30,vBp.y+(wide.b-.5)*.32+(big.b-.5)*.12);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.125,.09,.058)*(.65+.7*big.g),mud*.72);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{float hh=big.g*.0032;normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(hh),dFdy(hh)),faceDirection);}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*(1.05-.45*worn),.24,1.),.95,mud*.8);');
     if (kind === 'skin') f = f.replace('#include <map_fragment>', `#include <map_fragment>
 vec3 q=vBp-uEye;float ax=abs(q.x),head=smoothstep(-.17,-.12,q.y)*step(-.2,q.z);vec3 mot=tri(9.);
 float cheek=exp(-(pow(ax-.044,2.)/.0005+pow(q.y+.036,2.)/.0004))*step(-.03,q.z),nose=exp(-(q.x*q.x/.00022+pow(q.y+.036,2.)/.00016))*step(.0,q.z);
 float jawz=smoothstep(-.030,-.056,q.y)*smoothstep(-.135,-.105,q.y)*smoothstep(-.075,-.035,q.z),socket=exp(-(pow(ax-.031,2.)/.00034+pow(q.y+.004,2.)/.00013))*step(-.02,q.z);
-diffuseColor.rgb*=.95+.1*mot.b;diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,.80,.74),(cheek*.9+nose*.8)*uTone.x*head);
+diffuseColor.rgb*=.95+.1*mot.b;diffuseColor.rgb*=mix(vec3(1.),vec3(.88,.775,.69),uTone.y);diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,.80,.74),(cheek*.9+nose*.8)*uTone.x*head);
 float hairs=smoothstep(.42,.7,texture2D(uCloth,vBp.xy*37.+vBp.zz*11.).r);diffuseColor.rgb*=mix(vec3(1.),vec3(.70,.72,.76)-.16*hairs,jawz*uTone.y*head);
 float fr=(freck(q.xy*260.)+.7*freck(q.xy*410.+3.))*uTone.z*step(ax,.07)*smoothstep(-.07,-.03,q.y)*smoothstep(.015,-.005,q.y)*head;diffuseColor.rgb*=1.-.2*fr;diffuseColor.rgb*=1.-.22*socket*head;`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {float top=smoothstep(.026,.036,q.y)*smoothstep(.078,.06,q.y)*smoothstep(.06,.03,ax)*step(.0,q.z),mid=smoothstep(.016,.006,abs(ax-.0075)*2.)*smoothstep(.0,.014,q.y)*smoothstep(.04,.026,q.y)*step(.0,q.z);

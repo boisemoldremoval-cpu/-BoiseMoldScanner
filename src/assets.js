@@ -3,6 +3,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { built, grained } from './surface.js';
+import { boxUV } from './util.js';
 import { finish } from './finish.js';
 const TEX = ['planks', 'brick', 'iron', 'tiles', 'grass', 'dirt', 'sand', 'ash', 'rock', 'leather'];
 export async function loadAssets(progress) {
@@ -32,7 +33,9 @@ export async function loadAssets(progress) {
   for (const k of ['oak', 'ash', 'pine', 'bush', 'fern', 'shrubA', 'shrubB']) for (const p of A.parts[k]) { p.material = p.material.clone(); p.material.metalness = 0; p.leaf = /leaf/.test(p.material.name) || !/bark/.test(p.material.name); if (p.leaf) { p.material.side = T.DoubleSide; p.material.alphaTest = .45; p.material.transparent = false; p.material.roughness = .75; p.material.color.multiplyScalar(k === 'pine' ? .85 : .95); } }
   const seen = new Set(), rough = (k, o) => { for (const p of A.parts[k] || []) if (!seen.has(p.material)) { seen.add(p.material); grained(p.material, o); } };
   for (const k of ['oak', 'ash', 'pine']) for (const p of A.parts[k]) if (!p.leaf && !seen.has(p.material)) { seen.add(p.material); p.material.roughness = .95; grained(p.material, { size: .5, bump: .004, dust: 0, dirt: 0, bark: 1, tint: k === 'oak' ? .62 : .9 }); }
-  for (const k of ['boulder', 'rockA', 'rockB']) rough(k, { size: .55, bump: .006, dust: .25, dirt: .4 }); for (const k of ['stump', 'deadlog']) rough(k, { size: .4, bump: .003, dust: .15 });
+  { // this scan's own texture is mostly black, so it wears the cliff rock instead
+    const p = A.parts.rockA[0], g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry; g.computeVertexNormals(); p.geometry = boxUV(g, .7); p.material = new T.MeshStandardMaterial({ name: 'rockface', map: A.tex.rock_d, roughness: .95 }); }
+  rough('boulder', { size: .55, bump: .007, dust: .3, dirt: .4, grey: .55, matte: 1, tint: .95 }); for (const k of ['rockA', 'rockB']) rough(k, { size: .55, bump: .007, dust: .4, dirt: .3, grey: .7, matte: 1, tint: 1.5 }); for (const k of ['stump', 'deadlog']) rough(k, { size: .4, bump: .004, dust: .2, grey: .5, matte: 1, tint: 1.6 });
   for (const k of ['crateA', 'crateB', 'chest', 'barrel', 'tank', 'generator', 'tub', 'tyre']) rough(k, { size: .3, bump: .0012, dust: .35 });
   for (const k of ['rifle', 'smg', 'shotgun', 'sniper', 'pistol', 'axe', 'frag', 'plate', 'medkit', 'ammo']) rough(k, { size: .07, bump: .00012, dust: 0, dirt: .15 });
   return A;
