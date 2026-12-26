@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Shardfall</title>
+<meta name="claude:search" content="Shardfall is a 3D real-time strategy game in the style of classic sci-fi RTS games such as StarCraft. Pick one of three asymmetric factions, mine shards, build a base, train an army and destroy a computer opponent on three maps. Rust-coloured alien mesas with glowing turquoise crystals, minimap, fog of war, control groups, hotkeys and touch controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<main id="game">
+  <canvas id="gl"></canvas><canvas id="ov"></canvas>
+  <div id="hud" hidden>
+    <div id="top"><button id="bMenu" aria-label="Pause menu">Menu</button><div id="goal"></div><div id="res"><span class="m" title="Shards"><i></i><b id="rM">0</b></span><span class="g" title="Gas"><i></i><b id="rG">0</b></span><span class="s" title="Supply"><i></i><b id="rS">0/0</b></span><span id="clock">0:00</span></div></div>
+    <div id="msg" role="status"></div><div id="hint"></div>
+    <div id="side"><button id="bIdle" title="Idle worker (`)">Idle <b>0</b></button><button id="bArmy" title="Select whole army (T)">Army</button><button id="bBox" title="Drag to select a group">Box</button><button id="bPow" title="Commander power (G)"></button></div>
+    <div id="groups"></div>
+    <div id="con"><div id="mapw"><canvas id="mini" width="288" height="288" aria-label="Minimap"></canvas></div><div id="sel"></div><div id="card"></div></div>
+    <div id="tip" hidden></div>
+  </div>
+  <section id="menu"><div id="mbox"><h1>Shardfall</h1><p id="lead">Mine the crystals, raise an army, break the other side.</p><div id="mbody"><p id="load">Loading the battlefield</p></div></div></section>
+</main>
+<script src="data.js"></script><script src="sim.js"></script><script src="ai.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('load').textContent='The 3D library could not load. Check your connection and reload the page.'"></script>
+<script src="gfx.js"></script><script src="view.js"></script><script src="ui.js"></script>
+</body></html>
