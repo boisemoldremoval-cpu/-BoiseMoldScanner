@@ -97,7 +97,10 @@ function refundUncalled(T) {
   T.seats.forEach((s, i) => { if (!s || !s.inHand) return; if (s.bet > top) { second = Math.max(second, top); top = s.bet; hi = i; } else second = Math.max(second, s.bet); });
   if (hi >= 0 && top > second) { const s = T.seats[hi], d = top - second; s.stack += d; s.bet -= d; s.contrib -= d; if (s.stack > 0) s.allIn = false; }
 }
-function endBets(T) { T.seats.forEach(s => { if (s) { s.bet = 0; s.acted = false; s.capped = false; } }); T.curBet = 0; T.minRaise = T.bb; }
+function endBets(T) { T.seats.forEach(s => { if (s) { s.bet = 0; s.acted = false; s.faced = 0; } }); T.curBet = 0; T.minRaise = T.bb; }
+// you may raise if you haven't acted yet this round, or if the bet has gone up by at least a full raise since you last acted
+// (a short all-in alone doesn't reopen the betting, but several of them adding up to a full raise do)
+const mayRaise = (T, s) => !s.acted || T.curBet - (s.faced || 0) >= T.minRaise;
 
 function afterAction(T, P, from) {
   const L = live(T);
@@ -205,16 +208,14 @@ function act(T, P, i, kind, to) {
     if (to <= T.curBet) { if (toCall > 0) { put(s, toCall); log(T, s.pid, "calls" + (s.allIn ? " all-in" : "")); } else log(T, s.pid, "checks"); }
     else {
       if (to < T.curBet + T.minRaise && to < max) return false;
-      // after a short all-in, anyone who already acted may only call or fold
-      if (s.capped) return false;
+      if (!mayRaise(T, s)) return false;
       const inc = to - T.curBet; const wasBet = T.curBet === 0;
       put(s, to - s.bet); T.curBet = to;
-      if (inc >= T.minRaise) { T.minRaise = inc; T.seats.forEach(o => { if (o) o.capped = false; }); }
-      else T.seats.forEach((o, j) => { if (o && j !== i && o.acted && !o.allIn) o.capped = true; });
+      if (inc >= T.minRaise) T.minRaise = inc;
       log(T, s.pid, (wasBet ? "bets " : "raises to ") + fmt(to) + (s.allIn ? " (all-in)" : ""));
     }
   } else return false;
-  s.acted = true; afterAction(T, P, i); return true;
+  s.acted = true; s.faced = T.curBet; afterAction(T, P, i); return true;
 }
 function eligible(T) { return T.seats.map((s, i) => s && s.stack > 0 && !s.sitOut && !s.leaving ? i : -1).filter(i => i >= 0); }
 function betweenHands(T) {
@@ -225,13 +226,13 @@ function betweenHands(T) {
   T.seats.forEach((s, i) => {
     if (!s) return;
     if (s.leaving) { credit(T, s.pid, s.stack); T.seats[i] = null; log(T, s.pid, "leaves the table" + (s.bot || !s.stack ? "" : " with " + fmt(s.stack))); return; }
-    Object.assign(s, {inHand: false, bet: 0, contrib: 0, folded: false, allIn: false, acted: false, shown: null, enc: null});
+    Object.assign(s, {inHand: false, bet: 0, contrib: 0, folded: false, allIn: false, acted: false, faced: 0, shown: null, enc: null});
     if (T.tourney && s.stack === 0) {
       // tournament: busted players are out, finishing behind everyone still seated; equal starting stacks tie and split those places
       const mine = startOf[i], ahead = busted.filter(j => startOf[j] > mine).length, tied = busted.filter(j => startOf[j] === mine).length;
       const place = Math.max(2, alive + 1 + ahead), pays = T.tourney.pays || [];
       let pool = 0; for (let q = place; q < place + tied; q++) pool += pays[q - 1] || 0;
-      const won = Math.floor(pool / tied);
+      const won = Math.floor(pool / tied) + (busted.filter(j => startOf[j] === mine)[0] === i ? pool % tied : 0);   // an odd chip goes to the first tied seat
       T.tourney.out.push({pid: s.pid, place, prize: won, tied: tied > 1}); T.seats[i] = null;
       log(T, s.pid, "is out in " + ORD[place] + " place" + (won ? " and wins " + fmt(won) : "")); return;
     }
