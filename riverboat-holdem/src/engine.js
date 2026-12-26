@@ -248,9 +248,16 @@ function betweenHands(T) {
   }
 }
 function abortHand(T) {
-  T.seats.forEach(s => { if (s && s.inHand) { s.stack += s.contrib; } });
+  // live players get their own bets back; chips from anyone who folded (or left) stay in play and are shared by the live players
+  const live = T.seats.filter(s => s && s.inHand && !s.folded);
+  if (!live.length) T.seats.forEach(s => { if (s && s.inHand) s.stack += s.contrib; });
+  else {
+    let dead = 0; T.seats.forEach(s => { if (s && s.inHand && s.folded) dead += s.contrib; });
+    live.forEach(s => { s.stack += s.contrib; });
+    const share = Math.floor(dead / live.length); live.forEach((s, k) => { s.stack += share + (k === 0 ? dead - share * live.length : 0); });
+  }
   betweenHands(T); T.board = [];
-  log(T, null, "Hand cancelled because the dealer changed. Bets returned.");
+  log(T, null, "Hand cancelled because the dealer changed. Bets returned to the players still in the hand.");
 }
 
 /* ---------- bots ---------- */

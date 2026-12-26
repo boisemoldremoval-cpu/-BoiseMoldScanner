@@ -710,6 +710,13 @@ body.at-table .lower{display:none}
   #table.crowd .center .card,#table.crowd .center .slot{--cw:34px}
 }
 @media (max-width:400px){body.at-table .dock-tools .lbl{display:none}}
+/* portrait tablets: a tall table that fills the screen, like on phones but roomier */
+@media (orientation:portrait) and (min-width:721px) and (max-width:1100px){
+  body.at-table .table{width:min(100% - 40px, 760px);aspect-ratio:auto;height:max(480px, calc(100dvh - 420px));margin:56px auto 60px}
+  body.at-table .felt{inset:6% 9%}
+  #table.crowd .center .card,#table.crowd .center .slot{--cw:62px}
+}
+.dealer{z-index:4}
 .obox{box-sizing:border-box}
 #overlay{box-sizing:border-box;padding:12px}
 /* bigger tap targets on touch screens */

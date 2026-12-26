@@ -234,6 +234,8 @@ async function pushT() {
   if (ctx.local && ctx.T && !ctx.private) { ctx.tables[ctx.T.id] = ctx.T; applyCredits(ctx.T.id, ctx.T); }
   render();
   if (!ctx.db || !ctx.isHost || !ctx.T || ctx.private) return;
+  // a dealer whose claim has lapsed (say, a throttled background tab) must not overwrite the new dealer's table
+  if (Date.now() - (ctx.leaseAt || 0) > 14000) { stopHost(); return; }
   ctx.T.updated = Date.now();
   dirty = true; if (writing) return; writing = true;
   while (dirty && ctx.isHost && ctx.T) {
@@ -271,7 +273,9 @@ async function startHand() {
   put(T.seats[bbI], T.bb); log(T, T.seats[bbI].pid, "posts big blind " + fmt(T.seats[bbI].bet)); T.lastBB = bbI; T.lastBBpid = T.seats[bbI].pid;
   for (const i of el) { const z = T.seats[i];
     if (z.postNow && i !== sbI && i !== bbI) { put(z, T.bb); log(T, z.pid, "posts the big blind to play now"); }
+    else if (z.postNow && i === sbI && T.bb > T.sb) { put(z, T.bb - T.sb); log(T, z.pid, "posts the rest of the big blind to play now"); }
     z.waitBB = false; z.postNow = false; }
+  T.curBet = Math.max(0, ...el.map(i => T.seats[i].bet));   // a big blind all-in for less leaves less to call
   T.phase = "preflop";
   if (ctx.db) {
     for (const i of el) { const s = T.seats[i]; if (!s.bot && s.pub) { try { s.enc = Object.assign(await sealFor(s.pub, P.holes[i]), {h: T.handNo}); } catch (e) { s.enc = null; } } }
@@ -305,7 +309,7 @@ function handleAction(pid, a) {
       break;
     }
     case "leave": if (s) leaveSeat(T, P, seatOf); break;
-    case "sitout": if (s && !T.tourney) { s.sitOut = !!a.on; s.missed = 0; log(T, pid, a.on ? "sits out" : "is back"); } break;
+    case "sitout": if (s && !T.tourney) { const was = s.sitOut; s.sitOut = !!a.on; s.missed = 0; if (was && !a.on && T.handNo > 0) { s.waitBB = true; s.postNow = false; } log(T, pid, a.on ? "sits out" : "is back"); } break;
     case "act": if (s && a.hand === T.handNo && act(T, P, seatOf, a.kind, a.to)) s.missed = 0; break;
     case "bot": {
       if (!s && pid !== ctx.me) break;
@@ -547,6 +551,7 @@ async function becomeHost(gen) {
     for (const d of qs.docs) {
       const a = d.data(); if (!a || typeof a.n !== "number" || a.table !== ctx.T.id) continue;
       if (a.n <= (ctx.T.lastN[d.id] || 0)) continue;
+      if (Array.isArray(a.carry)) for (const c of a.carry.slice(0, 5)) if (c && typeof c.n === "number" && c.n > (ctx.T.lastN[d.id] || 0) && c.n < a.n && c.amount > 0) credit(ctx.T, d.id, Math.floor(c.amount));
       ctx.T.lastN[d.id] = a.n; changed = true;
       if (a.n < now - 120000) { if (a.amount > 0) credit(ctx.T, d.id, Math.floor(a.amount)); continue; }
       handleAction(d.id, a);
@@ -555,6 +560,14 @@ async function becomeHost(gen) {
   }, () => stopHost());
   tickTimer = setInterval(hostTick, 150);
 }
+// leases have no release call, so shrink ours to the 1-second minimum and let it lapse
+function releaseHost(id) { try { ctx.db.doc("meta/host-" + id).acquire({holder: ctx.me + ":" + ctx.tab, ttlMs: 1000}).catch(() => {}); } catch (e) {} ctx.leaseAt = 0; }
+// a dealer who closes the page mid-hand folds, so they can't cancel a losing all-in by leaving
+addEventListener("pagehide", () => {
+  if (!ctx.isHost || ctx.local || ctx.private || !ctx.T || !ctx.db) return; const T = ctx.T, s = T.seats[mySeat()];
+  if (s && s.inHand && !s.folded && BETTING.includes(T.phase)) { s.folded = true; s.leaving = true; log(T, s.pid, "folds and leaves"); }
+  T.updated = Date.now(); try { db_table(T.id).set(clone(T)).catch(() => {}); } catch (e) {} releaseHost(T.id);
+});
 function stopHost() {
   if (!ctx.isHost) return;
   ctx.isHost = false; clearInterval(tickTimer); tickTimer = null;
@@ -567,6 +580,7 @@ async function leaseLoop(gen) {
   try {
     const r = await ctx.db.doc("meta/host-" + ctx.tableId).acquire({holder: ctx.me + ":" + ctx.tab, ttlMs: 15000});
     if (gen !== hostGen) return;
+    if (r.acquired) ctx.leaseAt = Date.now();
     if (r.acquired && !ctx.isHost) await becomeHost(gen);
     else if (!r.acquired && ctx.isHost) stopHost();
     if (ctx.isHost) wait = 5000;
@@ -582,9 +596,12 @@ async function send(a) {
   if (!ctx.canWrite || !ctx.tableId) return false;
   // a buy-in or add-on must reach the dealer before the next action replaces it
   if (ctx.chipSent) { const want = ctx.chipSent; for (let k = 0; k < 50; k++) { const L = ctx.T && ctx.T.lastN; if (!L || (L[ctx.me] || 0) >= want || ctx.T.id !== ctx.tableId) break; await new Promise(r => setTimeout(r, 100)); } ctx.chipSent = 0; }
+  const seen = (ctx.T && ctx.T.id === ctx.tableId && ctx.T.lastN && ctx.T.lastN[ctx.me]) || 0;
+  ctx.carry = (ctx.carry || []).filter(c => c.n > seen && c.table === ctx.tableId).slice(-5);
+  if (ctx.carry.length) a = Object.assign({}, a, {carry: ctx.carry.map(c => ({n: c.n, amount: c.amount}))});
   ctx.pending = true; renderDock(true);
   let ok = true;
-  const n = Date.now(); if (a.type === "join" || a.type === "addon") ctx.chipSent = n;
+  const n = Date.now(); if (a.type === "join" || a.type === "addon") { ctx.chipSent = n; if (a.amount > 0) ctx.carry.push({n, amount: a.amount, table: ctx.tableId}); }
   try { await ctx.db.doc("actions/" + ctx.me).set(Object.assign({n, table: ctx.tableId}, a)); }
   catch (e) { ok = false; ctx.pending = false; flash("That didn't go through. Check your connection and try again."); renderDock(true); }
   setTimeout(() => { if (ctx.pending) { ctx.pending = false; renderDock(true); } }, 8000);
@@ -617,6 +634,13 @@ let bankChain = Promise.resolve();
 function bankOp(fn) {
   const run = bankChain.then(async () => {
     if (!ctx.bank) return false;
+    // another tab or device may have changed the bank since we last saw it
+    try {
+      let fresh = null;
+      if (ctx.local) fresh = JSON.parse(localStorage.getItem("rb-bank") || "null");
+      else if (ctx.db && ctx.me) { const snap = await ctx.db.doc("bank/" + ctx.me).get(); fresh = snap.exists ? snap.data() : null; }
+      if (fresh && typeof fresh.balance === "number" && (fresh.at || 0) > (ctx.bank.at || 0)) ctx.bank = clone(fresh);
+    } catch (e) {}
     const b = clone(ctx.bank); b.applied = b.applied || {};
     if (fn(b) === false) return false;
     rollWeek(b); const got = checkAch(b);
@@ -904,7 +928,7 @@ function setView(v) {
   render();
 }
 function detach() {
-  if (ctx.isHost && ctx.db && ctx.T && !ctx.private && !ctx.local) { const last = clone(ctx.T); last.updated = Date.now(); db_table(last.id).set(last).catch(() => {}); }
+  if (ctx.isHost && ctx.db && ctx.T && !ctx.private && !ctx.local) { const last = clone(ctx.T); last.updated = Date.now(); db_table(last.id).set(last).catch(() => {}); releaseHost(last.id); }
   stopHost(); hostGen++;
   if (ctx.private) { ctx.private = false; ctx.forfeit = false; }
   else if (ctx.local && ctx.T) {
@@ -915,9 +939,16 @@ function detach() {
   }
   ctx.tableId = null; ctx.T = null; ctx.P = null; ctx.hole = null; ctx.holeHand = -1; ctx.buySeat = -1; ctx.addOn = false; ctx.pre = null;
 }
-function attach(id) {
+// a dealer who moves on lets the hand in progress finish first, so nobody's bets get cancelled
+async function finishHandFirst() {
+  const T = ctx.T; if (!ctx.isHost || ctx.local || ctx.private || !T || !BETTING.includes(T.phase)) return;
+  flash("Finishing this hand first…"); const h = T.handNo;
+  for (let k = 0; k < 120 && ctx.isHost && ctx.T === T && T.handNo === h && BETTING.includes(T.phase); k++) await new Promise(r => setTimeout(r, 500));
+}
+async function attach(id) {
   ctx.switchTo = null;
   if (ctx.tableId === id) return setView("table");
+  if (ctx.tableId) { await finishHandFirst(); if (ctx.tableId === id) return setView("table"); }
   detach();
   ctx.tableId = id; const gen = hostGen;
   anim.hand = -1; anim.logN = -1; anim.resultAt = 0; anim.bubbles = {};
@@ -1005,7 +1036,8 @@ function autoChips() {
 }
 async function quickSeat(id, amt) {
   savePref(id, amt); closeBuy(); ctx.autoBuy = {id, amt};
-  if (ctx.tableId !== id) attach(id); else setView("table");
+  if (ctx.tableId !== id) await attach(id); else setView("table");
+  if (ctx.tableId !== id) return;
   if (mySeat() >= 0) return;
   for (let k = 0; k < 40 && !ctx.T; k++) await new Promise(r => setTimeout(r, 200));
   if (!ctx.T) return flash("The table is still opening. Choose a seat when it appears.");
@@ -1015,10 +1047,21 @@ async function switchTable(id) {
   const cur = ctx.tableId, T = ctx.T, i = mySeat();
   ctx.switchTo = null;
   if (cur && T && i >= 0 && !ctx.local) await send({type: "leave"});
-  attach(id);
+  await attach(id);
 }
 
 /* ---------- rendering helpers ---------- */
+// nudge the dealer button toward the middle until it clears every seat and your cards (done once per fresh button)
+function clearDealer() {
+  const d = document.querySelector("#seats .dealer"); if (!d || d.dataset.ok) return; d.dataset.ok = "1";
+  const others = [...document.querySelectorAll("#seats .seat:not(.empty) .pod, #seats .seat.me .hole, #board")];
+  let x = parseFloat(d.style.left), y = parseFloat(d.style.top);
+  for (let k = 0; k < 10; k++) {
+    const r = d.getBoundingClientRect();
+    if (!others.some(p => { const q = p.getBoundingClientRect(); return q.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; })) return;
+    x += (50 - x) * 0.18; y += (50 - y) * 0.18; d.style.left = x.toFixed(2) + "%"; d.style.top = y.toFixed(2) + "%";
+  }
+}
 const cardText = c => (RANKS[rk(c)] === "T" ? "10" : RANKS[rk(c)]) + SYM[SUITS[st(c)]];
 // classic pip positions (x%, y%) inside the card's pip area
 const PIPS = {2: [[50, 14], [50, 86]], 3: [[50, 14], [50, 50], [50, 86]], 4: [[22, 14], [78, 14], [22, 86], [78, 86]],
@@ -1496,7 +1539,7 @@ function render() {
   const canBot = !T.tourney && (ctx.local || (ctx.canWrite && (me >= 0 || ctx.isHost)));
   const tbl = $("table"), W = tbl.clientWidth || 800, H = tbl.clientHeight || 430;
   const rx = Math.min(46, 50 - ((W < 720 ? 50 : 78) + 2) / W * 100), tall = H > W * 0.8;
-  $("table").classList.toggle("crowd", W < 720 && T.seats.filter(Boolean).length >= 6);
+  $("table").classList.toggle("crowd", (W < 720 || tall) && T.seats.filter(Boolean).length >= 6);
   const pos = [];
   for (let i = 0; i < N; i++) {
     // a 5-seat table spreads its five players evenly around the same rail
@@ -1569,8 +1612,10 @@ function render() {
     if (T.button === i && T.phase !== "waiting") {
       // phones: keep the puck beside its seat so it never sits on the board
       const tx = -Math.sin(ang), ty = Math.cos(ang);
-      const dx = tall ? x + (50 - x) * 0.3 + tx * 9 : 50 + rx * 0.74 * Math.cos(ang - 0.36);
-      const dy = tall ? y + (50 - y) * 0.3 + ty * 5 : 50 + 33 * Math.sin(ang - 0.36);
+      const pull = tall && W >= 720 ? 0.42 : 0.4;   // in from the seat, toward the middle of the table
+      let dx = tall ? x + (50 - x) * pull + tx * 9 : 50 + rx * 0.74 * Math.cos(ang - 0.36);
+      let dy = tall ? y + (50 - y) * pull + ty * 5 : 50 + 33 * Math.sin(ang - 0.36);
+      if (T.seats[i] && T.seats[i].pid === ctx.me) { dx = x + (tall ? 25 : 14); dy = y - (tall ? 6 : 10); }   // beside your seat, not under your cards
       html += '<div class="dealer" style="left:' + dx + "%;top:" + dy + '%" title="Dealer button">D</div>';
     }
   }
@@ -1578,6 +1623,7 @@ function render() {
   { const box = $("seats"); marks.push(html.length);
     if (box.children.length !== N || box.dataset.n !== String(N)) { box.innerHTML = '<div class="sw"></div>'.repeat(N); box.dataset.n = String(N); }
     for (let i = 0; i < N; i++) { const part = html.slice(marks[i], marks[i + 1]), w = box.children[i]; if (w.dataset.h !== part) { w.innerHTML = part; w.dataset.h = part; } } }
+  clearDealer();
   if (charDirty) applyAvatars();
   const spot = $("spot"), ta = BETTING.includes(T.phase) && T.toAct >= 0 ? pos[T.toAct] : null;
   if (ta) { spot.style.left = ta.x + "%"; spot.style.top = (50 + (ta.y - 50) * 0.72) + "%"; spot.style.opacity = "1"; } else spot.style.opacity = "0";
@@ -1685,6 +1731,7 @@ async function startTourney(kind, buy, size) {
 async function startTourney1(kind, buy, size) {
   if (!ctx.bank || !ctx.me) return flash("Your bank isn't ready yet. Try again in a moment.");
   if (ctx.bank.balance < buy) return flash("You need " + fmt(buy) + " chips for this tournament. Get free chips at the cashier.");
+  await finishHandFirst();
   const ok = await bankOp(b => { if (b.balance < buy) return false; b.balance -= buy; });
   if (!ok) return;
   detach();
@@ -2234,6 +2281,17 @@ function renderLobby() {
 })();
 
 /* ---------- boot ---------- */
+// the game open in two tabs: keep the bank in step and say so once
+try {
+  const bc = new BroadcastChannel("riverboat-holdem"); let warned = false;
+  bc.onmessage = e => { if (!e.data || e.data.tab === ctx.tab) return; if (e.data.hi) bc.postMessage({tab: ctx.tab, here: 1});
+    if (!warned) { warned = true; flash("Riverboat is also open in another tab. Play in one tab at a time so your chips stay in step."); } };
+  setTimeout(() => bc.postMessage({tab: ctx.tab, hi: 1}), 1500);
+} catch (e) {}
+addEventListener("storage", e => {
+  if (e.key !== "rb-bank" || !ctx.local || !e.newValue) return;
+  try { const b = JSON.parse(e.newValue); if (b && typeof b.balance === "number" && (b.at || 0) > ((ctx.bank && ctx.bank.at) || 0)) { ctx.bank = b; renderBank(); } } catch (e2) {}
+});
 // practice tables live only in this page, so closing it takes your stack back to the bank (undone if the page is restored)
 addEventListener("pagehide", () => {
   if (!ctx.local || !ctx.T || !ctx.bank || ctx.private) return; const s = ctx.T.seats[mySeat()]; if (!s || !s.stack) return;

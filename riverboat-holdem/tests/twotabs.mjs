@@ -1,0 +1,17 @@
+import { chromium } from 'playwright'; import fs from 'fs';
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const c = await b.newContext({ viewport: {width: 390, height: 844} });
+const html = fs.readFileSync(process.argv[2], 'utf8').replace('\nboot();\n', '\nwindow.__ctx = ctx; window.__bankOp = bankOp; boot();\n');
+await c.route('https://rb.test/', r => r.fulfill({ contentType: 'text/html', body: html }));
+const open = async () => { const p = await c.newPage(); await p.goto('https://rb.test/'); await p.evaluate(() => localStorage.setItem('rb-intro', '1')); await p.reload(); await p.waitForSelector('#loader', {state: 'hidden', timeout: 15000}); return p; };
+const A = await open(); const B = await open(); await A.waitForTimeout(2500);
+const banner = await B.evaluate(() => document.getElementById('banner').textContent);
+const a0 = await A.evaluate(() => __ctx.bank.balance);
+await A.evaluate(() => __bankOp(b => { b.balance += 1234; })); await A.waitForTimeout(300);
+const bSees = await B.evaluate(() => __ctx.bank.balance);
+await B.evaluate(() => __bankOp(b => { b.balance -= 100; })); await B.waitForTimeout(300);
+const stored = await B.evaluate(() => JSON.parse(localStorage.getItem('rb-bank')).balance);
+console.log((/another tab/.test(banner) ? 'PASS' : 'FAIL') + ' second tab warns: ' + banner.slice(0, 80));
+console.log((bSees === a0 + 1234 ? 'PASS' : 'FAIL') + ' tab B sees tab A\'s change: ' + bSees);
+console.log((stored === a0 + 1134 ? 'PASS' : 'FAIL') + ' both changes kept: ' + stored + ' (expected ' + (a0 + 1134) + ')');
+await b.close();
