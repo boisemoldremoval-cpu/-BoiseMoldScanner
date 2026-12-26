@@ -3,5 +3,6 @@ M='{"targets":{"macrodetails/caucasian-male-young":1,"macrodetails/universal-mal
 F='{"targets":{"macrodetails/african-female-young":0.6,"macrodetails/caucasian-female-young":0.4,"macrodetails/universal-female-young-maxmuscle-averageweight":0.45,"macrodetails/universal-female-young-averagemuscle-averageweight":0.55,"macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions":0.5},"race":"african","skin":"young_african_female","eyes":"brown","wear":[{"list":"outfits","id":"male_casualsuit03","size":1024,"dye":"blouse"},{"list":"shoes","id":"shoes03","tint":[0.5,0.36,0.28],"size":512},{"list":"hair","id":"rehmanpolanski_hair_bun_brown","size":1024,"tint":[0.42,0.3,0.24]},{"list":"eyebrows","id":"eyebrow010","size":256},{"list":"eyelashes","id":"eyelashes01","size":256}]}'
 OUT=${OUT:-.}
 node build-human.mjs "$M" $OUT/base_a.glb & node build-human.mjs "$F" $OUT/base_b.glb & wait
+node stripes.mjs $OUT/base_b.glb $OUT/base_b2.glb # clean the shirt stripes
 R=${R:-..}
-node steampunk.mjs $OUT/base_a.glb $R/assets/fighter_a.glb a & node steampunk.mjs $OUT/base_b.glb $R/assets/fighter_b.glb b & node gear.mjs $R/assets/guns.glb & wait
+node steampunk.mjs $OUT/base_a.glb $R/assets/fighter_a.glb a & node steampunk.mjs $OUT/base_b2.glb $R/assets/fighter_b.glb b & node gear.mjs $R/assets/guns.glb & wait
