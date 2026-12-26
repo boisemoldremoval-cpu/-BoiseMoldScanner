@@ -8,6 +8,17 @@ const UP = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), v
 const UPPER = /^(spine_02|spine_03|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/, FINGER = /^(index|middle|ring|pinky|thumb)/;
 const split = {}; // clips cut in two so legs keep running while the arms do something else
 const half = (A, n, up) => split[n + up] || (split[n + up] = (() => { const c = A.clips[n].clone(); c.tracks = c.tracks.filter(t => UPPER.test(t.name) === up); c.name = n + (up ? '_u' : '_l'); return c; })());
+const METAL = /^(brass|brassD|copper|iron)$/; let pat;
+function patina() { // tarnish: soft dark blotches and fine scratches shared by all the brass and copper
+  if (pat) return pat; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 170; i++) { const r = 6 + Math.random() * 26, X = Math.random() * 256, Y = Math.random() * 256; for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) { const g = x.createRadialGradient(X + a, Y + b, 0, X + a, Y + b, r), d = Math.random() < .75; g.addColorStop(0, d ? 'rgba(84,72,58,.20)' : 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(120,110,90,0)'); x.fillStyle = g; x.fillRect(X + a - r, Y + b - r, 2 * r, 2 * r); } }
+  for (let i = 0; i < 150; i++) { x.strokeStyle = `rgba(${i % 2 ? '60,50,40' : '255,255,255'},.22)`; x.lineWidth = .6; const X = Math.random() * 256, Y = Math.random() * 256, a = Math.random() * 6; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.cos(a) * 22, Y + Math.sin(a) * 22); x.stroke(); }
+  pat = new T.CanvasTexture(c); pat.wrapS = pat.wrapT = T.RepeatWrapping; pat.colorSpace = T.SRGBColorSpace; return pat;
+}
+function gearGeo(R, n, th) { // toothed wheel with spokes, facing +z
+  const s = new T.Shape(), r = R * .84, P = Math.PI * 2; for (let i = 0; i < n; i++) for (const [k, f] of [[r, 0], [r, .28], [R, .38], [R, .62], [r, .72]]) { const a = (i + f) / n * P; i || f ? s.lineTo(Math.cos(a) * k, Math.sin(a) * k) : s.moveTo(k, 0); }
+  for (let i = 0; i < 5; i++) { const q = new T.Path(), a = (i + .14) / 5 * P, b = (i + .86) / 5 * P; q.absarc(0, 0, r * .8, a, b, false); q.absarc(0, 0, r * .36, b, a, true); s.holes.push(q); } return new T.ExtrudeGeometry(s, { depth: th, bevelSize: R * .025, bevelThickness: R * .025, bevelSegments: 1, curveSegments: 6 });
+}
 export const NAMES = { a: 'Cole Harrow', b: 'Nadia Voss' };
 export class Fighter {
   constructor(scene, A, who) {
@@ -15,11 +26,13 @@ export class Fighter {
     this.root.traverse(o => { if (o.isBone || o.type === 'Object3D' || o.isBone === undefined) this.B[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.material = o.material.clone(); this.tune(o.material); this.mats.push(o.material); } });
     scene.add(this.root); this.mixer = new T.AnimationMixer(this.root); this.act = {}; this.lower = this.upper = null; this.legYaw = 0; this.yaw = 0; this.pitch = 0; this.lean = 0; this.kick = 0; this.hold = new T.Group(); scene.add(this.hold); this.guns = {}; this.recoil = 0; this.w = { gun: 0, sprint: 0, reload: 0, ads: 0 }; this.time = 0; this.flash = 0;
     this.calibrate(); this.axe = meshOf(A.parts.axe, 1.55); const h = this.B.hand_r; h.add(this.axe); this.axe.position.set(.02, .085, .035); this.axe.rotation.set(1.45, 0, 0); this.axe.visible = false;
-    this.canopy = this.makeCanopy(); this.canopy.visible = false; scene.add(this.canopy); this.play('Idle_Loop', 'Idle_Loop', 0);
+    this.gadgets(); this.canopy = this.makeCanopy(); this.canopy.visible = false; scene.add(this.canopy); this.play('Idle_Loop', 'Idle_Loop', 0);
   }
   tune(m) {
+    if (m.name === 'leather' || m.name === 'strap') { m.map = this.A.tex.leather_d; m.normalMap = this.A.tex.leather_n; }
+    if (METAL.test(m.name)) { m.roughnessMap = m.map = patina(); m.metalness = 1; m.envMapIntensity = 1.25; return; }
     const n = m.name; m.envMapIntensity = 1; m.metalness = 0; if (n === 'hair' || n === 'eyebrows' || n === 'eyelashes') { m.side = T.DoubleSide; m.alphaTest = n === 'hair' ? .35 : .3; m.roughness = .6; }
-    if (n === 'eyes') { m.roughness = .12; } if (n === 'skin') { m.roughness = .62; m.color.multiplyScalar(this.who === 'a' ? .74 : .94); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    if (n === 'eyes') { m.roughness = .12; } if (n === 'skin') { m.roughness = .62; m.color.multiplyScalar(this.who === 'a' ? .72 : .94); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 {float nl=dot(normal,directionalLights[0].direction);float wrapL=smoothstep(-.35,.25,nl)*smoothstep(.45,.0,nl);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.07)*wrapL*.22*directionalLights[0].color*.32;}
 #endif`); }; }
@@ -29,6 +42,11 @@ export class Fighter {
     const inv = new T.Quaternion().setFromAxisAngle(UP, Math.PI).invert(); this.off = {}; for (const s of ['r', 'l']) this.off[s] = inv.clone().multiply(this.B['hand_' + s].getWorldQuaternion(new T.Quaternion()));
     this.curl = {}; for (const n in this.B) if (FINGER.test(n)) this.curl[n] = this.B[n].quaternion.clone(); a.stop(); this.mixer.uncacheAction(this.A.clips.Pistol_Aim_Neutral);
     this.offL2 = new T.Quaternion().setFromEuler(new T.Euler(0, 0, -.55)).multiply(this.off.l);
+  }
+  gadgets() { // moving parts, placed in the bind pose and carried by the upper back
+    let sk; this.root.traverse(o => { if (o.isSkinnedMesh) sk = o.skeleton; }); const g = this.pack = new T.Group(), i = sk.bones.findIndex(b => b.name === 'spine_03'); g.applyMatrix4(sk.boneInverses[i]); this.B.spine_03.add(g); this.wheels = [];
+    if (this.who === 'b') for (const [R, n, x, y, z, k, col] of [[.05, 16, -.028, 1.202, -.128, 1, 0xd29a48], [.032, 10, .041, 1.231, -.128, -1.6, 0xb8623a], [.026, 8, .022, 1.150, -.128, -2, 0xd29a48]]) { const m = new T.Mesh(gearGeo(R, n, .006), new T.MeshStandardMaterial({ color: col, metalness: 1, roughness: .34, map: patina() })); m.position.set(x, y, z); m.castShadow = true; m.userData.k = k; g.add(m); this.wheels.push(m); }
+    this.stack = new T.Object3D(); this.stack.position.set(.055, 1.615, -.27); g.add(this.stack); this.steamT = 0;
   }
   makeCanopy() {
     const g = new T.SphereGeometry(2.7, 28, 8, 0, Math.PI * 2, 0, 1.05), p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = Math.floor((a + Math.PI) / (Math.PI / 6)) % 2; p.setY(i, p.getY(i) * .72 - Math.abs(Math.sin(a * 6)) * .07); const q = new T.Color(k ? (this.who === 'a' ? 0x59683a : 0xb4562a) : 0xd9cfb8); c.push(q.r, q.g, q.b); }
@@ -52,7 +70,8 @@ export class Fighter {
   }
   // s: what the actor is doing right now
   update(dt, s) {
-    this.time += dt; const B = this.B, sp = Math.hypot(s.vx, s.vz); this.yaw = s.yaw; this.pitch = damp(this.pitch, s.pitch, 30, dt);
+    this.time += dt; const B = this.B, sp = Math.hypot(s.vx, s.vz); for (const w of this.wheels) w.rotation.z += dt * w.userData.k * (s.dead ? .2 : 1.2 + sp * .7);
+    if (this.who === 'a' && this.fx && !s.dead && (this.steamT -= dt) <= 0) { this.steamT = sp > 5 ? .07 : .17; const p = this.stack.getWorldPosition(v1); this.fx.smoke.add({ x: p.x, y: p.y, z: p.z, vx: s.vx * .25 + (Math.random() - .5) * .15, vy: .55, vz: s.vz * .25 + (Math.random() - .5) * .15, drag: 1, life: .9, s0: .05, s1: .34, r: .8, gr: .78, b: .74, a: .2, fadeIn: .1 }); } this.yaw = s.yaw; this.pitch = damp(this.pitch, s.pitch, 30, dt);
     if (this.overT > 0 && (this.overT -= dt) <= 0) { this.over.fadeOut(.15); this.over = null; }
     // legs face the way we travel, torso keeps facing the aim
     let ly = 0, back = false; if (sp > .6 && s.grounded) { ly = wrap(Math.atan2(-s.vx, -s.vz) - s.yaw); if (Math.abs(ly) > 1.75) { back = true; ly = wrap(ly + Math.PI); } ly = clamp(ly, -1.35, 1.35); } this.legYaw = dampAngle(this.legYaw, ly, 12, dt);

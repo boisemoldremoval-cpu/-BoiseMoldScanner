@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-const TEX = ['planks', 'brick', 'iron', 'tiles', 'grass', 'dirt', 'sand', 'ash', 'rock'];
+const TEX = ['planks', 'brick', 'iron', 'tiles', 'grass', 'dirt', 'sand', 'ash', 'rock', 'leather'];
 export async function loadAssets(progress) {
   const cib = globalThis.createImageBitmap; globalThis.createImageBitmap = undefined; // makes the model loader decode textures through <img>, which works under stricter page policies
   const A = { tex: {}, parts: {}, clips: {}, mats: {} }, gl = new GLTFLoader(), tl = new T.TextureLoader(); let done = 0; const jobs = [];

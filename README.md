@@ -1,6 +1,6 @@
 # Ashfall Duel
 
-An original third-person, build-and-shoot 1v1 for the browser. Pick Cole Harrow or Nadia Voss, glide onto the island of Cinder Key, open supply crates, harvest materials, build cover and beat an AI rival before the ash closes in.
+An original third-person, build-and-shoot 1v1 for the browser. Pick one of two steampunk fighters: Cole Harrow, a boiler captain with a top hat and a steam pack, or Nadia Voss, a clockwork engineer with a corset and a brass arm. Then glide onto the island of Cinder Key, open supply crates, harvest materials, build cover and beat an AI rival before the ash closes in.
 
 ## Play
 
