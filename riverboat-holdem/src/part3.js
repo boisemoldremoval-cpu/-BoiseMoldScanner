@@ -62,11 +62,11 @@ function pnote(a, m, t, dur, vol) {
   for (const [mul, v, ty] of [[1, 1, "triangle"], [2, 0.25, "sine"]]) {
     const o = a.createOscillator(), g = a.createGain(); o.type = ty; o.frequency.value = hz(m) * mul;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(MUS.gain); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g); g.connect(MUS.sgain); o.start(t); o.stop(t + dur + 0.05);
   }
 }
 function musicTick() {
-  const a = SND.ac; if (!a || !MUS.on) return;
+  const a = SND.ac; if (!a || !MUS.timer) return;
   const beat = 0.62;
   while (MUS.next < a.currentTime + 0.8) {
     const t0 = Math.max(MUS.next, a.currentTime + 0.05), [bass, ch] = PROG[MUS.bar % PROG.length], r = rng("bar" + MUS.bar);
@@ -76,16 +76,44 @@ function musicTick() {
     MUS.next = t0 + 4 * beat; MUS.bar++;
   }
 }
-function setMusic(on) {
-  MUS.on = !!on; clearInterval(MUS.timer);
-  if (!MUS.on) { if (MUS.gain && SND.ac) MUS.gain.gain.setTargetAtTime(0.0001, SND.ac.currentTime, 0.3); return; }
+// Menu music: a recorded ragtime track on the intro, lobby and menus. It fades out when you sit at a
+// table, so the cards and chips are all you hear while you play, and comes back when you leave.
+const MUSIC_VOL = 0.32;
+function syncMusic() {
+  const want = MUS.on && SND.on && SND.unlocked && ctx.view !== "table" && !document.hidden;
+  if (typeof MUSIC_MP3 === "undefined" || MUS.synth) { if (want !== !!MUS.timer) synthMusic(want); return; }
+  let el = MUS.el;
+  if (!el) {
+    if (!want) return;
+    try { el = MUS.el = new Audio(MUSIC_MP3); } catch (e) { MUS.synth = true; return syncMusic(); }
+    el.loop = true; el.preload = "auto"; el.setAttribute("playsinline", "");
+    el.addEventListener("error", () => { MUS.synth = true; MUS.el = null; syncMusic(); });
+    try { const a = audio(); if (a) { MUS.node = a.createMediaElementSource(el); MUS.gain = a.createGain(); MUS.gain.gain.value = 0.0001; MUS.node.connect(MUS.gain); MUS.gain.connect(a.destination); } } catch (e) { MUS.gain = null; }
+  }
+  const a = SND.ac, g = MUS.node && MUS.gain && a;
+  clearInterval(MUS.fade);
+  if (want) {
+    if (el.paused) el.play().catch(() => {});
+    if (g) { MUS.gain.gain.cancelScheduledValues(a.currentTime); MUS.gain.gain.setTargetAtTime(MUSIC_VOL, a.currentTime, 0.7); } else el.volume = MUSIC_VOL;
+  } else if (!el.paused) {
+    if (g) { MUS.gain.gain.cancelScheduledValues(a.currentTime); MUS.gain.gain.setTargetAtTime(0.0001, a.currentTime, 0.25); }
+    else { let v = el.volume; MUS.fade = setInterval(() => { v = Math.max(0, v - 0.04); el.volume = v; if (!v) clearInterval(MUS.fade); }, 40); }
+    MUS.fade2 && clearTimeout(MUS.fade2); MUS.fade2 = setTimeout(() => { if (!(MUS.on && SND.on && ctx.view !== "table" && !document.hidden)) el.pause(); }, 1200);
+  }
+}
+function setMusic(on) { MUS.on = !!on; syncMusic(); }
+// fallback when the recording can't play: the old made-on-the-fly parlour piano
+function synthMusic(on) {
+  clearInterval(MUS.timer); MUS.timer = null;
+  if (!on) { if (MUS.sgain && SND.ac) MUS.sgain.gain.setTargetAtTime(0.0001, SND.ac.currentTime, 0.3); return; }
   if (!SND.unlocked) return;
   if (!SND.ac) { try { SND.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
   const a = SND.ac; if (a.state === "suspended") a.resume().catch(() => {});
-  if (!MUS.gain) { MUS.gain = a.createGain(); MUS.gain.connect(a.destination); }
-  MUS.gain.gain.cancelScheduledValues(a.currentTime); MUS.gain.gain.setValueAtTime(0.0001, a.currentTime); MUS.gain.gain.setTargetAtTime(0.09, a.currentTime, 0.6);
+  if (!MUS.sgain) { MUS.sgain = a.createGain(); MUS.sgain.connect(a.destination); }
+  MUS.sgain.gain.cancelScheduledValues(a.currentTime); MUS.sgain.gain.setValueAtTime(0.0001, a.currentTime); MUS.sgain.gain.setTargetAtTime(0.09, a.currentTime, 0.6);
   MUS.next = a.currentTime + 0.1; musicTick(); MUS.timer = setInterval(musicTick, 250);
 }
+document.addEventListener("visibilitychange", () => syncMusic());
 // Phones only let a page start sound inside a real tap, and iPhones may ignore the first one (or a pointerdown),
 // so keep trying on every tap until the audio is actually running.
 function unlockAudio() {
@@ -95,7 +123,8 @@ function unlockAudio() {
   if (a.state !== "running") a.resume().catch(() => {});
   if (!SND.primed) { try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); SND.primed = true; } catch (e) {} }
   if (!SND.el) { try { SND.el = new Audio(SILENT_MP3); SND.el.loop = true; SND.el.volume = 0.01; SND.el.setAttribute("playsinline", ""); SND.el.play().catch(() => { SND.el = null; }); } catch (e) {} }
-  if (first && loadOpts().music) setMusic(true);
+  if (first) MUS.on = !!loadOpts().music;
+  syncMusic();
   if (a.state === "running" && SND.el) for (const ev of ["pointerdown", "touchend", "click", "keydown"]) removeEventListener(ev, unlockAudio, true);
 }
 // a short silent clip: playing it through an audio element moves iPhones to the "media" sound channel
@@ -107,7 +136,7 @@ function renderSnd() {
   const b = $("snd"); b.setAttribute("aria-pressed", SND.on ? "true" : "false");
   b.innerHTML = ico(SND.on ? "sound" : "soundoff") + (SND.on ? "Sound on" : "Sound off");
 }
-$("snd").addEventListener("click", () => { SND.on = !SND.on; try { localStorage.setItem("rb-sound", SND.on ? "on" : "off"); } catch (e) {} renderSnd(); if (SND.on) { unlockAudio(); sfx.chip(); } });
+$("snd").addEventListener("click", () => { SND.on = !SND.on; try { localStorage.setItem("rb-sound", SND.on ? "on" : "off"); } catch (e) {} renderSnd(); if (SND.on) { unlockAudio(); sfx.chip(); } syncMusic(); });
 renderSnd();
 
 /* ---------- features borrowed from the big poker apps ---------- */
@@ -170,7 +199,7 @@ CFG.sng = {id: "sng", name: "Riverboat Sit & Go", sb: 10, bb: 20, minBuy: 0, max
 const tName = t => t && t.kind === "sng" ? "Sit & Go" : "Spin";
 const againAttr = t => t && t.kind === "sng" ? 'data-sng="' + t.buyIn + '" data-size="' + (t.size || 5) + '"' : 'data-spin="' + t.buyIn + '"';
 const turnMs = T => (T && T.turn) || TURN_MS;
-const OPT_DEF = {max: true, rebuy: false, topoff: false, music: false, buzz: true, odds: false};
+const OPT_DEF = {max: true, rebuy: false, topoff: false, music: true, buzz: true, odds: false};
 // settings live in this browser; if storage is blocked they still work for this visit
 let optsMem = null;
 function loadOpts() { let v = null; try { v = JSON.parse(localStorage.getItem("rb-opts") || "null"); } catch (e) {} return Object.assign({}, OPT_DEF, v || optsMem || {}); }
@@ -758,7 +787,7 @@ function topUp(amt) {
 function openSettings() {
   const o = loadOpts(), box = (k, t, d, on) => '<label><input type="checkbox" data-opt="' + k + '"' + (on ? " checked" : "") + "><span>" + t + "<br><small>" + d + "</small></span></label>";
   $("buysheet").innerHTML = '<div class="bs"><h3 id="bsTitle">Settings</h3><div class="bs-opts">' +
-    box("music", "Music", "A soft riverboat piano in the background", o.music) + box("sfx", "Sound effects", "Cards, chips and table sounds", SND.on) +
+    box("music", "Music", "Ragtime on the intro and menus. It stops while you play at a table.", o.music) + box("sfx", "Sound effects", "Cards, chips and table sounds", SND.on) +
     box("buzz", "Buzz on my turn", "Your phone vibrates when it's your move", o.buzz) + box("odds", "Win-chance helper", "Shows your chance of winning the hand — great for learning", o.odds) +
     "</div><div class=\"sub\">At cash tables</div><div class=\"bs-opts\">" + box("max", "Buy in at max", "Always bring the most chips the table allows", o.max) +
     box("topoff", "Auto top-off", "After each hand, refill your stack to your buy-in", o.topoff) + box("rebuy", "Auto re-buy", "If you run out, buy back in automatically", o.rebuy) +
@@ -1421,7 +1450,7 @@ const picTools = () => !canPicture() ? "" : '<button class="mini" data-cmd="pic"
 
 /* ---------- render ---------- */
 function render() {
-  wantNames();
+  wantNames(); if (MUS.view !== ctx.view) { MUS.view = ctx.view; syncMusic(); }
   if (ctx.view === "lobby") return renderLobby();
   const T = ctx.T, cfg = CFG[ctx.tableId] || TABLES[1];
   const tbl0 = $("table");

@@ -1,0 +1,18 @@
+import { chromium } from 'playwright'; import fs from 'fs';
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const p = await (await b.newContext({ viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true })).newPage();
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+const html = fs.readFileSync(process.argv[2], 'utf8').replace('\nboot();\n', '\nwindow.__ctx = ctx; window.__MUS = MUS; window.__SND = SND; boot();\n');
+await p.route('https://rb.test/', r => r.fulfill({ contentType: 'text/html', body: html })); await p.goto('https://rb.test/');
+await p.waitForSelector('#loader', {state: 'hidden', timeout: 12000});
+const st = () => p.evaluate(() => ({view: __ctx.view, intro: !document.getElementById('intro').hidden, playing: !!(__MUS.el && !__MUS.el.paused), t: __MUS.el ? +__MUS.el.currentTime.toFixed(1) : null, gain: __MUS.gain ? +__MUS.gain.gain.value.toFixed(2) : null, synth: !!__MUS.timer || !!__MUS.synth, ac: __SND.ac && __SND.ac.state}));
+console.log('before a tap   ', JSON.stringify(await st()));
+await p.tap('#intro', {position: {x: 30, y: 30}}).catch(() => p.mouse.click(30, 30)); await p.waitForTimeout(2500);
+console.log('intro, tapped  ', JSON.stringify(await st()));
+await p.click('#introGo').catch(() => {}); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(1500);
+console.log('lobby          ', JSON.stringify(await st()));
+await p.evaluate(() => { const c = document.querySelector('#buysheet [data-lucky-close], #buysheet .wclose'); c && c.click(); document.getElementById('buysheet').hidden = true; scrollTo(0, 0); }); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('[data-playnow]').click()); await p.waitForTimeout(2500);
+console.log('at the table   ', JSON.stringify(await st()));
+await p.waitForTimeout(6000); console.log('still at table ', JSON.stringify(await st()));
+await p.evaluate(() => { const b = document.querySelector('#dock [data-cmd="menu"]'); b && b.click(); }); await p.waitForTimeout(300); await p.click('#buysheet [data-cmd="leave"]').catch(e => console.log('leave', e.message.split('\n')[0])); await p.waitForTimeout(2500);
+console.log('back in lobby  ', JSON.stringify(await st()), '| errors', JSON.stringify(errs)); await b.close();

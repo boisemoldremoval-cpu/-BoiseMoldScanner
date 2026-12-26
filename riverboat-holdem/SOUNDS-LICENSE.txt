@@ -4,3 +4,7 @@ released under Creative Commons Zero (CC0):
 http://creativecommons.org/publicdomain/zero/1.0/
 Downloaded from https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
 and converted to small mono MP3 files embedded in src/sounds.js.
+
+Menu music: "Ragtime! Jazz" by tarush-singhal on OpenGameArt.org, released under
+Creative Commons Zero (CC0): https://opengameart.org/content/ragtime-jazz
+Converted to a 96 kbps stereo MP3 embedded in src/music.js.
