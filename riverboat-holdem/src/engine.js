@@ -74,7 +74,7 @@ async function openSealed(privJwk, box) {
 
 /* ---------- game engine (runs only on the dealer's browser) ---------- */
 function newTable(cfg) {
-  return {v: 2, id: cfg.id, sb: cfg.sb, bb: cfg.bb, minBuy: cfg.minBuy, maxBuy: cfg.maxBuy, turn: cfg.turn || TURN_MS, epoch: Date.now(), hostId: null, handNo: 0, phase: "waiting",
+  return {v: 2, id: cfg.id, sb: cfg.sb, bb: cfg.bb, minBuy: cfg.minBuy, maxBuy: cfg.maxBuy, turn: cfg.turn || TURN_MS, max: cfg.max || N, epoch: Date.now(), hostId: null, handNo: 0, phase: "waiting",
     seats: new Array(N).fill(null), button: -1, toAct: -1, turnStart: 0, curBet: 0, minRaise: cfg.bb, board: [], log: [], result: null,
     lastN: {}, credits: {}, updated: Date.now()};
 }

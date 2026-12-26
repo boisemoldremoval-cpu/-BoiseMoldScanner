@@ -657,6 +657,13 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
 .seat.me .won ~ .hstr{display:none}
 #potrow .pot + .pot{background:#00000040}
 .sw{display:contents}
+/* last hand */
+.lasthand .lh-cards{display:flex;gap:5px;flex-wrap:wrap;--cw:44px}
+.lasthand .lh-cards.sm{--cw:34px}
+.lasthand .lh-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-radius:12px;background:#0006;border:1px solid #ffffff12}
+.lasthand .lh-row.win{border-color:var(--brass-lo);background:#2a1f12}
+.lasthand .lh-row b{font-family:var(--f-ui);font-size:15px}.lasthand .lh-row span{grid-column:1;font-size:13px;color:var(--muted)}
+.lasthand .lh-row .lh-cards{grid-column:2;grid-row:1 / span 2}
 /* private tables */
 .privcard{margin-top:14px;display:grid;gap:10px}
 .privcard h2{margin:0}
@@ -792,7 +799,7 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
       <div class="modes" id="modes"></div>
     </div>
     <section class="pg pg-cash lobby">
-      <div class="lhead"><h2 class="lt">Cash games</h2><span class="lsub">Free chips · No-limit Texas Hold'em · 9 seats · tap a table to pick your buy-in</span></div>
+      <div class="lhead"><h2 class="lt">Cash games</h2><span class="lsub">Free chips · No-limit Texas Hold'em · 9 or 5 seats · tap a table to pick your buy-in</span></div>
       <div class="tables" id="tables"></div>
       <article class="panel privcard" id="privcard"></article>
     </section>
@@ -851,11 +858,14 @@ const N = 9, TURN_MS = 18000, NEXT_MS = 3200, NEXT_QUIET_MS = 2000, WELCOME = 10
 const TABLES = [
   {id: "natchez", name: "Natchez", sb: 5, bb: 10, minBuy: 200, maxBuy: 1000, felt: ["#17584a", "#23775f", "#0d382f"], note: "Learn the ropes"},
   {id: "main", name: "Riverboat", sb: 10, bb: 20, minBuy: 400, maxBuy: 2000, felt: ["#1c5a3c", "#29784f", "#0f3824"], note: "The house game"},
-  {id: "express", name: "Delta Express", sb: 10, bb: 20, minBuy: 400, maxBuy: 2000, turn: 8000, felt: ["#5a3d16", "#7a5420", "#33220b"], note: "Fast table · 8 seconds to act"},
+  {id: "express", name: "Delta Express", sb: 10, bb: 20, minBuy: 400, maxBuy: 2000, turn: 8000, max: 5, felt: ["#5a3d16", "#7a5420", "#33220b"], note: "Fast · 5 seats · 8 seconds to act"},
   {id: "memphis", name: "Memphis", sb: 25, bb: 50, minBuy: 1000, maxBuy: 5000, felt: ["#1d4f73", "#2a6a96", "#12324b"], note: "Mid stakes"},
+  {id: "bayou", name: "Bayou", sb: 25, bb: 50, minBuy: 1000, maxBuy: 5000, max: 5, felt: ["#3d4f1d", "#55692a", "#232e10"], note: "5 seats · mid stakes"},
   {id: "orleans", name: "New Orleans", sb: 100, bb: 200, minBuy: 4000, maxBuy: 20000, felt: ["#6a1f2a", "#8a2c3a", "#3e1118"], note: "High rollers"},
 ];
 const CFG = Object.fromEntries(TABLES.map(t => [t.id, t]));
+// 5-seat tables use these five of the nine places around the rail
+const SEAT5 = [0, 2, 4, 5, 7];
 const PACKS = [1000, 5000, 25000];
 // chip shop packages (Zynga-style: bigger packs give more chips per dollar)
 const SHOP = [
@@ -1079,7 +1089,7 @@ async function openSealed(privJwk, box) {
 
 /* ---------- game engine (runs only on the dealer's browser) ---------- */
 function newTable(cfg) {
-  return {v: 2, id: cfg.id, sb: cfg.sb, bb: cfg.bb, minBuy: cfg.minBuy, maxBuy: cfg.maxBuy, turn: cfg.turn || TURN_MS, epoch: Date.now(), hostId: null, handNo: 0, phase: "waiting",
+  return {v: 2, id: cfg.id, sb: cfg.sb, bb: cfg.bb, minBuy: cfg.minBuy, maxBuy: cfg.maxBuy, turn: cfg.turn || TURN_MS, max: cfg.max || N, epoch: Date.now(), hostId: null, handNo: 0, phase: "waiting",
     seats: new Array(N).fill(null), button: -1, toAct: -1, turnStart: 0, curBet: 0, minRaise: cfg.bb, board: [], log: [], result: null,
     lastN: {}, credits: {}, updated: Date.now()};
 }
@@ -1465,14 +1475,14 @@ const MISSIONS = [
 const SPIN_BUYINS = [500, 2000, 10000], SPIN_STACK = 500, SPIN_LEVEL_MS = 90000;
 const SPIN_MULTS = [[2, 0.50], [3, 0.36], [4, 0.10], [6, 0.03], [8, 0.01]];
 // sit & go: five players, equal stacks, no rebuys, top two paid
-const SNG_BUYINS = [1000, 5000, 25000], SNG_STACK = 1500, SNG_LEVEL_MS = 150000, SNG_PAYS = [0.7, 0.3];
+const SNG_BUYINS = [1000, 5000, 25000], SNG_STACK = 1500, SNG_LEVEL_MS = 150000, SNG_PAYS = [0.7, 0.3], SNG9_PAYS = [0.5, 0.3, 0.2];
 // lucky bonus: a free wheel every two hours
 const LUCKY_MS = 2 * 3600 * 1000, LUCKY = [[500, 0.28], [1000, 0.26], [1500, 0.18], [2500, 0.13], [5000, 0.09], [10000, 0.05], [25000, 0.01]];
 const SPIN_LEVELS = [[10, 20], [15, 30], [20, 40], [30, 60], [40, 80], [60, 120], [80, 160], [100, 200], [150, 300], [200, 400], [300, 600], [500, 1000]];
 CFG.spin = {id: "spin", name: "Riverboat Spin", sb: 10, bb: 20, minBuy: 0, maxBuy: 0, felt: ["#3a2c5c", "#56428a", "#1f1636"], note: "3 players · winner takes all"};
 CFG.sng = {id: "sng", name: "Riverboat Sit & Go", sb: 10, bb: 20, minBuy: 0, maxBuy: 0, felt: ["#20304f", "#2c4470", "#121c30"], note: "5 players · top 2 paid"};
 const tName = t => t && t.kind === "sng" ? "Sit & Go" : "Spin";
-const againAttr = t => (t && t.kind === "sng" ? "data-sng" : "data-spin") + '="' + t.buyIn + '"';
+const againAttr = t => t && t.kind === "sng" ? 'data-sng="' + t.buyIn + '" data-size="' + (t.size || 5) + '"' : 'data-spin="' + t.buyIn + '"';
 const turnMs = T => (T && T.turn) || TURN_MS;
 const OPT_DEF = {max: true, rebuy: false, topoff: false, music: false, buzz: true, odds: false};
 // settings live in this browser; if storage is blocked they still work for this visit
@@ -1566,7 +1576,7 @@ function handleAction(pid, a) {
     case "join": {
       if (s) { if (a.pub) s.pub = a.pub; credit(T, pid, amt); break; }
       if (amt < T.minBuy || amt > T.maxBuy) { credit(T, pid, amt); break; }
-      const i = Number.isInteger(a.seat) && a.seat >= 0 && a.seat < N && !T.seats[a.seat] ? a.seat : T.seats.findIndex(x => !x);
+      const i = Number.isInteger(a.seat) && a.seat >= 0 && a.seat < N && !T.seats[a.seat] && seatOk(T, a.seat) ? a.seat : T.seats.findIndex((x, j) => !x && seatOk(T, j));
       if (i < 0) { credit(T, pid, amt); break; }
       const midGame = !T.tourney && T.handNo > 0 && eligible(T).length >= 2;
       T.seats[i] = freshSeat(pid, {pub: a.pub || null, stack: amt, waitBB: midGame}); log(T, pid, "sits down with " + fmt(amt));
@@ -1583,7 +1593,7 @@ function handleAction(pid, a) {
     case "act": if (s && a.hand === T.handNo && act(T, P, seatOf, a.kind, a.to)) s.missed = 0; break;
     case "bot": {
       if (!s && pid !== ctx.me) break;
-      const i = Number(a.seat); if (!(i >= 0 && i < N) || T.seats[i]) break;
+      const i = Number(a.seat); if (!(i >= 0 && i < N) || T.seats[i] || !seatOk(T, i)) break;
       const used = new Set(T.seats.filter(x => x && x.bot).map(x => x.bot));
       const name = BOTS.find(n => !used.has(n)) || "Bot";
       const midGame = !T.tourney && T.handNo > 0 && eligible(T).length >= 2;
@@ -1678,7 +1688,7 @@ function addBot(T, i) {
 function autoBots(T, needCompany) {
   if (T.autoBots === false) return false;
   const filled = T.seats.filter(Boolean), bots = filled.filter(s => s.bot);
-  const free = T.seats.map((s, i) => (s ? -1 : i)).filter(i => i >= 0 && !(ctx.local && i === ctx.buySeat));
+  const free = T.seats.map((s, i) => (s ? -1 : i)).filter(i => i >= 0 && seatOk(T, i) && !(ctx.local && i === ctx.buySeat));
   if (!T.botTarget || Math.random() < 0.12) T.botTarget = 3 + Math.floor(Math.random() * 4);
   if (needCompany) {
     if (free.length <= 2) return false;
@@ -1783,9 +1793,10 @@ async function copyInvite(code) {
   try { await navigator.clipboard.writeText(txt); flash("Invite copied. Send it to your friends: code " + code); }
   catch (e) { flash("Share this code with your friends: " + code); }
 }
+const seatOk = (T, i) => !T.max || T.max >= N || SEAT5.includes(i);
 function fitConfig(T, cfg) {
   for (const k of ["id", "sb", "bb", "minBuy", "maxBuy"]) T[k] = cfg[k];
-  T.turn = cfg.turn || TURN_MS;
+  T.turn = cfg.turn || TURN_MS; T.max = cfg.max || N;
   T.credits = T.credits || {}; T.lastN = T.lastN || {}; T.log = T.log || [];
   return T;
 }
@@ -2068,6 +2079,20 @@ function openSettings() {
   ctx.buyFor = null; showSheet();
 }
 
+/* ---------- last hand ---------- */
+function openLastHand() {
+  const h = ctx.lastHand; if (!h) return;
+  const cards = (cs, cls) => '<div class="lh-cards' + (cls ? " " + cls : "") + '">' + (cs && cs.length ? cs.map(c => cardHTML(c, "")).join("") : '<span class="sub">–</span>') + "</div>";
+  const who = pid => esc(pid === ctx.me ? "You" : nameOf(pid));
+  $("buysheet").innerHTML = '<div class="bs lasthand"><div class="olab">Last hand</div><h3 id="bsTitle">Hand #' + h.no + "</h3>" +
+    '<div class="sub">Board</div>' + cards(h.board) +
+    (h.mine ? '<div class="sub">Your cards' + (h.myFold ? " (folded)" : "") + "</div>" + cards(h.mine) : "") +
+    h.winners.map(w => '<div class="lh-row win"><b>' + who(w.pid) + " won " + fmt(w.amt) + "</b><span>" + (w.hand ? esc(w.hand) : "everyone else folded") + "</span>" + (w.cards ? cards(w.cards, "sm") : "") + "</div>").join("") +
+    h.others.map(o => '<div class="lh-row"><b>' + who(o.pid) + " showed</b><span>" + esc(o.hand) + "</span>" + cards(o.cards, "sm") + "</div>").join("") +
+    '<div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
+  ctx.buyFor = null; showSheet();
+}
+
 /* ---------- player profiles ---------- */
 function profileOf(pid) {
   const T = ctx.T, s = T && T.seats.find(z => z && z.pid === pid);
@@ -2126,7 +2151,7 @@ function attach(id) {
   if (ctx.local) {
     const T = newTable(CFG[id]); T.hostId = "you";
     // a few bots are already playing when you arrive; seat 1 stays open for you
-    const open = Array.from({length: N - 1}, (_, k) => k + 1).sort(() => Math.random() - 0.5), n = 2 + Math.floor(Math.random() * 3);
+    const open = Array.from({length: N - 1}, (_, k) => k + 1).filter(i => seatOk(T, i)).sort(() => Math.random() - 0.5), n = Math.min(open.length - 1, 2 + Math.floor(Math.random() * 3));
     for (let k = 0; k < n; k++) addBot(T, open[k]);
     log(T, null, "Practice table: bots come and go, and seat 1 is open for you.");
     ctx.T = T; ctx.P = {handNo: 0, deck: [], ptr: 0, holes: {}}; ctx.tables[id] = T; ctx.isHost = true;
@@ -2303,6 +2328,7 @@ function cardHTML(c, cls, style) {
   for (const v of [1, 5, 25, 100, 500, 1000]) { r.setProperty("--ct-" + v, 'url("' + CHIP_TOP[v] + '")'); r.setProperty("--cs-" + v, 'url("' + CHIP_SIDE[v] + '")'); }
   for (const [k, v] of Object.entries(LOBBY_ART)) r.setProperty("--la-" + k, 'url("' + v + '")');
   if (!LOBBY_ART.express) r.setProperty("--la-express", 'url("' + LOBBY_ART.main + '")');
+  if (!LOBBY_ART.bayou) r.setProperty("--la-bayou", 'url("' + (LOBBY_ART.natchez || LOBBY_ART.main) + '")');
   for (const [k, v] of Object.entries(ICONS)) r.setProperty("--ic-" + k, 'url("' + v + '")');
   r.setProperty("--fx-coin", 'url("' + FX.coin + '")'); r.setProperty("--fx-sparkle", 'url("' + FX.sparkle + '")');
   r.setProperty("--tex-waitart", 'url("' + TEX.waitart + '")');
@@ -2424,9 +2450,14 @@ function sparks(at, n) {
 }
 function missionsOf(b) { const day = dayKey(); if (!b.missions || b.missions.day !== day) b.missions = {day, p: {}, claimed: {}}; return b.missions; }
 function todaysMissions() { const r = rng("missions-" + dayKey()); return MISSIONS.slice().sort(() => r() - 0.5).slice(0, 3); }
+// levelling up pays free chips and gets a celebration, as in Zynga
+const levelPrize = l => Math.min(50000, l * 1000);
 function track(ev, xp, st) {
   if (!ctx.bank || !ctx.me) return;
-  bankOp(b => { b.xp = (b.xp || 0) + xp; const m = missionsOf(b); for (const k in ev) m.p[k] = (m.p[k] || 0) + ev[k]; if (st) { b.stats = statsOf(b); st(b.stats); } });
+  let up = 0, prize = 0;
+  bankOp(b => { const l0 = levelOf(b.xp); b.xp = (b.xp || 0) + xp; const m = missionsOf(b); for (const k in ev) m.p[k] = (m.p[k] || 0) + ev[k]; if (st) { b.stats = statsOf(b); st(b.stats); }
+    const l1 = levelOf(b.xp); if (l1 > l0) { up = l1; prize = levelPrize(l1); b.balance += prize; b.received += prize; } })
+    .then(ok => { if (ok && up) { sfx.win(); if (ctx.view === "table") setTimeout(() => slam("LEVEL " + up + "!", "win"), 900); flash("Level up! You reached level " + up + " and won " + fmt(prize) + " free chips."); } });
 }
 function noteTransitions(T, pos) {
   const now = Date.now(), me = mySeat();
@@ -2482,6 +2513,11 @@ function noteTransitions(T, pos) {
   // pot pushed to the winners
   if (T.result && T.phase === "showdown" && T.result.at !== anim.resultAt) {
     anim.resultAt = T.result.at;
+    // remember this hand for the Last hand button
+    { const mh = myHole(), wins = new Set(T.result.winners.map(w => w.s));
+      ctx.lastHand = {no: T.handNo, table: T.id, board: T.board.slice(), mine: me >= 0 && mh ? mh.slice() : null, myFold: me >= 0 && T.seats[me].folded,
+        winners: T.result.winners.map(w => ({pid: T.seats[w.s] && T.seats[w.s].pid, amt: w.amt, hand: w.hand, cards: T.seats[w.s] && T.seats[w.s].shown ? T.seats[w.s].shown.slice() : null})),
+        others: T.seats.map((z, i) => z && z.shown && !wins.has(i) ? {pid: z.pid, cards: z.shown.slice(), hand: T.board.length === 5 ? handName(evalHand([...z.shown, ...T.board])) : ""} : null).filter(Boolean)}; }
     const pp = potPoint();
     T.result.winners.forEach((w, k) => { if (pos[w.s]) { fly(pp, {x: pos[w.s].x, y: pos[w.s].y}, 7, 500 + k * 200); setTimeout(() => sparks(pos[w.s], w.s === me ? 34 : 20), 900 + k * 200); } });
     setTimeout(() => sfx.chips(), 550);
@@ -2640,7 +2676,7 @@ function render() {
     tbl0.style.setProperty("--felt", cfg.felt[0]); tbl0.style.setProperty("--felt-hi", cfg.felt[1]); tbl0.style.setProperty("--felt-lo", cfg.felt[2]);
     tbl0.querySelector(".mark").textContent = cfg.name.toUpperCase();
     // each table deals from its own painted deck
-    const back = BACK_PICS[{main: "main", natchez: "natchez", memphis: "memphis", orleans: "orleans", spin: "spin", sng: "memphis", express: "main"}[cfg.id]] || BACK_PICS.main;
+    const back = BACK_PICS[{main: "main", natchez: "natchez", memphis: "memphis", orleans: "orleans", spin: "spin", sng: "memphis", express: "main", bayou: "natchez"}[cfg.id]] || BACK_PICS.main;
     if (back) tbl0.style.setProperty("--card-back", 'url("' + back + '")');
   }
   const meta = $("meta");
@@ -2650,7 +2686,7 @@ function render() {
   if (T && T.tourney) metaH = '<span><b>' + esc(cfg.name) + '</b></span><span>Prize <b>' + (T.tourney.kind === "sng" ? fmt(T.tourney.pays[0]) + "</b> 1st · <b>" + fmt(T.tourney.pays[1]) + "</b> 2nd" : Date.now() < T.tourney.start - 900 ? "spinning…</b>" : fmt(T.tourney.prize) + "</b> (×" + T.tourney.mult + ")") + '</span><span>Blinds <b>' + fmt(T.sb) + "/" + fmt(T.bb) +
     '</b></span><span>Level <b>' + (T.tourney.level + 1) + '</b> · next in <b data-lvl>–</b></span><span>Players left <b>' + players + "/" + (T.tourney.size || 3) + "</b></span>";
   else metaH = '<span><span class="dot ' + (T && T.hostId ? "on" : "") + '"></span>' + hostTxt + "</span><span><b>" + esc(cfg.name) + "</b></span><span>Blinds <b>" + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</b></span>" + (T && T.turn && T.turn < TURN_MS ? '<span><b>Fast</b> · ' + T.turn / 1000 + "s</span>" : "") + (cfg.priv ? '<span class="invite">Code <b class="codechip">' + cfg.code + '</b><button class="mini" data-invite="' + cfg.code + '">Invite</button></span>' : "") +
-    (T && T.handNo ? "<span>Hand <b>#" + T.handNo + "</b></span>" : "") + "<span>Seated <b>" + players + "/" + N + "</b></span>";
+    (T && T.handNo ? "<span>Hand <b>#" + T.handNo + "</b></span>" : "") + "<span>Seated <b>" + players + "/" + (T && T.max || N) + "</b></span>";
   if (meta.dataset.h !== metaH) { meta.innerHTML = metaH; meta.dataset.h = metaH; }
   if (!T) {
     // nobody has dealt at this table yet: show the open seats so someone can sit and start it
@@ -2667,7 +2703,8 @@ function render() {
   const rx = Math.min(46, 50 - ((W < 720 ? 50 : 78) + 2) / W * 100), tall = H > W * 0.8;
   const pos = [];
   for (let i = 0; i < N; i++) {
-    const k = (i - base + N) % N;
+    // a 5-seat table spreads its five players evenly around the same rail
+    const k = T.max === 5 && SEAT5.includes(i) && SEAT5.includes(base) ? SEAT5[(SEAT5.indexOf(i) - SEAT5.indexOf(base) + 5) % 5] : (i - base + N) % N;
     // nine fixed spots around the rail, like the big poker apps; you're always bottom centre
     if (N === 9) { const [x, y] = (tall ? SEATS_PHONE : SEATS_WIDE)[k], ang = Math.atan2(y - 50, x - 50);
       pos[i] = {x, y, bx: 50 + (x - 50) * (tall ? 0.58 : 0.66), by: 50 + (y - 50) * (tall ? 0.62 : 0.56), ang}; continue; }
@@ -2686,7 +2723,7 @@ function render() {
     marks[i] = html.length;
     const {x, y, bx, by, ang} = pos[i], s = T.seats[i];
     if (!s) {
-      if (T.tourney) continue;
+      if (T.tourney || !seatOk(T, i)) continue;
       if (canSit || canBot) {
         html += '<div class="seat empty" style="left:' + x + "%;top:" + y + '%"><div class="pod">' +
           (canSit ? '<button class="mini gold" data-sit="' + i + '"' + (ctx.buySeat === i ? ' aria-pressed="true"' : "") + ">Sit here</button>" : "") +
@@ -2804,7 +2841,7 @@ function renderOverlay(T, me) {
   if (ov.dataset.k === k) return; ov.dataset.k = k;
   const place = t.winner === ctx.me ? 1 : out ? out.place : 2, prize = prizeOf(t, ctx.me), won = prize > 0;
   ov.classList.toggle("victory", won);
-  ov.innerHTML = '<div class="obox' + '"><div class="opic ' + (won ? "win" : "lose") + '" role="img" aria-label="' + (won ? "Tournament winner's trophy" : "A losing hand") + '"></div><div class="olab">' + (t.kind === "sng" ? "Sit &amp; Go · 5 players" : "Riverboat Spin · ×" + t.mult) + "</div>" +
+  ov.innerHTML = '<div class="obox' + '"><div class="opic ' + (won ? "win" : "lose") + '" role="img" aria-label="' + (won ? "Tournament winner's trophy" : "A losing hand") + '"></div><div class="olab">' + (t.kind === "sng" ? "Sit &amp; Go · " + (t.size || 5) + " players" : "Riverboat Spin · ×" + t.mult) + "</div>" +
     '<div class="ohead">' + (won ? (place === 1 ? "You won " : (out && out.tied ? "Tied for " : "") + ORD[place] + " place · ") + fmt(prize) + "!" : "You finished " + ORD[place]) + "</div>" +
     '<div class="osub">' + (won ? "The prize is in your bank." : t.kind === "sng" ? "The top two players get paid. Better luck next time." : "Winner takes all. Better luck in the next spin.") + "</div>" +
     '<div class="orow"><button class="big raise" ' + againAttr(t) + '>Play again · ' + fmt(t.buyIn) + '</button><button class="mini" data-endspin>Back to lobby</button></div></div>';
@@ -2826,7 +2863,7 @@ function showWheel(t) {
   step();
 }
 function startSpin(buy) { return startTourney("spin", buy); }
-async function startTourney(kind, buy) {
+async function startTourney(kind, buy, size) {
   if (!ctx.bank || !ctx.me) return flash("Your bank isn't ready yet. Try again in a moment.");
   if (ctx.bank.balance < buy) return flash("You need " + fmt(buy) + " chips for this tournament. Get free chips at the cashier.");
   const ok = await bankOp(b => { if (b.balance < buy) return false; b.balance -= buy; });
@@ -2834,12 +2871,14 @@ async function startTourney(kind, buy) {
   detach();
   const r = Math.random(); let acc = 0, mult = 2; for (const [m, w] of SPIN_MULTS) { acc += w; if (r < acc) { mult = m; break; } }
   const sng = kind === "sng", T = newTable(CFG[kind]); T.autoBots = false; T.hostId = ctx.me;
-  const pool = buy * 5, stack = sng ? SNG_STACK : SPIN_STACK, levelMs = sng ? SNG_LEVEL_MS : SPIN_LEVEL_MS;
-  T.tourney = sng ? {kind, size: 5, buyIn: buy, mult: 1, prize: pool, pays: [Math.round(pool * SNG_PAYS[0]), pool - Math.round(pool * SNG_PAYS[0])], start: Date.now() + 800, levelMs, level: 0, out: [], winner: null, paid: false} :
+  const n = sng && size === 9 ? 9 : 5, payP = n === 9 ? SNG9_PAYS : SNG_PAYS;
+  const pool = buy * n, stack = sng ? SNG_STACK : SPIN_STACK, levelMs = sng ? SNG_LEVEL_MS : SPIN_LEVEL_MS;
+  const pays = payP.map(f => Math.round(pool * f)); pays[0] += pool - pays.reduce((a, b) => a + b, 0);
+  T.tourney = sng ? {kind, size: n, buyIn: buy, mult: 1, prize: pool, pays, start: Date.now() + 800, levelMs, level: 0, out: [], winner: null, paid: false} :
     {kind, size: 3, buyIn: buy, mult, prize: buy * mult, pays: [buy * mult], start: Date.now() + 3600, levelMs, level: 0, out: [], winner: null, paid: false};
   T.seats[0] = freshSeat(ctx.me, {stack, pub: ctx.keys && ctx.keys.pub});
-  for (const i of sng ? [2, 4, 5, 7] : [3, 6]) { addBot(T, i); T.seats[i].stack = stack; }
-  log(T, null, sng ? "Sit & Go: five players, " + fmt(stack) + " chips each, no rebuys. 1st wins " + fmt(T.tourney.pays[0]) + ", 2nd wins " + fmt(T.tourney.pays[1]) + "." :
+  for (const i of !sng ? [3, 6] : n === 9 ? [1, 2, 3, 4, 5, 6, 7, 8] : [2, 4, 5, 7]) { addBot(T, i); T.seats[i].stack = stack; }
+  log(T, null, sng ? "Sit & Go: " + n + " players, " + fmt(stack) + " chips each, no rebuys. " + pays.map((v, k) => ORD[k + 1] + " wins " + fmt(v)).join(", ") + "." :
     "Riverboat Spin: three players, " + fmt(stack) + " chips each, blinds rise every " + levelMs / 60000 + " minutes.");
   ctx.tableId = kind; ctx.private = true; ctx.T = T; ctx.P = {handNo: 0, deck: [], ptr: 0, holes: {}}; ctx.isHost = true; ctx.forfeit = false;
   anim.hand = -1; anim.logN = -1; anim.resultAt = 0; anim.bubbles = {}; anim.says = {};
@@ -2897,7 +2936,7 @@ function renderDock(force) {
   const T = ctx.T, dock = $("dock"), me = mySeat();
   const s = me >= 0 && T ? T.seats[me] : null;
   const myTurn = !!(s && T.toAct === me && BETTING.includes(T.phase));
-  const key = [s && s.waitBB, s && s.postNow, ctx.chatOpen, ctx.forfeit, s && s.tb, T && T.tourney && T.tourney.winner, ctx.tableId, ctx.buySeat, ctx.addOn, ctx.bank && ctx.bank.balance, !!T, me, s && s.stack, s && s.bet, s && s.sitOut, s && s.leaving, s && s.folded, T && T.handNo, T && T.phase, T && T.toAct, T && T.curBet, T && T.minRaise,
+  const key = [ctx.lastHand && ctx.lastHand.no, s && s.waitBB, s && s.postNow, ctx.chatOpen, ctx.forfeit, s && s.tb, T && T.tourney && T.tourney.winner, ctx.tableId, ctx.buySeat, ctx.addOn, ctx.bank && ctx.bank.balance, !!T, me, s && s.stack, s && s.bet, s && s.sitOut, s && s.leaving, s && s.folded, T && T.handNo, T && T.phase, T && T.toAct, T && T.curBet, T && T.minRaise,
     T && T.board.length, ctx.pending, ctx.canWrite, !!ctx.keys, ctx.pre, (myHole() || []).join()].join("|");
   if (!force && key === ctx.dockKey) return; ctx.dockKey = key;
   dock.classList.toggle("yours", myTurn);
@@ -2965,9 +3004,10 @@ function renderDock(force) {
   const autoBtn = T.tourney ? "" : '<button class="mini" data-cmd="autobots" aria-pressed="' + (T.autoBots !== false) + '" title="Let bots join and leave this table on their own">Auto bots</button>';
   const leaveBtn = T.tourney ? (T.tourney.winner ? "" : ctx.forfeit ? '<button class="mini danger" data-cmd="forfeit">Leave and forfeit ' + fmt(T.tourney.buyIn) + '</button><button class="mini" data-cmd="noforfeit">Keep playing</button>' :
     '<button class="mini" data-cmd="askforfeit">Leave tournament</button>') : "";
-  const tools = chatBtn + picTools() + autoBtn + (canAdd && !T.tourney ? '<button class="mini' + (s.stack === 0 ? " gold" : "") + '" data-cmd="addchips">' + (s.stack === 0 ? "Rebuy" : "Add chips") + "</button>" : "") +
+  const lastBtn = ctx.lastHand && ctx.lastHand.table === T.id ? '<button class="mini" data-cmd="lasthand">Last hand</button>' : "";
+  const tools = chatBtn + lastBtn + picTools() + autoBtn + (canAdd && !T.tourney ? '<button class="mini' + (s.stack === 0 ? " gold" : "") + '" data-cmd="addchips">' + (s.stack === 0 ? "Rebuy" : "Add chips") + "</button>" : "") +
     (ctx.local || T.tourney ? "" : '<button class="mini" data-cmd="sitout">' + (s.sitOut ? "I'm back" : "Sit out") + "</button>") +
-    (T.tourney ? leaveBtn : s.leaving ? "" : '<button class="mini" data-cmd="leave">Leave table</button>');
+    (T.tourney ? leaveBtn : s.leaving ? "" : '<button class="mini" data-cmd="standup" title="Give up your seat but keep watching">Stand up</button><button class="mini" data-cmd="leave">Leave table</button>');
   if (!myTurn) {
     if (ctx.pre) prePrune(T);
     const t = "Seat " + (me + 1) + " <small>" + fmt(s.stack) + " chips</small>";
@@ -3075,7 +3115,7 @@ document.addEventListener("click", async e => {
   if (b.hasAttribute("data-bs-go")) return quickSeat(ctx.buyFor, ctx.buyAmt);
   if (b.dataset.open) { const id = b.dataset.open; const here = playingAt();
     if (here && here !== id) { ctx.switchTo = id; ctx.lobbyKey = ""; return renderLobby(); } return attach(id); }
-  if (b.dataset.switch) { const v = b.dataset.switch; if (v.startsWith("spin:") || v.startsWith("sng:")) { ctx.switchTo = null; if (!ctx.local) await send({type: "leave"}); else { detach(); } return startTourney(v.split(":")[0], Number(v.split(":")[1])); }
+  if (b.dataset.switch) { const v = b.dataset.switch; if (v.startsWith("spin:") || v.startsWith("sng:")) { ctx.switchTo = null; if (!ctx.local) await send({type: "leave"}); else { detach(); } return startTourney(v.split(":")[0], Number(v.split(":")[1]), Number(v.split(":")[2]) || 5); }
     ctx.switchTo = null; if (ctx.local) { detach(); $("navTable").hidden = true; } else await send({type: "leave"});
     ctx.lobbyKey = ""; renderLobby(); return openBuy(v); }
   if (b.hasAttribute("data-cancel-switch")) { ctx.switchTo = null; ctx.lobbyKey = ""; return renderLobby(); }
@@ -3087,8 +3127,8 @@ document.addEventListener("click", async e => {
   if (b.dataset.say) { send({type: "say", k: Number(b.dataset.say)}); ctx.chatOpen = false; return renderDock(true); }
   if (b.dataset.spin) { const buy = Number(b.dataset.spin), here = !ctx.private && (playingAt());
     if (here) { ctx.switchTo = "spin:" + buy; ctx.lobbyKey = ""; setView("lobby"); return; } return startSpin(buy); }
-  if (b.dataset.sng) { const buy = Number(b.dataset.sng), here = !ctx.private && (playingAt());
-    if (here) { ctx.switchTo = "sng:" + buy; ctx.lobbyKey = ""; ctx.page = "spin"; setView("lobby"); return; } return startTourney("sng", buy); }
+  if (b.dataset.sng) { const buy = Number(b.dataset.sng), size = Number(b.dataset.size) || 5, here = !ctx.private && (playingAt());
+    if (here) { ctx.switchTo = "sng:" + buy + ":" + size; ctx.lobbyKey = ""; ctx.page = "spin"; setView("lobby"); return; } return startTourney("sng", buy, size); }
   if (b.dataset.pcreate) { const code = newCode(Number(b.dataset.pcreate)); privCfg(code); rememberPriv(code); flash("Your private table code is " + code + ". Share it with friends."); return openPriv(code); }
   if (b.hasAttribute("data-pjoin")) return openPriv(($("pcode") || {}).value);
   if (b.dataset.popen) return openPriv(b.dataset.popen);
@@ -3123,6 +3163,8 @@ document.addEventListener("click", async e => {
   const s = ctx.T && ctx.T.seats[mySeat()];
   if (cmd === "addchips") { ctx.addOn = true; ctx.buyAmt = 0; renderDock(true); }
   else if (cmd === "sitout") send({type: "sitout", on: !(s && s.sitOut)});
+  else if (cmd === "standup") send({type: "leave"});
+  else if (cmd === "lasthand") openLastHand();
   else if (cmd === "leave") { send({type: "leave"}).then(() => setTimeout(() => goPage("home"), 500)); }
   else if (cmd === "timebank") send({type: "timebank"});
   else if (cmd === "showcards") send({type: "show"});
@@ -3208,7 +3250,7 @@ function renderLobby() {
         '<span style="display:flex;gap:8px"><button class="mini gold" data-switch="' + cfg.id + '">Leave and open</button><button class="mini" data-cancel-switch>Stay</button></span></div>';
     } else btn = '<button class="mini gold play" data-play="' + cfg.id + '">Play</button>';
     return '<article class="tcard' + (cfg.id === at ? " here" : "") + '">' +
-      '<div class="tart" style="background-image:var(--la-' + cfg.id + ')"><span class="seatrow">' + seats.concat(Array(N).fill(null)).slice(0, N).map(z => '<i class="' + (z ? (z.bot ? "bot" : "on") : "") + '"></i>').join("") + "</span></div>" +
+      '<div class="tart" style="background-image:var(--la-' + cfg.id + ')"><span class="seatrow">' + seats.concat(Array(N).fill(null)).slice(0, N).filter((z, j) => !cfg.max || cfg.max >= N || SEAT5.includes(j)).map(z => '<i class="' + (z ? (z.bot ? "bot" : "on") : "") + '"></i>').join("") + "</span></div>" +
       '<div><div class="tname">' + esc(cfg.name) + '</div><div class="tstakes">Blinds ' + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</div></div>" +
       '<div class="tinfo"><span>Buy-in ' + fmt(cfg.minBuy) + "–" + fmt(cfg.maxBuy) + " · " + esc(cfg.note) + "</span><span>" + status + "</span></div>" + btn + "</article>";
   }).join("");
@@ -3236,9 +3278,10 @@ function renderLobby() {
     '<div class="tinfo"><span>A wheel sets the prize before the first hand: 2× the buy-in half the time, 3× about a third of the time, and sometimes 4×, 6× or 8×. Everyone starts with ' + fmt(SPIN_STACK) + ' chips and blinds rise every ' + SPIN_LEVEL_MS / 60000 + ' minutes.</span></div>' +
     (inSpin && inSpin.kind !== "sng" ? '<button class="mini gold" data-view="table">Return to your spin</button>' : spinConfirm || '<div class="row">' + SPIN_BUYINS.map(v => '<button class="pack" data-spin="' + v + '"' + (ctx.bank && ctx.bank.balance >= v ? "" : " disabled") + ">Spin for " + fmt(v) + "</button>").join("") + "</div>") + "</div>";
   $("sngcard").innerHTML = '<div class="spin-pic" role="img" aria-label="Sit and Go table"></div>' +
-    '<div class="spin-copy"><div class="tname">Sit &amp; Go</div><div class="tstakes">5 players · top 2 paid</div>' +
-    '<div class="tinfo"><span>Everyone starts with ' + fmt(SNG_STACK) + ' chips and there are no rebuys. Blinds rise every ' + SNG_LEVEL_MS / 60000 + ' minutes. 1st place wins 70% of the prize pool and 2nd place wins 30%.</span></div>' +
-    (inSpin && inSpin.kind === "sng" ? '<button class="mini gold" data-view="table">Return to your Sit &amp; Go</button>' : tConfirm("sng") || '<div class="row">' + SNG_BUYINS.map(v => '<button class="pack" data-sng="' + v + '"' + (ctx.bank && ctx.bank.balance >= v ? "" : " disabled") + ">" + fmt(v) + " · win " + fmt(Math.round(v * 5 * SNG_PAYS[0])) + "</button>").join("") + "</div>") + "</div>";
+    '<div class="spin-copy"><div class="tname">Sit &amp; Go</div><div class="tstakes">5 players · top 2 paid, or 9 players · top 3 paid</div>' +
+    '<div class="tinfo"><span>Everyone starts with ' + fmt(SNG_STACK) + ' chips and there are no rebuys. Blinds rise every ' + SNG_LEVEL_MS / 60000 + ' minutes. 5 players: 1st wins 70% of the pool, 2nd 30%. 9 players: 50%, 30% and 20%.</span></div>' +
+    (inSpin && inSpin.kind === "sng" ? '<button class="mini gold" data-view="table">Return to your Sit &amp; Go</button>' : tConfirm("sng") ||
+      [[5, SNG_PAYS], [9, SNG9_PAYS]].map(([n, pp]) => '<div class="sub" style="margin:6px 0 2px">' + n + ' players</div><div class="row">' + SNG_BUYINS.map(v => '<button class="pack" data-sng="' + v + '" data-size="' + n + '"' + (ctx.bank && ctx.bank.balance >= v ? "" : " disabled") + ">" + fmt(v) + " · win " + fmt(Math.round(v * n * pp[0])) + "</button>").join("") + "</div>").join("")) + "</div>";
   // home: one-tap play and the game modes
   {
     const bk0 = ctx.bank, inSpin0 = ctx.private && ctx.T && ctx.T.tourney;
