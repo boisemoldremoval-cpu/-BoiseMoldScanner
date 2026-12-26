@@ -1,7 +1,6 @@
 // Loads every model, texture and sound the game uses and hands back ready-to-instance parts.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { built, grained } from './surface.js';
 import { boxUV } from './util.js';
 import { finish } from './finish.js';
@@ -15,8 +14,6 @@ export async function loadAssets(progress) {
   const load = f => track(gl.loadAsync(`assets/${f}.glb`));
   wait.push(load('anims').then(g => g.animations.forEach(c => A.clips[c.name] = c)), load('fighter_a').then(g => A.fighterA = g.scene), load('fighter_b').then(g => A.fighterB = g.scene));
   for (const f of ['guns', 'weapons', 'props', 'trees']) wait.push(load(f).then(g => { g.scene.updateMatrixWorld(true); for (const o of g.scene.children) A.parts[o.name] = flatten(o); }));
-  const h = new HDRLoader(); h.setDataType(T.FloatType);
-  wait.push(track(h.loadAsync('assets/sky.hdr')).then(t => { const d = t.image.data; for (let i = 0; i < d.length; i++) d[i] = Math.min(d[i], 30); t.mapping = T.EquirectangularReflectionMapping; t.type = T.HalfFloatType; const o = new Uint16Array(d.length); for (let i = 0; i < d.length; i++) o[i] = T.DataUtils.toHalfFloat(d[i]); t.image.data = o; t.needsUpdate = true; A.sky = t; }));
   await Promise.all(wait); globalThis.createImageBitmap = cib;
   const mat = (n, o) => new T.MeshStandardMaterial({ vertexColors: true, map: A.tex[n + '_d'], normalMap: A.tex[n + '_n'], ...o });
   A.mats = { timber: mat('planks', { roughness: .85 }), stone: mat('brick', { roughness: .9 }), alloy: mat('iron', { roughness: .48, metalness: .7 }), tile: mat('tiles', { roughness: .8 }) };

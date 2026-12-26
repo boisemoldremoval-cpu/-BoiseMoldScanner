@@ -3,7 +3,7 @@ import * as T from 'three';
 import { height, slope, POIS, CELL, LH, buildTerrain, buildGrass, buildField, layers } from './terrain.js';
 import { LodPool, thin, rng, pick, rand, box as rawBox, cyl, merge, boxUV } from './util.js';
 import { stone, grained } from './surface.js';
-import { furniture } from './details.js';
+import { furniture, glowMat } from './details.js';
 import { bounds, meshOf } from './assets.js';
 const M4 = () => new T.Matrix4(), E = new T.Euler(), Q = new T.Quaternion(), V = new T.Vector3(), SC = new T.Vector3();
 const mtx = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => M4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), SC.setScalar(s)).clone();
@@ -19,7 +19,7 @@ const indoors = (x, z, p = .15) => HOUSES.some(([i, j, w, d]) => x > i * CELL - 
 export class World {
   constructor(scene, A, phys, building, quality) {
     Object.assign(this, { scene, A, phys, building }); this.time = { value: 0 }; this.pools = {}; this.props = []; this.chests = []; this.spots = [];
-    Object.assign(A.parts, furniture(A.mats)); this.terrain = buildTerrain(scene, A.tex); this.grass = buildGrass(scene, this.time, 1.7, indoors); this.density = quality.grass; this.field = buildField(scene, this.time, indoors); this.field.density(this.density);
+    Object.assign(A.parts, furniture(A.mats)); this.lampGlow = glowMat(); this.terrain = buildTerrain(scene, A.tex); this.grass = buildGrass(scene, this.time, 1.7, indoors); this.density = quality.grass; this.field = buildField(scene, this.time, indoors); this.field.density(this.density);
     this.leafMats(); this.scatterPlants(quality.grass); this.landmarks(); this.rubble();
     this.vents = [[13.5, 9], [-15, 5], [2, -16.5]].map(([x, z]) => ({ x, z, y: height(x, z), t: 0 })); this.ventMeshes();
   }

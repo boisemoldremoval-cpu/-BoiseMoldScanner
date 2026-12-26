@@ -101,17 +101,17 @@ if(gPeb>.02){vec3 p=-vViewPosition,sx=dFdx(p),sy=dFdy(p),a=cross(sy,normal),b=cr
   const mesh = new T.Mesh(g, m); mesh.receiveShadow = true; scene.add(mesh);
   // sea
   const water = new T.ShaderMaterial({
-    transparent: true, uniforms: { t: { value: 0 }, sun: { value: new T.Vector3(.5, .5, .5) }, fogC: { value: new T.Color() } },
+    transparent: true, uniforms: { t: { value: 0 }, sun: { value: new T.Vector3(.5, .5, .5) }, fogC: { value: new T.Color() }, hor: { value: new T.Color() }, zen: { value: new T.Color() }, sunC: { value: new T.Color() }, lum: { value: 1 } },
     vertexShader: `varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`,
-    fragmentShader: `uniform float t;uniform vec3 sun,fogC;varying vec3 w;
+    fragmentShader: `uniform float t,lum;uniform vec3 sun,fogC,hor,zen,sunC;varying vec3 w;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 void main(){vec2 p=w.xz*.35;float D=distance(cameraPosition,w),q=1./(1.+D*.022);float a=n(p+t*.25),b=n(p*2.3-t*.35),d=n(p*.27+t*.06);vec3 N=normalize(vec3(((a-.5)*.3+(b-.5)*.22)*q+(d-.5)*.035+(n(p*7.+t*.9)-.5)*.26*q+(n(p*19.-t*1.4)-.5)*.16*q*q,1.,((n(p+9.-t*.2)-.5)*.3+(n(p*2.1+t*.3)-.5)*.22)*q+(n(p*.31-t*.05+4.)-.5)*.035+(n(p*8.3-t*.8)-.5)*.24*q+(n(p*17.+t*1.3)-.5)*.15*q*q));
 vec3 V=normalize(cameraPosition-w);float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.);float r=length(w.xz);vec3 R=reflect(-V,N);
-vec3 sky=mix(vec3(.62,.58,.52),vec3(.17,.27,.40),smoothstep(0.,.45,abs(R.y)));
-vec3 c=mix(vec3(.05,.17,.165),vec3(.010,.050,.075),smoothstep(66.,96.,r));c=mix(c,sky,clamp(fr,0.,.85));
-c+=vec3(6.,4.2,2.7)*pow(max(dot(R,sun),0.),mix(120.,620.,q))*1.1;
-float edge=r+(n(w.xz*.12)-.5)*7.;float foam=smoothstep(.6,.95,sin(edge*1.1-t*1.1)*.5+.5)*smoothstep(74.,66.,r)*smoothstep(.42,.72,n(p*5.+t*.3)*.6+n(p*13.-t*.4)*.4);c=mix(c,vec3(.8,.78,.74),foam*.55);
+vec3 sky=mix(hor,zen,1.-exp(-abs(R.y)*4.2));
+vec3 c=mix(vec3(.05,.17,.165),vec3(.010,.050,.075),smoothstep(66.,96.,r))*lum;c=mix(c,sky,clamp(fr,0.,.85));
+c+=sunC*1.3*pow(max(dot(R,sun),0.),mix(120.,620.,q))*1.1;
+float edge=r+(n(w.xz*.12)-.5)*7.;float foam=smoothstep(.6,.95,sin(edge*1.1-t*1.1)*.5+.5)*smoothstep(74.,66.,r)*smoothstep(.42,.72,n(p*5.+t*.3)*.6+n(p*13.-t*.4)*.4);c=mix(c,vec3(.8,.78,.74)*lum,foam*.55);
 c=mix(c,fogC,smoothstep(140.,560.,D)*.9);gl_FragColor=vec4(c,mix(.7,.99,smoothstep(64.,82.,r)));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>

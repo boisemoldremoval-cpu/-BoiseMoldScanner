@@ -1,15 +1,16 @@
 // Sparks, smoke, debris, tracers, blood-free hit puffs, steam, embers and the ash wall.
 import * as T from 'three';
+import { lit } from './sky.js';
 import { rand, Pool, lerp, clamp } from './util.js';
 const softTex = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = rand(6.28), r = rand(26), s = rand(16, 36), g = x.createRadialGradient(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 0, 64 + Math.cos(a) * r, 64 + Math.sin(a) * r, s); g.addColorStop(0, 'rgba(255,255,255,.17)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } const t = new T.CanvasTexture(c); return t; };
 class Sprites { // camera-facing particles in one draw call
   constructor(scene, cap, additive) {
     this.cap = cap; this.list = []; const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
     this.a = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.c = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.r = new T.InstancedBufferAttribute(new Float32Array(cap), 1); g.setAttribute('pos', this.a); g.setAttribute('col', this.c); g.setAttribute('rot', this.r); g.instanceCount = 0; this.g = g;
-    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: additive ? T.AdditiveBlending : T.NormalBlending, uniforms: { map: { value: softTex() } }, vertexShader: `attribute vec4 pos,col;attribute float rot;varying vec2 u;varying vec4 c;void main(){u=uv;c=col;vec4 m=viewMatrix*vec4(pos.xyz,1.);float s=sin(rot),k=cos(rot);m.xy+=mat2(k,s,-s,k)*position.xy*pos.w;gl_Position=projectionMatrix*m;}`, fragmentShader: additive ? `varying vec2 u;varying vec4 c;void main(){float d=length(u-.5)*2.;gl_FragColor=vec4(c.rgb,c.a*pow(max(0.,1.-d),2.2));
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: additive ? T.AdditiveBlending : T.NormalBlending, uniforms: { map: { value: softTex() }, lit }, vertexShader: `attribute vec4 pos,col;attribute float rot;varying vec2 u;varying vec4 c;void main(){u=uv;c=col;vec4 m=viewMatrix*vec4(pos.xyz,1.);float s=sin(rot),k=cos(rot);m.xy+=mat2(k,s,-s,k)*position.xy*pos.w;gl_Position=projectionMatrix*m;}`, fragmentShader: additive ? `varying vec2 u;varying vec4 c;void main(){float d=length(u-.5)*2.;gl_FragColor=vec4(c.rgb,c.a*pow(max(0.,1.-d),2.2));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-}` : `uniform sampler2D map;varying vec2 u;varying vec4 c;void main(){float a=texture2D(map,u).a;gl_FragColor=vec4(c.rgb,c.a*min(1.,a*1.5));
+}` : `uniform sampler2D map;uniform float lit;varying vec2 u;varying vec4 c;void main(){float a=texture2D(map,u).a;gl_FragColor=vec4(c.rgb*lit,c.a*min(1.,a*1.5));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
@@ -48,12 +49,12 @@ export class FX {
   steam(v) { this.smoke.add({ x: v.x + rand(-.5, .5), y: v.y, z: v.z + rand(-.5, .5), vx: rand(-.3, .3), vy: rand(3, 5), vz: rand(-.3, .3), drag: .6, life: rand(1.4, 2.4), s0: .6, s1: 3.2, r: .8, gr: .76, b: .7, a: .22, fadeIn: 1 }); }
   ashWall() {
     this.ring = { x: { value: 0 }, r: { value: 90 } };
-    const m = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: `varying vec3 w;varying float h;void main(){h=position.y+.5;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`, fragmentShader: `uniform float t;varying vec3 w;varying float h;
+    const m = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: { value: 0 }, lit }, vertexShader: `varying vec3 w;varying float h;void main(){h=position.y+.5;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`, fragmentShader: `uniform float t,lit;varying vec3 w;varying float h;
 float h1(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
 float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+1.),f.x),f.y),f.z);}
 float f(vec3 p){return n(p)*.5+n(p*2.1+3.)*.26+n(p*4.3+7.)*.15+n(p*9.1)*.09;}
 void main(){float d=distance(cameraPosition,w);vec3 p=w*vec3(.075,.055,.075)+vec3(0.,-t*.12,t*.05);float a=f(p+f(p*1.7+t*.05)*.9);float y=h*46.;
-float dens=smoothstep(1.,.0,y/(20.+a*20.));vec3 c=mix(vec3(.13,.10,.085),vec3(.50,.41,.33),smoothstep(.3,.72,a));c*=.75+.45*smoothstep(0.,26.,y);
+float dens=smoothstep(1.,.0,y/(20.+a*20.));vec3 c=mix(vec3(.13,.10,.085),vec3(.50,.41,.33),smoothstep(.3,.72,a));c*=(.75+.45*smoothstep(0.,26.,y))*lit;
 float glow=exp(-max(y-10.,0.)*.22);c+=vec3(1.5,.36,.06)*glow*smoothstep(.62,.36,a)*.35;
 float al=clamp(dens*(.35+a*1.25),0.,.94)*smoothstep(.5,7.,d);gl_FragColor=vec4(c,al);
 #include <tonemapping_fragment>

@@ -2,7 +2,7 @@
 
 | What | Source | License |
 | --- | --- | --- |
-| Surface textures, sky, rocks, props, plants, sniper rifle, pistol, hatchet | [Poly Haven](https://polyhaven.com) | CC0 |
+| Surface textures, rocks, props, plants, sniper rifle, pistol, hatchet | [Poly Haven](https://polyhaven.com) | CC0 |
 | Character bodies, faces, hair and clothes | [MakeHuman](http://www.makehumancommunity.org) data | CC0 |
 | Rifle, submachine gun, shotgun, breastplate, grenade, dressing and injector | made for this project in `tools/gear.mjs` | original |
 | Steampunk gear (hats, goggles, brass, boiler, corset, clockwork) | made for this project in `tools/steampunk.mjs` | original |
