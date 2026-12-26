@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { height, slope, POIS, CELL, LH, buildTerrain, buildGrass, layers } from './terrain.js';
 import { LodPool, thin, rng, pick, rand, box as rawBox, cyl, merge, boxUV } from './util.js';
-import { bounds } from './assets.js';
+import { bounds, meshOf } from './assets.js';
 const M4 = () => new T.Matrix4(), E = new T.Euler(), Q = new T.Quaternion(), V = new T.Vector3(), SC = new T.Vector3();
 const mtx = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => M4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), SC.setScalar(s)).clone();
 // type: [hit points, what it yields, amount per swing, collider: radius or 'box', height]
@@ -59,7 +59,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
   // ---- rebuilt from scratch every round, so smashed buildings and felled trees come back
   populate(seed) {
     for (const o of this.props) { if (!o.dead) for (const c of o.cols) this.phys.remove(c); if (o.inst.i >= 0) this.pools[o.k].remove(o.inst); }
-    for (const c of this.chests) if (!c.open) { this.phys.remove(c.col); this.pools.chest.remove(c.p); } this.props = []; this.chests = []; this.spots = []; this.building.clear();
+    for (const c of this.chests) { this.phys.remove(c.col); this.pools.chest.remove(c.p); if (c.lid) { this.scene.remove(c.lid); this.lids = []; } else this.pools.chest_lid.remove(c.q); } this.props = []; this.chests = []; this.spots = []; this.building.clear();
     const R = this.R = rng(seed);
     this.house(0, 9, 3, 2, 0, 0, 'stone', 2); this.house(-3, 10, 2, 2, 0, 0, 'timber', 1); this.house(1, 12, 2, 2, 0, 1, 'stone', 1);              // Tidewick
     this.house(-2, -12, 3, 3, 2, 1, 'stone', 1, true); this.prop('generator', 6, -44, .4, 1.3); this.prop('barrel', 7.4, -43.2); this.prop('barrel', 7.6, -44.2, 1);  // Lantern Rise
@@ -94,7 +94,10 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
   stacks() { const R = this.R; for (let i = 0; i < 26; i++) { const a = R() * 6.3, r = 4 + R() * 10, x = 44 + Math.cos(a) * r, z = 6 + Math.sin(a) * r * .8; if (this.props.some(o => Math.hypot(o.x - x, o.z - z) < 1.5) || (x > 35 && x < 49 && z < 1)) continue; this.prop(pick2(R, ['barrel', 'barrel', 'crateA', 'crateB', 'tyre', 'tank', 'generator', 'tub']), x, z, R() * 6.3, 1 + R() * .5); }
     const B = this.building, o = { instant: true, silent: true }; for (const [i, j, k] of [[11, 2, 3], [9, 3, 2]]) for (let a = 0; a < k; a++) { B.place({ kind: 'wall', ax: 'z', i: i + a, j, l: 1 }, 'alloy', null, { ...o, edit: a === 1 ? 'window' : 'solid' }); } B.place({ kind: 'floor', i: 11, j: 2, l: 2 }, 'alloy', null, o); B.place({ kind: 'floor', i: 12, j: 2, l: 2 }, 'alloy', null, o); B.place({ kind: 'ramp', i: 10, j: 2, l: 1, dir: 0 }, 'alloy', null, o); this.chest(50, 10.4, 1.4, 6.1); this.chest(39, 9, 2); }
   farm() { const R = this.R; for (let a = 0; a < 6; a++) this.prop(pick2(R, ['crateB', 'crateA', 'tub', 'barrel']), -50 + a * 2.4 + R(), 12 + R() * 2, R() * 6, 1.1); this.chest(-46, -6, 1); this.chest(-52, 6, 2); }
-  chest(x, z, ry = 0, y = height(x, z)) { const p = this.pool('chest', 40).add(mtx(x, y, z, ry, 1.05)), c = Math.cos(ry), n = Math.sin(ry), o = { chest: true, x, y, z, ry, p, open: false }; o.col = this.phys.box(x, y + .24, z, .62, .24, .27, [[c, 0, -n], [0, 1, 0], [n, 0, c]], o); this.chests.push(o); return o; }
+  openLid(c) { // the lid swings up on its back edge and stays open
+    this.pools.chest_lid.remove(c.q); const g = c.lid = new T.Group(), h = new T.Group(), m = meshOf(this.A.parts.chest_lid, 1.05); g.position.set(c.x, c.y, c.z); g.rotation.y = c.ry; h.position.set(0, .40, -.24); m.position.set(0, -.40, .24); h.add(m); g.add(h); this.scene.add(g); (this.lids ||= []).push({ h, t: 0 });
+  }
+  chest(x, z, ry = 0, y = height(x, z)) { const p = this.pool('chest', 40).add(mtx(x, y, z, ry, 1.05)), q = this.pool('chest_lid', 40).add(mtx(x, y, z, ry, 1.05)), c = Math.cos(ry), n = Math.sin(ry), o = { chest: true, x, y, z, ry, p, q, open: false }; o.col = this.phys.box(x, y + .24, z, .62, .24, .27, [[c, 0, -n], [0, 1, 0], [n, 0, c]], o); this.chests.push(o); return o; }
   landmarks() { // permanent scenery: the lamp mast on Lantern Rise and the pier at Tidewick
     this.lamps = []; const metal = this.A.mats.alloy, wood = this.A.mats.timber, g = [];
     const b = (...a) => boxUV(rawBox(...a), .5); const x = -12, z = -38, y = height(x, z);
@@ -112,6 +115,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
     for (const g of this.grass) { const d = Math.max(0, Math.hypot(g.cx - cam.position.x, g.cz - cam.position.z) - 8); g.count = g.full * Math.min(1, this.density / 1.7) * (d < 14 ? 1 : Math.max(.45, 1 - (d - 14) / 45)) | 0; g.visible = d < 60 && g.count > 0; }
   }
   update(dt, t) {
+    if (this.lids) for (const l of this.lids) if (l.t < 1) { l.t = Math.min(1, l.t + dt * 2.2); const k = 1 - Math.pow(1 - l.t, 3); l.h.rotation.x = -k * 1.95; }
     this.time.value = t; this.terrain.water.uniforms.t.value = t;
     for (const v of this.vents) v.mesh.material.opacity = .6 + .3 * Math.sin(t * 2.3 + v.x);
     this.beacon.material.color.setRGB(9, 5.2, 2).multiplyScalar(.55 + .45 * Math.sin(t * 1.4));
