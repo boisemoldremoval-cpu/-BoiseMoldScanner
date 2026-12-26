@@ -33,11 +33,14 @@ To rebuild the sound: `python3 tools/speak.py <kokoro model> <say folder> 0 1`, 
 - Cloaked and burrowed units can be hit only near a detector or inside a headquarters scan.
 - Casters and headquarters spend energy, which refills over time.
 - Vanguard production buildings can lift off and land elsewhere. Below a third of their life they burn.
-- Orders include attack-move, hold, stop and patrol.
+- Orders include attack-move, hold, stop and patrol. Dashed lines show where selected units are headed.
+- Placing a building shows a blueprint on a green and red grid, with the reason when a spot is blocked. It snaps to a legal spot one cell away. Shift places several in a row, and ordered sites stay marked until work starts.
+- A Vanguard worker stays and builds, a Mycel worker becomes the building, and an Auric worker starts a warp-in and leaves.
+- Holding Shift while training queues five.
 
 ## Credits
 
-Surface scans are from [Poly Haven](https://polyhaven.com), CC0: Dirt Aerial 03, Brown Mud Rocks 01, Rock Face 03, Metal Plate 02, Rusty Metal 04, Bark Willow, Green Metal Rust and Fabric Leather 02. Scanned props are also from Poly Haven, CC0: Namaqualand Boulders 02, 04 and 06, Rock 07 and 09, Dead Quiver Trunk, Dead Tree Trunk, Barrel 01 and 03, Old Military Compressor, Portable Generator, Utility Box 02, Propane Tank, Concrete Road Barrier 02, Old Military Crate and Wooden Military Crate.
+Surface scans are from [Poly Haven](https://polyhaven.com), CC0: Dirt Aerial 03, Brown Mud Rocks 01, Rock Face 03, Metal Plate 02, Rusty Metal 04, Bark Willow, Green Metal Rust, Fabric Leather 02 and Mud Cracked Dry 03. Scanned props are also from Poly Haven, CC0: Namaqualand Boulders 02, 04 and 06, Rock 07 and 09, Dead Quiver Trunk, Dead Tree Trunk, Barrel 01 and 03, Old Military Compressor, Portable Generator, Utility Box 02, Propane Tank, Concrete Road Barrier 02, Old Military Crate and Wooden Military Crate.
 
 Sound effects are from CC0 packs on [OpenGameArt](https://opengameart.org): 100 CC0 SFX, 50 and 60 CC0 Sci-Fi SFX, 80 CC0 Creature SFX 1 and 2, 150 Combat Sound Effects, 63 Digital Sound Effects, Monster Sound Pack, 16 Monster Growls, Impacts/Gun SFX and Space Sound Effects. Music, also CC0 there: Kohle und Stahl, Dark Horse, Deep Space Array, Another space background track and Claimed by the Void. Voices speak original lines, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
 
