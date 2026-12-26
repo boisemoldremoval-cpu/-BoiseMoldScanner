@@ -14,7 +14,7 @@ function loadSounds() {
   const a = SND.ac; if (!a || loadSounds.done || typeof SOUNDS === "undefined") return; loadSounds.done = true;
   for (const [k, list] of Object.entries(SOUNDS)) { SBUF[k] = []; list.forEach((uri, i) => {
     try { const bin = atob(uri.slice(uri.indexOf(",") + 1)), u8 = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
-      a.decodeAudioData(u8.buffer).then(buf => { SBUF[k][i] = buf; }, () => {}); } catch (e) {} }); }
+      const ok = buf => { SBUF[k][i] = buf; }, r = a.decodeAudioData(u8.buffer, ok, () => {}); if (r && r.then) r.then(ok, () => {}); } catch (e) {} }); }
 }
 function play(k, when, vol) {
   const a = audio(); if (!a) return false;
@@ -86,15 +86,28 @@ function setMusic(on) {
   MUS.gain.gain.cancelScheduledValues(a.currentTime); MUS.gain.gain.setValueAtTime(0.0001, a.currentTime); MUS.gain.gain.setTargetAtTime(0.09, a.currentTime, 0.6);
   MUS.next = a.currentTime + 0.1; musicTick(); MUS.timer = setInterval(musicTick, 250);
 }
-function unlockAudio() { if (SND.unlocked) return; SND.unlocked = true; audio(); if (loadOpts().music) setMusic(true); }
-addEventListener("pointerdown", unlockAudio, {once: true});
-addEventListener("keydown", unlockAudio, {once: true});
+// Phones only let a page start sound inside a real tap, and iPhones may ignore the first one (or a pointerdown),
+// so keep trying on every tap until the audio is actually running.
+function unlockAudio() {
+  const first = !SND.unlocked; SND.unlocked = true;
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}   // play even with the iPhone silent switch on
+  const a = audio(); if (!a) return;
+  if (a.state !== "running") a.resume().catch(() => {});
+  if (!SND.primed) { try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); SND.primed = true; } catch (e) {} }
+  if (!SND.el) { try { SND.el = new Audio(SILENT_MP3); SND.el.loop = true; SND.el.volume = 0.01; SND.el.setAttribute("playsinline", ""); SND.el.play().catch(() => { SND.el = null; }); } catch (e) {} }
+  if (first && loadOpts().music) setMusic(true);
+  if (a.state === "running" && SND.el) for (const ev of ["pointerdown", "touchend", "click", "keydown"]) removeEventListener(ev, unlockAudio, true);
+}
+// a short silent clip: playing it through an audio element moves iPhones to the "media" sound channel
+const SILENT_MP3 = "data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAWAAAJsQAdHR0dKCgoKCgzMzMzPT09PT1ISEhIU1NTU1NeXl5eaWlpaWlzc3Nzfn5+fn6JiYmJlJSUlJSenp6enqmpqam0tLS0tL+/v7/KysrKytTU1NTf39/f3+rq6ur19fX19f////8AAAAATGF2YzYzLjEuAAAAAAAAAAAAAAAAJAQvAAAAAAAACbFJCZGpAAAAAAAAAAAAAAAAAP/zQMQAAAADSAAAAABMQU1FNC4xIChhbHBoYSAwKVVVTEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxFsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4xIChhbHBoYSAwKVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4xIChhbHBoYSAwKVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4xIChhbHBoYSAwKVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4xIChhbHBoYSAwKVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4xIChhbHBoYSAwKVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4xIChhbHBoYSAwKVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=";
+for (const ev of ["pointerdown", "touchend", "click", "keydown"]) addEventListener(ev, unlockAudio, true);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && SND.ac && SND.ac.state !== "running") SND.ac.resume().catch(() => {}); });
 const ico = n => '<span class="ico" style="background-image:var(--ic-' + n + ')" aria-hidden="true"></span>';
 function renderSnd() {
   const b = $("snd"); b.setAttribute("aria-pressed", SND.on ? "true" : "false");
   b.innerHTML = ico(SND.on ? "sound" : "soundoff") + (SND.on ? "Sound on" : "Sound off");
 }
-$("snd").addEventListener("click", () => { SND.on = !SND.on; try { localStorage.setItem("rb-sound", SND.on ? "on" : "off"); } catch (e) {} renderSnd(); if (SND.on) sfx.chip(); });
+$("snd").addEventListener("click", () => { SND.on = !SND.on; try { localStorage.setItem("rb-sound", SND.on ? "on" : "off"); } catch (e) {} renderSnd(); if (SND.on) { unlockAudio(); sfx.chip(); } });
 renderSnd();
 
 /* ---------- features borrowed from the big poker apps ---------- */
