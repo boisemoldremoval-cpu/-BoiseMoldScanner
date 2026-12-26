@@ -86,15 +86,15 @@ vW=(modelMatrix*wF).xyz;`);
       if (kind === 'body' || kind === 'team') f = f.replace('#include <color_fragment>', `#include <color_fragment>
 vec3 tw=TW(vON),an=abs(vON);vec2 ou=an.y>an.x&&an.y>an.z?vO.xz:an.x>an.z?vO.zy:vO.xy;
 float sc=step(1.,vMR.y),rg=vMR.y-sc,met=vMR.x,mt=step(.1,met),org=step(met,.02)*step(rg,.5),stone=step(met,.02)*(1.-org),gold=step(.8,met),grime=fb(ou*2.7+vO.y);
-vec4 dn=vec4(0.,0.,0.,.6);float wear=0.;vec3 lit=vec3(0.);
+vec4 dn=vec4(0.,0.,0.,.6);float wear=0.,dust=0.;vec3 lit=vec3(0.);
 // baked occlusion and curvature: worn edges, dirt in the creases
-float has=step(.001,vT.x),ao=mix(1.,vT.x,has),edg=clamp(vT.y*1.7,0.,1.)*has,cre=clamp(max(-vT.y*1.3,0.)+max(0.,.62-ao)*.9,0.,1.)*has;
+float fly=step(vT.x,-.001),has=step(.001,abs(vT.x)),ao=mix(1.,abs(vT.x),has),edg=clamp(vT.y*1.7,0.,1.)*has,cre=clamp(max(-vT.y*1.3,0.)+max(0.,.62-ao)*.9,0.,1.)*has;
 #ifndef LITE
 float brk=vn(ou*11.+vO.y*6.)*.6+vn(ou*27.+vO.z*9.)*.4;
 #else
 float brk=vn(ou*11.+vO.y*6.);
 #endif
-float scuff=smoothstep(.40,.56,edg*.8+brk*.5-.13);float bone=${kind === 'team' ? '0.' : 'smoothstep(.24,.34,vColor.r)*step(vMR.x,.02)*step(vMR.y-step(1.,vMR.y),.5)'};${kind === 'team' ? 'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,mix(.80,.70,org))*mix(.72,.6,org);' : ''}
+float scuff=smoothstep(.40,.56,edg*.8+brk*.5-.13);float bone=${kind === 'team' ? '0.' : 'smoothstep(.24,.34,vColor.r)*step(vMR.x,.02)*step(vMR.y-step(1.,vMR.y),.5)'};${kind === 'team' ? 'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,mix(.76,.66,org))*mix(.86,.64,org);' : ''}
 if(mt>.5){vec3 q=vO*mix(.55,.9,sc);vec3 c=TC(plateC,q,tw);dn=TN(plateN,q,tw);float l=dot(c,vec3(.33))/.085;diffuseColor.rgb*=mix(1.,clamp(l,.25,2.),mix(.7,.35,gold));
 vec3 r=TC(rustC,vO*.38+.37,tw);float rs=smoothstep(.02,.10,r.r-r.b)*(1.-gold)*smoothstep(.75,.0,vO.y*.55+grime*.4-.1);diffuseColor.rgb=mix(diffuseColor.rgb,r*1.5,rs*(1.-.5*sc)*${kind === 'team' ? '.35' : '.7'});
 
@@ -118,15 +118,30 @@ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.7+vec3(.045,.012,.008),
 #endif
 }
 if(stone>.5){vec3 q=vO*.42;vec3 c=TC(rockC,q,tw);dn=TN(rockN,q,tw);c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.55);diffuseColor.rgb*=c/.27;}
-diffuseColor.rgb*=mix(.42,1.16,smoothstep(-.1,1.,vO.y+grime*.45));`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rg+.05*gold+(dn.w-.55)*mix(.8,.75,gold)-wear*.1,.1,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=clamp(met,0.,1.);')
+diffuseColor.rgb*=mix(.42,1.16,smoothstep(-.1,1.,vO.y+grime*.45));
+#ifndef BARE
+{ // weather: sun-faded paint, hairline scratches, uneven polish, and local soil caked low down and settled on flat tops
+float up=clamp(vON.y,0.,1.),n1=fb(ou*1.9+7.),n2=vn(mat2(.8,.6,-.6,.8)*ou*7.3+n1*5.)*.55+vn(mat2(.3,.95,-.95,.3)*ou*19.+n1*9.)*.45,hh=vO.y/mix(1.15,.62,sc);
+${kind === 'team' ? 'float fl=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColor.rgb=mix(diffuseColor.rgb,(vec3(fl)*1.2+vec3(.016))*vec3(.80,1.04,1.14),mt*(.04+.24*smoothstep(.3,.7,n1)*(.35+.65*up)));' : ''}
+#ifndef LITE
+float hs=smoothstep(.90,.985,vn(vec2(dot(ou,vec2(.82,.57))*95.,dot(ou,vec2(-.57,.82))*3.3)))+smoothstep(.93,.99,vn(vec2(dot(ou,vec2(.34,-.94))*120.+5.,dot(ou,vec2(.94,.34))*4.1)));
+diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.31,.32),vec3(.80,.66,.42),gold),clamp(hs,0.,1.)*mt*.34);
+#endif
+if(gold>.5){float gl=dot(diffuseColor.rgb,vec3(.33));diffuseColor.rgb=mix(vec3(gl),diffuseColor.rgb,.90)*mix(.84,1.16,n1)*mix(.82,1.10,h21(pc2(ou)+5.));dn.w+=(n1-.5)*.34-.30+(n2-.5)*.08+.22*h21(pc2(ou)+7.)+cre*.35;}else dn.w+=mt*((n1-.45)*.42+(n2-.5)*.12);
+if(org>.5)dn.w+=(1.-bone)*mix(.20,-.16,smoothstep(.40,.62,n1));
+float mud=1.-smoothstep(.02,.42,hh+(n1-.5)*.55),top=smoothstep(.55,.95,up)*smoothstep(.40,.66,n1+n2*.16);
+dust=mud*.80+top*.40+cre*.25*(.4+n1);dust=smoothstep(.20,.74,dust+(n2-.5)*.46)*.78*mix(1.,.40,org)*mix(1.,.55,stone)*mix(1.,.30,gold)*(1.-fly)${kind === 'team' ? '*.42' : ''};
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.150,.094,.055)*(.62+.75*n2),dust);dn.w+=dust*.5;
+}
+#endif`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rg+.05*gold+(dn.w-.55)*mix(.8,.75,gold)-wear*.1,.15,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(clamp(met,0.,1.),1.,gold)*(1.-dust*.9);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 vec3 oZ=cross(oX,oY);normal=normalize(normal+(oX*dn.x+oY*dn.y+oZ*dn.z)*mix(mix(1.4,1.15,gold),2.6,org)*mix(1.,.8,sc));
 #ifndef BARE
 if(mt>.5&&sc<.5){float e=.018;float b0=BH(ou,mt),bx=BH(ou+vec2(e,0.),mt)-b0,by=BH(ou+vec2(0.,e),mt)-b0;vec3 tU=an.y>an.x&&an.y>an.z?oX:an.x>an.z?oZ:oX,tV=an.y>an.x&&an.y>an.z?oZ:oY;normal=normalize(normal-(tU*bx+tV*by)*(1./e));}
 #endif`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance+=diffuseColor.rgb*gold*.04+lit;float rim=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz);float sunR=rim*smoothstep(-.1,.8,dot(wn,normalize(vec3(-.6,.5,-.45)))),bkR=rim*smoothstep(.0,.9,dot(wn,normalize(vec3(.75,.35,-.2))));totalEmissiveRadiance+=vec3(1.,.80,.52)*sunR*.34+vec3(.34,.55,1.)*bkR*.26;totalEmissiveRadiance+=${kind === 'team' ? 'diffuseColor.rgb*.05+diffuseColor.rgb*rim*.35' : 'vec3(.45,.5,.6)*rim*.07+diffuseColor.rgb*rim*org*.6'};`);
+totalEmissiveRadiance+=lit;float rim=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz);float sunR=rim*smoothstep(-.1,.8,dot(wn,normalize(vec3(-.6,.5,-.45)))),bkR=rim*smoothstep(.0,.9,dot(wn,normalize(vec3(.75,.35,-.2))));totalEmissiveRadiance+=vec3(1.,.80,.52)*sunR*.15+vec3(.34,.55,1.)*bkR*.09;totalEmissiveRadiance+=${kind === 'team' ? 'diffuseColor.rgb*.03+diffuseColor.rgb*rim*.10' : 'vec3(.45,.5,.6)*rim*.03+diffuseColor.rgb*vec3(1.25,.7,.6)*rim*org*.35'};`);
       if (kind === 'scan') f = f.replace('#include <color_fragment>', `vec4 dn=texture2D(scanN,vT);diffuseColor.rgb=S(scanC,vT)*1.2;{float hl=dot(diffuseColor.rgb,vec3(.33)),sa0=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.45,.38),smoothstep(.12,.36,hl)*(1.-smoothstep(.15,.4,sa0)));}diffuseColor.rgb*=mix(.55,1.1,smoothstep(-.1,.7,vO.y+vn(vO.xz*2.)*.3));`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(dn.b*1.05,.42,1.);')
         .replace('#include <normal_fragment_maps>', `vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec2 ux=dFdx(vT),uy=dFdy(vT);vec3 qa=cross(dy,normal),qb=cross(normal,dx),tt=qa*ux.x+qb*uy.x,bb=qa*ux.y+qb*uy.y;float mx=max(dot(tt,tt),dot(bb,bb));vec2 nn=(dn.xy-.5)*2.4;if(mx>1e-20)normal=normalize((tt*nn.x+bb*nn.y)*inversesqrt(mx)*sign(dot(cross(dx,dy),normal))+normal);`);
@@ -209,7 +224,7 @@ for(int i=0;i<BTAP;i++){float k=sqrt((float(i)+.5)/float(BTAP))*.55,t=float(i)*2
 if(n<.5)return 1.;float D=far/n*105.,w=clamp(D*.10,.03,.5),l=0.;
 for(int i=0;i<STAP;i++){float k=sqrt((float(i)+.5)/float(STAP))*w,t=float(i)*2.4+a;vec2 o=vec2(cos(t),sin(t))*k;l+=step(p.z-SLACK(o),unpackRGBAToDepth(texture2D(m,p.xy+o*uw)));}
 return mix(1.,smoothstep(0.,1.,l/float(STAP)),mix(1.,.40,smoothstep(3.,6.,D)));}/* tall cliffs shade lightly, nearby things firmly */
-float getShadow(`).replace(/^/, '#ifdef LITE\n#define BTAP 5\n#define STAP 8\n#else\n#define BTAP 9\n#define STAP 16\n#endif\n');
+float getShadow(`).replace(/^/, '#ifdef LITE\n#define BTAP 5\n#define STAP 8\n#else\n#define BTAP 10\n#define STAP 20\n#endif\n');
       C.lights_fragment_begin = C.lights_fragment_begin.replace(/\?\s*getShadow\(\s*(directionalShadowMap[\s\S]*?\))\s*:\s*1\.0/, '? mix( 0.04, 1.0, softSun( $1 ) : 1.0');
     }
     const std = o => new R3.MeshStandardMaterial({ shadowSide: R3.FrontSide, envMap: env, envMapIntensity: 1, ...o });
@@ -217,8 +232,11 @@ float getShadow(`).replace(/^/, '#ifdef LITE\n#define BTAP 5\n#define STAP 8\n#e
   }
   // sky dome used only for reflections and ambient light
   function env(ren) {
-    const sc = new R3.Scene(), g = new R3.SphereGeometry(50, 32, 24), m = new R3.ShaderMaterial({ side: R3.BackSide, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;void main(){vec3 n=normalize(d);float y=n.y;vec3 c=mix(vec3(.62,.56,.48),vec3(.16,.19,.25),smoothstep(0.,.65,y));c=mix(c,vec3(.13,.11,.09),1.-smoothstep(-.25,.02,y));float s=max(0.,dot(n,normalize(vec3(-.5,.62,-.42))));c+=vec3(1.,.86,.64)*(pow(s,60.)*15.+pow(s,6.)*.75);float k=max(0.,dot(n,normalize(vec3(.8,.35,.5))));c+=vec3(.28,.5,.85)*pow(k,8.)*1.0;gl_FragColor=vec4(c,1.);\n#include <encodings_fragment>\n}' });
-    sc.add(new R3.Mesh(g, m)); const p = new R3.PMREMGenerator(ren), t = p.fromScene(sc, .02).texture; p.dispose(); g.dispose(); return t;
+    // a captured midday sky, turned so its sun matches ours; the ground half is tinted to this planet's soil
+    const b = atob(SKY), px = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) px[i] = b.charCodeAt(i);
+    const sky = new R3.DataTexture(px, 256, 128, R3.RGBFormat); sky.wrapS = R3.RepeatWrapping; sky.magFilter = sky.minFilter = R3.LinearFilter; sky.needsUpdate = true;
+    const sc = new R3.Scene(), g = new R3.SphereGeometry(50, 48, 32), m = new R3.ShaderMaterial({ uniforms: { sky: { value: sky } }, side: R3.BackSide, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform sampler2D sky;void main(){vec3 n=normalize(d);vec3 q=texture2D(sky,vec2(atan(n.z,n.x)*.159155+1.022,acos(clamp(n.y,-1.,1.))*.31831)).rgb,c=q*q*8.*.62;c=mix(c*vec3(.36,.26,.17),c,smoothstep(-.03,.05,n.y));float s=max(0.,dot(n,normalize(vec3(-37.,40.,-19.))));c+=vec3(1.,.86,.64)*(pow(s,70.)*11.+pow(s,8.)*.35);gl_FragColor=vec4(c,1.);\n#include <encodings_fragment>\n}' });
+    sc.add(new R3.Mesh(g, m)); const p = new R3.PMREMGenerator(ren), t = p.fromScene(sc, .02).texture; p.dispose(); g.dispose(); sky.dispose(); return t;
   }
 
   // ---------- post: HDR scene -> ambient occlusion -> bloom pyramid -> filmic composite ----------

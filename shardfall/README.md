@@ -40,7 +40,7 @@ To rebuild the sound: `python3 tools/speak.py <kokoro model> <say folder> 0 1`, 
 
 ## Credits
 
-Surface scans are from [Poly Haven](https://polyhaven.com), CC0: Dirt Aerial 03, Brown Mud Rocks 01, Rock Face 03, Metal Plate 02, Rusty Metal 04, Bark Willow, Green Metal Rust, Fabric Leather 02 and Mud Cracked Dry 03. Scanned props are also from Poly Haven, CC0: Namaqualand Boulders 02, 04 and 06, Rock 07 and 09, Dead Quiver Trunk, Dead Tree Trunk, Barrel 01 and 03, Old Military Compressor, Portable Generator, Utility Box 02, Propane Tank, Concrete Road Barrier 02, Old Military Crate and Wooden Military Crate.
+Surface scans are from [Poly Haven](https://polyhaven.com), CC0: Dirt Aerial 03, Brown Mud Rocks 01, Rock Face 03, Metal Plate 02, Rusty Metal 04, Bark Willow, Green Metal Rust, Fabric Leather 02 and Mud Cracked Dry 03. The sky reflected in metal is Poly Haven's Quarry 02, CC0, shrunk into `sky.js`. Scanned props are also from Poly Haven, CC0: Namaqualand Boulders 02, 04 and 06, Rock 07 and 09, Dead Quiver Trunk, Dead Tree Trunk, Barrel 01 and 03, Old Military Compressor, Portable Generator, Utility Box 02, Propane Tank, Concrete Road Barrier 02, Old Military Crate and Wooden Military Crate.
 
 Sound effects are from CC0 packs on [OpenGameArt](https://opengameart.org): 100 CC0 SFX, 50 and 60 CC0 Sci-Fi SFX, 80 CC0 Creature SFX 1 and 2, 150 Combat Sound Effects, 63 Digital Sound Effects, Monster Sound Pack, 16 Monster Growls, Impacts/Gun SFX and Space Sound Effects. Music, also CC0 there: Kohle und Stahl, Dark Horse, Deep Space Array, Another space background track and Claimed by the Void. Voices speak original lines, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
 
