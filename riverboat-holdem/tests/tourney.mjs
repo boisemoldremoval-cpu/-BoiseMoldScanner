@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'; import fs from 'fs';
+const mc = async (pg, c, t) => { const sel = '[data-cmd="' + c + '"]'; for (let k = 0; k < (t || 15000) / 250; k++) { if (await pg.$('#dock ' + sel + ', #buysheet .tmenu ' + sel)) break; if (await pg.$('#dock [data-cmd="menu"]') && await pg.isHidden('#buysheet')) { await pg.click('#dock [data-cmd="menu"]').catch(() => {}); await pg.waitForTimeout(150); continue; } await pg.waitForTimeout(250); } return pg.click('#dock ' + sel + ', #buysheet .tmenu ' + sel); };
 const file = process.argv[2], W = +(process.argv[3] || 390), H = +(process.argv[4] || 844);
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const p = await (await b.newContext({ viewport: {width: W, height: H}, isMobile: W < 1000, hasTouch: true })).newPage();
@@ -17,10 +18,10 @@ await step('Spin & Win: a prize wheel spins and lands on the multiplier', async 
   await p.waitForTimeout(2000); const gone = await p.isHidden('#overlay');
   return t.includes('×' + m) && gone ? t : t + ' gone=' + gone; });
 await step('Live tournament info and the blinds schedule', async () => {
-  await p.waitForSelector('[data-cmd="blinds"]', {timeout: 20000}); const meta = await p.textContent('#meta'); await p.click('[data-cmd="blinds"]'); const bl = await p.$$eval('.stand.blinds li', a => a.length); await p.keyboard.press('Escape');
+  await p.waitForSelector('#dock [data-cmd="menu"]', {timeout: 20000}); const meta = await p.textContent('#meta'); await mc(p, 'blinds'); const bl = await p.$$eval('.stand.blinds li', a => a.length); await p.keyboard.press('Escape');
   return /Rank/.test(meta) && /Avg/.test(meta) && /→/.test(meta) && bl === 12 ? meta.replace(/\s+/g, ' ') : meta + ' levels ' + bl; });
 await step('9-player Sit & Go: seats fill up, then shuffle up and deal', async () => {
-  await p.click('[data-cmd="askforfeit"]').catch(() => {}); await p.click('[data-cmd="forfeit"]').catch(() => {}); await p.waitForFunction(() => __ctx.view === 'lobby', null, {timeout: 10000});
+  await mc(p, 'askforfeit').catch(() => {}); await p.click('[data-cmd="forfeit"]').catch(() => {}); await p.waitForFunction(() => __ctx.view === 'lobby', null, {timeout: 10000});
   await p.click('.tab[data-page="spin"]'); await p.click('[data-sng="1000"][data-size="9"]'); await p.waitForSelector('.fillbox', {timeout: 3000}); await p.waitForTimeout(1300); await sh('fill');
   const c = await p.textContent('#fillc'); const n = await p.$$eval('.fillrow .fp', a => a.length);
   await p.waitForSelector('.slam', {timeout: 4000}); const sl = await p.textContent('.slam');

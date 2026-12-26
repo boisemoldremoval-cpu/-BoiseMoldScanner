@@ -1,0 +1,6 @@
+Table sounds (cards dealt, cards placed, shuffle, fold, chips, raise, pot)
+come from "Casino Audio" (version 1.1) by Kenney Vleugels, www.kenney.nl,
+released under Creative Commons Zero (CC0):
+http://creativecommons.org/publicdomain/zero/1.0/
+Downloaded from https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+and converted to small mono MP3 files embedded in src/sounds.js.

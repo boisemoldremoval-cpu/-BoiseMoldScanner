@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'; import fs from 'fs';
+const mc = async (pg, c, t) => { const sel = '[data-cmd="' + c + '"]'; for (let k = 0; k < (t || 15000) / 250; k++) { if (await pg.$('#dock ' + sel + ', #buysheet .tmenu ' + sel)) break; if (await pg.$('#dock [data-cmd="menu"]') && await pg.isHidden('#buysheet')) { await pg.click('#dock [data-cmd="menu"]').catch(() => {}); await pg.waitForTimeout(150); continue; } await pg.waitForTimeout(250); } return pg.click('#dock ' + sel + ', #buysheet .tmenu ' + sel); };
 const file = process.argv[2], W = +(process.argv[3] || 390), H = +(process.argv[4] || 844);
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const p = await (await b.newContext({ viewport: {width: W, height: H}, isMobile: W < 1000, hasTouch: true })).newPage();
@@ -20,13 +21,13 @@ await step('Level up pays chips', async () => {
   const r = await C(() => ({lvl: Math.floor(Math.sqrt(__ctx.bank.xp / 20)) + 1, rec: __ctx.bank.received})); const banner = await p.textContent('#banner').catch(() => '');
   return r.lvl >= 2 && /Level up/.test(banner) ? banner.trim() : JSON.stringify(r) + ' ' + banner; });
 await step('Last hand shows the previous hand', async () => {
-  await p.waitForSelector('[data-cmd="lasthand"]', {timeout: 60000}); await p.click('[data-cmd="lasthand"]'); await p.waitForSelector('.lasthand'); const t = await p.textContent('.lasthand');
+  await p.waitForFunction(() => __ctx.lastHand, null, {timeout: 60000}); await mc(p, 'lasthand'); await p.waitForSelector('.lasthand'); const t = await p.textContent('.lasthand');
   await p.screenshot({path: '/tmp/rb-lasthand-' + W + '.png'}); await p.keyboard.press('Escape');
   return /Hand #\d+/.test(t) && /won/.test(t) ? t.replace(/\s+/g, ' ').slice(0, 110) : t.slice(0, 120); });
 await step('Stand up: keep watching, chips back in the bank', async () => {
   for (let k = 0; k < 60 && (await p.$('[data-act]')); k++) { await p.click('[data-act="fold"]').catch(() => {}); await p.waitForTimeout(300); }
   const a = await C(() => ({bank: __ctx.bank.balance, stack: __ctx.T.seats.find(s => s && s.pid === 'you').stack}));
-  await p.click('[data-cmd="standup"]'); await p.waitForFunction(() => !__ctx.T.seats.some(s => s && s.pid === 'you'), null, {timeout: 60000}); await p.waitForTimeout(800);
+  await mc(p, 'standup'); await p.waitForFunction(() => !__ctx.T.seats.some(s => s && s.pid === 'you'), null, {timeout: 60000}); await p.waitForTimeout(800);
   const r = await C(() => ({view: __ctx.view, bank: __ctx.bank.balance, canSit: !!document.querySelector('[data-sit]')}));
   return r.view === 'table' && r.canSit && r.bank >= a.bank + a.stack - 1 ? 'watching, bank ' + a.bank + ' + ' + a.stack + ' → ' + r.bank : JSON.stringify({a, r}); });
 await step('9-player Sit & Go: 9 seats, top 3 paid', async () => {

@@ -677,6 +677,17 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
 .stand.blinds{width:100%}
 @media (max-width:720px){#overlay{position:fixed;inset:0;border-radius:0;z-index:35;background:#000c}}
 body.ovl #dock{visibility:hidden}
+/* table menu */
+body.at-table .lower{display:none}
+.tmenu .milist{display:grid;gap:6px}
+.tmenu .mi{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid #ffffff14;background:#0006;color:var(--ink)}
+.tmenu .mi:hover{border-color:var(--brass-lo)}
+.tmenu .mi b{font-family:var(--f-ui);font-size:16px}.tmenu .mi span{font-size:12.5px;color:var(--muted)}
+#buysheet .hist{max-height:min(55dvh,420px);overflow:auto;margin:0;padding:0;list-style:none}
+#buysheet .ranks{margin:0}
+.fly.quick{transition:transform .32s cubic-bezier(.3,.7,.3,1),opacity .12s .3s}
+.foldc{position:absolute;z-index:5;pointer-events:none;--cw:30px;transition:transform .55s cubic-bezier(.4,0,.7,.4),opacity .45s .1s}
+.seat.me ~ .foldc{--cw:44px}
 /* private tables */
 .privcard{margin-top:14px;display:grid;gap:10px}
 .privcard h2{margin:0}

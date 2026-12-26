@@ -5,7 +5,22 @@ function audio() {
   if (!SND.on || !SND.unlocked) return null;
   if (!SND.ac) { try { SND.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
   if (SND.ac.state === "suspended") SND.ac.resume().catch(() => {});
+  loadSounds();
   return SND.ac;
+}
+// recorded card and chip sounds (see sounds.js), decoded once the first tap unlocks audio
+const SBUF = {};
+function loadSounds() {
+  const a = SND.ac; if (!a || loadSounds.done || typeof SOUNDS === "undefined") return; loadSounds.done = true;
+  for (const [k, list] of Object.entries(SOUNDS)) { SBUF[k] = []; list.forEach((uri, i) => {
+    try { const bin = atob(uri.slice(uri.indexOf(",") + 1)), u8 = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+      a.decodeAudioData(u8.buffer).then(buf => { SBUF[k][i] = buf; }, () => {}); } catch (e) {} }); }
+}
+function play(k, when, vol) {
+  const a = audio(); if (!a) return false;
+  const list = (SBUF[k] || []).filter(Boolean); if (!list.length) return false;
+  const src = a.createBufferSource(), g = a.createGain(); src.buffer = list[Math.floor(Math.random() * list.length)]; g.gain.value = vol == null ? 0.8 : vol;
+  src.connect(g); g.connect(a.destination); src.start(a.currentTime + (when || 0)); return true;
 }
 function noise(dur, freq, q, gain, when) {
   const a = audio(); if (!a) return;
@@ -24,12 +39,18 @@ function tone(freq, dur, gain, when, type) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
 }
+// recorded sounds where we have them, synthesized ones as the fallback
 const sfx = {
-  card: w => noise(0.06, 2400, 0.8, 0.55, w),
-  chip: w => { noise(0.025, 5200, 7, 0.6, w); noise(0.03, 4100, 7, 0.45, (w || 0) + 0.05); },
-  chips: w => { for (let k = 0; k < 5; k++) noise(0.025, 3800 + Math.random() * 1800, 6, 0.4, (w || 0) + k * 0.045 + Math.random() * 0.02); },
+  card: w => play("deal", w, 0.45) || noise(0.06, 2400, 0.8, 0.55, w),
+  tick: w => noise(0.05, 2600, 0.8, 0.45, w),
+  place: w => play("place", w, 0.7) || noise(0.06, 2400, 0.8, 0.55, w),
+  shuffle: () => play("shuffle", 0, 0.55),
+  raise: w => play("raise", w, 0.75) || sfx.chip(w),
+  chip: w => play("chip", w, 0.75) || (noise(0.025, 5200, 7, 0.6, w), noise(0.03, 4100, 7, 0.45, (w || 0) + 0.05)),
+  chips: w => { if (play("pot", w, 0.8)) { play("chip", (w || 0) + 0.14, 0.6); play("pot", (w || 0) + 0.26, 0.55); return; }
+    for (let k = 0; k < 5; k++) noise(0.025, 3800 + Math.random() * 1800, 6, 0.4, (w || 0) + k * 0.045 + Math.random() * 0.02); },
   check: () => { tone(150, 0.07, 0.35, 0, "triangle"); tone(150, 0.07, 0.3, 0.12, "triangle"); },
-  fold: () => noise(0.16, 900, 0.5, 0.3),
+  fold: () => play("fold", 0, 0.55) || noise(0.16, 900, 0.5, 0.3),
   turn: () => { tone(784, 0.16, 0.08); tone(1175, 0.24, 0.07, 0.11); },
   win: () => [523, 659, 784, 1046].forEach((f, k) => tone(f, 0.32, 0.07, k * 0.09, "triangle")),
 };
@@ -644,7 +665,7 @@ function openWheel(o) {
       if (!spin.isConnected) return;
       const t = Math.min(1, (now - t0) / dur), ang = target * (1 - Math.pow(1 - t, 4));
       spin.setAttribute("transform", "rotate(" + ang.toFixed(2) + " 110 110)");
-      const seg = Math.floor((ang + a / 2) / a); if (seg !== lastSeg) { lastSeg = seg; sfx.card(); }
+      const seg = Math.floor((ang + a / 2) / a); if (seg !== lastSeg) { lastSeg = seg; sfx.tick(); }
       if (t < 1) return requestAnimationFrame(frame);
       ctx.bankHold = null; renderBank(); sfx.win(); if (v >= 10000) setTimeout(() => sfx.win(), 350);
       box.classList.add("landed"); if (v >= 10000) box.classList.add("jackpot");
@@ -744,6 +765,36 @@ function openBlinds() {
   $("buysheet").innerHTML = '<div class="bs"><div class="olab">' + (t.kind === "sng" ? "Sit &amp; Go" : "Spin &amp; Win") + '</div><h3 id="bsTitle">Blind levels</h3><div class="sub">Blinds go up every ' + mins + " minutes.</div>" +
     '<ol class="stand blinds">' + SPIN_LEVELS.map(([sb, bb], k) => '<li class="' + (k === t.level ? "me" : "") + '"><span>' + (k + 1) + "</span><b>" + fmt(sb) + " / " + fmt(bb) + "</b><em>" + (k === t.level ? "now" : k < t.level ? "" : "in " + Math.round((k * mins - (Date.now() - t.start) / 60000) * 10) / 10 + " min") + "</em></li>").join("") + "</ol>" +
     '<div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
+  ctx.buyFor = null; showSheet();
+}
+
+/* ---------- table menu, hand history, hand rankings ---------- */
+function openMenu() {
+  const T = ctx.T; if (!T) return; const me = mySeat(), s = me >= 0 ? T.seats[me] : null;
+  const canBot = !T.tourney && (ctx.local || (ctx.canWrite && (me >= 0 || ctx.isHost)));
+  const it = (cmd, label, sub) => '<button class="mi" data-cmd="' + cmd + '"><b>' + label + "</b>" + (sub ? "<span>" + sub + "</span>" : "") + "</button>";
+  $("buysheet").innerHTML = '<div class="bs tmenu"><div class="olab">' + esc((CFG[ctx.tableId] || {}).name || "Table") + '</div><h3 id="bsTitle">Table menu</h3><div class="milist">' + [
+    ctx.lastHand && ctx.lastHand.table === T.id ? it("lasthand", "Last hand", "Hand #" + ctx.lastHand.no) : "",
+    it("history", "Hand history", "Every action this session"), it("rankings", "Hand rankings", "What beats what"),
+    T.tourney ? it("blinds", "Blind levels", "Level " + (T.tourney.level + 1)) : "",
+    s && canPicture() ? it("pic", ctx.avatars[ctx.me] ? "Change picture" : "Add picture") : "",
+    canBot ? it("autobots", "Auto bots", T.autoBots !== false ? "On: bots come and go" : "Off") : "",
+    s && !ctx.local && !T.tourney ? it("sitout", s.sitOut ? "I'm back" : "Sit out", s.sitOut ? "Deal me in again" : "Skip hands without leaving") : "",
+    s && !T.tourney && !s.leaving ? it("standup", "Stand up", "Give up your seat, keep watching") : "",
+    s && !T.tourney && !s.leaving ? it("leave", "Leave table", "Chips go back to your bank") : "",
+    s && T.tourney && !T.tourney.winner ? it("askforfeit", "Leave tournament") : "",
+    '<button class="mi" data-settings><b>Settings</b><span>Sound, music, helpers</span></button>'].join("") +
+    '</div><div class="bs-row"><button class="big" data-lucky-close>Close</button></div></div>';
+  ctx.buyFor = null; showSheet();
+}
+function openHistory() {
+  const vis = ctx.logVis; ctx.logVis = true; ctx.logKey = ""; ctx.logBase = ""; if (ctx.T) renderLog(); ctx.logVis = vis;
+  $("buysheet").innerHTML = '<div class="bs"><div class="olab">This table</div><h3 id="bsTitle">Hand history</h3><ul class="log hist">' + $("log").innerHTML + '</ul><div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
+  ctx.buyFor = null; showSheet(); const l = document.querySelector("#buysheet .hist"); if (l) l.scrollTop = l.scrollHeight;
+}
+function openRankings() {
+  $("buysheet").innerHTML = '<div class="bs"><div class="olab">Texas Hold\'em</div><h3 id="bsTitle">Hand rankings</h3><div class="sub">Best at the top. Your best five of seven cards count.</div>' +
+    document.querySelector(".lower .ranks").outerHTML + '<div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
   ctx.buyFor = null; showSheet();
 }
 
@@ -1085,11 +1136,21 @@ function throwFx(from, to, emo) {
   setTimeout(() => { el.classList.add("land"); sfx.check(); }, REDUCED ? 60 : 760);
   setTimeout(() => el.remove(), 2600);
 }
-function fly(from, to, n, delay) {
+function foldFx(at) {
+  if (REDUCED || ctx.view !== "table") return; const fx = $("fx");
+  for (let k = 0; k < 2; k++) {
+    const el = document.createElement("span"); el.className = "foldc"; el.innerHTML = cardHTML(null, "");
+    el.style.left = at.x + "%"; el.style.top = at.y + "%"; el.style.transform = "translate(-50%,-50%) rotate(" + (k ? 8 : -8) + "deg)"; fx.appendChild(el);
+    const dx = (50 - at.x) / 100 * fx.clientWidth, dy = (45 - at.y) / 100 * fx.clientHeight;
+    setTimeout(() => { el.style.transform = "translate(calc(-50% + " + dx.toFixed(0) + "px), calc(-50% + " + dy.toFixed(0) + "px)) rotate(" + (k ? 160 : 200) + "deg) scale(.6)"; el.style.opacity = "0"; }, 20 + k * 40);
+    setTimeout(() => el.remove(), 700);
+  }
+}
+function fly(from, to, n, delay, keep) {
   if (REDUCED) return;
   const fx = $("fx");
   for (let k = 0; k < n; k++) {
-    const el = document.createElement("span"); el.className = "fly";
+    const el = document.createElement("span"); el.className = "fly" + (keep ? " quick" : "");
     el.innerHTML = '<span class="chipi" style="--img:var(--ct-' + DENOMS[(k + 1) % 5][0] + ')"></span>';
     el.style.left = (from.x + (Math.random() - .5) * 2) + "%"; el.style.top = (from.y + (Math.random() - .5) * 2) + "%";
     fx.appendChild(el);
@@ -1154,14 +1215,15 @@ function noteTransitions(T, pos) {
     anim.hand = T.handNo; anim.boardAt = []; anim.shownAt = {}; anim.bets = [];
     if (BETTING.includes(T.phase)) {
       anim.dealAt = now;
-      const n = T.seats.filter(s => s && s.inHand).length; for (let k = 0; k < n * 2; k++) sfx.card(k * 0.07);
+      // a quick riffle, then the cards slide out (not every card, so the deal stays crisp)
+      const n = T.seats.filter(s => s && s.inHand).length; sfx.shuffle(); for (let k = 0; k < Math.min(n * 2, 8); k++) sfx.card(0.35 + k * 0.11);
     }
     ctx.pre = null;
   }
   // board cards
   for (let j = 0; j < T.board.length; j++) if (!anim.boardAt[j]) {
     const first = T.board.findIndex((_, x) => !anim.boardAt[x]);
-    anim.boardAt[j] = now + (j - first) * (j >= 3 ? 300 : 110) + 180; sfx.card((anim.boardAt[j] - now) / 1000);
+    anim.boardAt[j] = now + (j - first) * (j >= 3 ? 300 : 110) + 180; sfx.place((anim.boardAt[j] - now) / 1000);
   }
   // revealed hands
   T.seats.forEach((s, i) => { if (s && s.shown && !anim.shownAt[i]) anim.shownAt[i] = now; });
@@ -1172,7 +1234,7 @@ function noteTransitions(T, pos) {
     for (const l of fresh) {
       if (!l.p) continue; const b = bubbleOf(l.t); if (!b) continue;
       anim.bubbles[l.p] = {text: b[0], kind: b[1], at: now};
-      if (b[1] === "fold") sfx.fold(); else if (b[1] === "check") sfx.check(); else sfx.chip();
+      if (b[1] === "fold") sfx.fold(); else if (b[1] === "check") sfx.check(); else if (b[1] === "raise" || b[1] === "allin") sfx.raise(); else sfx.chip();
       if (b[1] === "allin") slam("ALL IN!", "allin");
     }
   }
@@ -1184,7 +1246,10 @@ function noteTransitions(T, pos) {
     anim.bets.forEach((b, i) => { if (b > 0 && anim.betPos[i]) fly(anim.betPos[i], pp, Math.min(4, 1 + Math.floor(b / 100)), (k++) * 60); });
     sfx.chips(0.15);
   }
-  if (!newHand) bets.forEach((b, i) => { if (b > (anim.bets[i] || 0)) anim.popAt[i] = now; });
+  if (!newHand) bets.forEach((b, i) => { if (b > (anim.bets[i] || 0)) { anim.popAt[i] = now + 300; if (pos[i]) fly({x: pos[i].x, y: pos[i].y}, {x: pos[i].bx, y: pos[i].by}, Math.min(3, 1 + Math.floor(b / (T.bb * 4))), 0, true); } });
+  // folded cards slide into the middle and vanish
+  anim.foldSeen = anim.foldSeen || {};
+  T.seats.forEach((z, i) => { const k = T.handNo + ":" + i; if (z && z.inHand && z.folded && !anim.foldSeen[k] && !newHand) { anim.foldSeen[k] = 1; if (pos[i]) foldFx(pos[i]); } });
   anim.bets = bets; anim.betPos = pos.map(p => p && {x: p.bx, y: p.by});
   // pot pushed to the winners
   if (T.result && T.phase === "showdown" && T.result.at !== anim.resultAt) {
@@ -1540,7 +1605,7 @@ function showWheel(t) {
   const frame = now => {
     const g = $("tspin"); if (!g || !ctx.T || ctx.T.tourney !== t) return;
     const p = Math.min(1, (now - t0) / dur), ang = target * (1 - Math.pow(1 - p, 4)); g.setAttribute("transform", "rotate(" + ang.toFixed(2) + " 110 110)");
-    const seg = Math.floor((ang + a / 2) / a); if (seg !== last) { last = seg; sfx.card(); }
+    const seg = Math.floor((ang + a / 2) / a); if (seg !== last) { last = seg; sfx.tick(); }
     if (p < 1) return requestAnimationFrame(frame);
     ov.querySelector(".spinbox").classList.add("landed"); $("wheelp").innerHTML = "<b>×" + t.mult + "</b> · winner takes <b>" + fmt(t.prize) + "</b> chips";
     if (t.mult >= 4) { sfx.win(); setTimeout(() => slam("×" + t.mult + " PRIZE!", "hand"), 200); } else sfx.chips();
@@ -1700,9 +1765,10 @@ function renderDock(force) {
   const leaveBtn = T.tourney ? (T.tourney.winner ? "" : ctx.forfeit ? '<button class="mini danger" data-cmd="forfeit">Leave and forfeit ' + fmt(T.tourney.buyIn) + '</button><button class="mini" data-cmd="noforfeit">Keep playing</button>' :
     '<button class="mini" data-cmd="askforfeit">Leave tournament</button>') : "";
   const lastBtn = (ctx.lastHand && ctx.lastHand.table === T.id ? '<button class="mini" data-cmd="lasthand">Last hand</button>' : "") + (T.tourney ? '<button class="mini" data-cmd="blinds">Blinds</button>' : "");
-  const tools = chatBtn + lastBtn + picTools() + autoBtn + (canAdd && !T.tourney ? '<button class="mini' + (s.stack === 0 ? " gold" : "") + '" data-cmd="addchips">' + (s.stack === 0 ? "Rebuy" : "Add chips") + "</button>" : "") +
-    (ctx.local || T.tourney ? "" : '<button class="mini" data-cmd="sitout">' + (s.sitOut ? "I'm back" : "Sit out") + "</button>") +
-    (T.tourney ? leaveBtn : s.leaving ? "" : '<button class="mini" data-cmd="standup" title="Give up your seat but keep watching">Stand up</button><button class="mini" data-cmd="leave">Leave table</button>');
+  // the panel keeps only what you need mid-hand; everything else lives in the table menu
+  const menuBtn = '<button class="mini" data-cmd="menu" aria-haspopup="dialog">☰ Menu</button>';
+  const tools = chatBtn + menuBtn + (canAdd && !T.tourney ? '<button class="mini' + (s.stack === 0 ? " gold" : "") + '" data-cmd="addchips">' + (s.stack === 0 ? "Rebuy" : "Add chips") + "</button>" : "") +
+    (T.tourney && ctx.forfeit ? leaveBtn : "");
   if (!myTurn) {
     if (ctx.pre) prePrune(T);
     const ti0 = T.tourney && tInfo(T);
@@ -1800,6 +1866,7 @@ document.addEventListener("click", async e => {
   if (e.target.closest(".av.mine")) return $("avfile").click();
   const pf = e.target.closest("[data-prof]"); if (pf && !e.target.closest("button")) return openProfile(pf.dataset.prof);
   const b = e.target.closest("button"); if (!b || b.id === "snd") return;
+  if (b.closest("#buysheet .tmenu") && !b.hasAttribute("data-lucky-close")) closeBuy();   // a menu choice closes the menu
   if (b.closest("#seats")) { if (e.detail === 0) seatButton(b); return; }
   if (b.classList.contains("tab")) return goPage(b.dataset.page);
   if (b.dataset.pageGo) { closeBuy(); return goPage(b.dataset.pageGo); }
@@ -1864,6 +1931,9 @@ document.addEventListener("click", async e => {
   else if (cmd === "sitout") send({type: "sitout", on: !(s && s.sitOut)});
   else if (cmd === "standup") send({type: "leave"});
   else if (cmd === "lasthand") openLastHand();
+  else if (cmd === "menu") openMenu();
+  else if (cmd === "history") openHistory();
+  else if (cmd === "rankings") openRankings();
   else if (cmd === "blinds") openBlinds();
   else if (cmd === "leave") { send({type: "leave"}).then(() => setTimeout(() => goPage("home"), 500)); }
   else if (cmd === "timebank") send({type: "timebank"});

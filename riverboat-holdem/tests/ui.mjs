@@ -1,5 +1,6 @@
 // screen test for Riverboat Hold'em: node ui.mjs <built html> <width>
 import { chromium } from 'playwright'; import fs from 'fs';
+const mc = async (pg, c, t) => { const sel = '[data-cmd="' + c + '"]'; for (let k = 0; k < (t || 15000) / 250; k++) { if (await pg.$('#dock ' + sel + ', #buysheet .tmenu ' + sel)) break; if (await pg.$('#dock [data-cmd="menu"]') && await pg.isHidden('#buysheet')) { await pg.click('#dock [data-cmd="menu"]').catch(() => {}); await pg.waitForTimeout(150); continue; } await pg.waitForTimeout(250); } return pg.click('#dock ' + sel + ', #buysheet .tmenu ' + sel); };
 const file = process.argv[2], W = +(process.argv[3] || 1100), H = W > 500 ? 900 : 844;
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: {width: W, height: H} }); const p = await ctx.newPage();
@@ -22,7 +23,7 @@ await step('Hands keep playing for a minute with random moves, no stuck hands', 
   while (Date.now() - t0 < 60000) { const s = await me(); if (s && s.stack === 0) { if (await p.$('[data-cmd="addchips"]')) await p.click('[data-cmd="addchips"]').catch(() => {}); if (await p.$('#dock [data-refill]')) await p.click('#dock [data-refill]').catch(() => {}); await p.waitForTimeout(200); if (await p.$('[data-addon]')) await p.click('[data-addon]').catch(() => {}); }
     if (await p.$('[data-act]')) { const r = Math.random(); await p.click(r < .3 ? '[data-act="fold"]' : '[data-act="call"],[data-act="check"]').catch(() => {}); } await p.waitForTimeout(350); }
   const h1 = await C(() => __ctx.T.handNo); return h1 - h0 >= 3 ? (h1 - h0) + ' hands' : 'only ' + (h1 - h0); });
-await step('Hand history keeps up with play', async () => { const t = await p.textContent('#log'); return /posts (small|big) blind/.test(t) && t.includes('You') ? 'ok' : t.slice(-120); });
+await step('Hand history keeps up with play', async () => { await mc(p, 'history'); await p.waitForSelector('#buysheet .hist'); const t = await p.textContent('#buysheet .hist'); await p.keyboard.press('Escape'); return /posts (small|big) blind/.test(t) && t.includes('You') ? 'ok' : t.slice(-120); });
 await step('Big-hand headline at showdown', async () => {
   await p.waitForFunction(() => __ctx.T.phase === 'showdown' && __ctx.T.result && Date.now() - __ctx.T.result.at > 700, null, {timeout: 60000});
   await C(() => { const T = __ctx.T, i = T.seats.findIndex(s => s && s.pid === 'you'); T.result = {at: Date.now(), winners: [{s: i, amt: 50 * T.bb, hand: 'Kings full of Fours'}]}; T.phase = 'showdown'; __ctx.dockKey = ''; dispatchEvent(new Event('resize')); });
@@ -33,11 +34,11 @@ await step('Going broke opens Rebuy by itself, with free chips and a way to leav
   await p.waitForSelector('#dock [data-refill]', {timeout: 8000}); const t = await p.textContent('#dock'); const lv = !!(await p.$('#dock [data-cmd="leave"]'));
   await click('#dock [data-refill]'); await click('[data-addon]'); await p.waitForTimeout(400); const st = (await me()).stack;
   return t.includes('Rebuy?') && lv && st > 0 ? 'rebought ' + st : JSON.stringify({t: t.slice(0, 80), lv, st}); });
-await step('Leave table returns home', async () => { await p.waitForTimeout(2500); await click('[data-cmd="leave"]', 15000); await p.waitForFunction(() => __ctx.view === 'lobby', null, {timeout: 40000}); return true; });
+await step('Leave table returns home', async () => { await p.waitForTimeout(2500); await mc(p, 'leave', 15000); await p.waitForFunction(() => __ctx.view === 'lobby', null, {timeout: 40000}); return true; });
 await step('Shop, settings and tournaments open', async () => { await click('#bankBtn'); const n = await p.$$eval('.spack', a => a.length); await p.keyboard.press('Escape'); await click('#gear'); const s = await p.isVisible('[data-opt="odds"]'); await p.keyboard.press('Escape');
   await click('.tab[data-page="spin"]'); const t = await p.$$eval('[data-sng]', a => a.length); return n === 6 && s && t === 6; });
 await step('Spin & Win starts with the wheel', async () => { await click('[data-spin="500"]'); await p.waitForSelector('#tspin', {timeout: 5000}); return true; });
-await step('No sideways scrolling', async () => { await click('[data-cmd="askforfeit"]', 30000).catch(() => {}); await click('[data-cmd="forfeit"]').catch(() => {}); await p.waitForTimeout(500); const w = [];
+await step('No sideways scrolling', async () => { await mc(p, 'askforfeit', 30000).catch(() => {}); await click('[data-cmd="forfeit"]').catch(() => {}); await p.waitForTimeout(500); const w = [];
   for (const pg of ['home', 'cash', 'spin', 'rewards', 'ranks']) { await click('.tab[data-page="' + pg + '"]'); w.push(await C(() => document.documentElement.scrollWidth)); } return w.every(x => x <= W) ? 'ok' : w.join(','); });
 let fails = 0; for (const [ok, msg] of res) { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + msg); }
 console.log(W + 'px: ' + fails + ' failed of ' + res.length, '| page errors:', JSON.stringify(errs));
