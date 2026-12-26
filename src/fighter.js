@@ -3,7 +3,7 @@ import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GUNS } from './weapons.js';
 import { meshOf } from './assets.js';
-import { patina, pores } from './finish.js';
+import { patina, pores, living, shadowFor } from './finish.js';
 import { clamp, damp, dampAngle, lerp, wrap, box, merge } from './util.js';
 const UP = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), v4 = new T.Vector3(), v5 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion(), e1 = new T.Euler(0, 0, 0, 'YXZ');
 const UPPER = /^(spine_02|spine_03|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/, FINGER = /^(index|middle|ring|pinky|thumb)/;
@@ -23,7 +23,7 @@ export class Fighter {
     this.scene = scene; this.A = A; this.who = who; this.root = clone(who === 'a' ? A.fighterA : A.fighterB); this.B = {}; this.mats = [];
     this.root.traverse(o => { if (o.isBone || o.type === 'Object3D' || o.isBone === undefined) this.B[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.material = o.material.clone(); this.tune(o.material); this.mats.push(o.material); } });
     scene.add(this.root); this.mixer = new T.AnimationMixer(this.root); this.act = {}; this.lower = this.upper = null; this.legYaw = 0; this.yaw = 0; this.pitch = 0; this.lean = 0; this.kick = 0; this.hold = new T.Group(); scene.add(this.hold); this.guns = {}; this.recoil = 0; this.w = { gun: 0, sprint: 0, reload: 0, ads: 0 }; this.time = 0; this.flash = 0;
-    this.calibrate(); this.rig(); this.axe = meshOf(A.parts.axe, 1.55); const h = this.B.hand_r; h.add(this.axe); this.axe.position.set(.02, .085, .035); this.axe.rotation.set(1.45, 0, 0); this.axe.visible = false;
+    this.calibrate(); this.rig(); this.loosen(); this.axe = meshOf(A.parts.axe, 1.55); const h = this.B.hand_r; h.add(this.axe); this.axe.position.set(.02, .085, .035); this.axe.rotation.set(1.45, 0, 0); this.axe.visible = false;
     this.gadgets(); this.fringe(); this.canopy = this.makeCanopy(); this.canopy.visible = false; scene.add(this.canopy); this.play('Idle_Loop', 'Idle_Loop', 0);
   }
   tune(m) {
@@ -32,10 +32,23 @@ export class Fighter {
     const n = m.name; m.envMapIntensity = 1; m.metalness = 0; if (HAIR.test(n)) { m.side = T.DoubleSide; m.transparent = false; m.alphaTest = .62; m.roughness = n === 'hair' ? .5 : 1; if (n !== 'hair') m.color.set(this.who === 'a' ? 0x8a7a70 : 0x6a5a50); if (n === 'hair') m.color.multiplyScalar(this.who === 'a' ? 1.15 : 1); }
     if (n === 'whiskers') { m.roughness = .55; m.side = T.DoubleSide; } if (n === 'teeth') { m.roughness = .3; m.color.set(0x9c9484); } if (n === 'tongue') m.roughness = .4;
     if (n === 'cornea') { m.color.set(0); m.opacity = .4; m.map = null; m.transparent = true; m.blending = T.AdditiveBlending; m.depthWrite = false; m.roughness = .1; }
-    if (n === 'eyes') { m.roughness = 1; m.color.set(0x8d857e); } if (n === 'skin') { m.roughness = .7; m.bumpMap = pores(); m.bumpScale = .55; m.color.multiplyScalar(this.who === 'a' ? .6 : .9); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-#if NUM_DIR_LIGHTS > 0
-{float nl=dot(normal,directionalLights[0].direction);float wrapL=smoothstep(-.35,.25,nl)*smoothstep(.45,.0,nl);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.07)*wrapL*.22*directionalLights[0].color*.32;}
-#endif`); }; }
+    if (n === 'eyes') { m.roughness = 1; m.color.set(0x8d857e); } if (n === 'skin') { m.roughness = .7; m.bumpMap = pores(); m.bumpScale = .55; m.color.multiplyScalar(this.who === 'a' ? .6 : .9); }
+  }
+  loosen() { // loose gear and cloth: one spring per part, plus surface detail that needs the bind pose
+    const Z = () => new T.Vector3(), eye = new T.Box3(), t = new T.Box3(); this.root.traverse(o => { if (o.isMesh && o.material.name === 'eyes') { o.geometry.computeBoundingBox(); eye.union(o.geometry.boundingBox); } }); const E = eye.getCenter(Z()); E.z = eye.max.z - .012;
+    this.u = { uSway: { value: Array.from({ length: 7 }, Z) }, uFlut: { value: new T.Vector2() } }; this.marks = { uEye: { value: E }, uTone: { value: this.who === 'a' ? new T.Vector4(.75, .85, 0, 0) : new T.Vector4(.6, 0, .8, 0) }, uLines: { value: Z() } };
+    const depth = shadowFor(this.u), kinds = { outfits: 'cloth', coat: 'cloth', felt: 'cloth', lining: 'cloth', leather: 'hide', strap: 'hide', shoes: 'hide', skin: 'skin' };
+    this.root.traverse(o => { if (!o.isMesh) return; const m = o.material, k = kinds[m.name] || '', w = !!o.geometry.attributes._sway; if (k || w) living(m, this.u, k, w, k === 'skin' && this.marks); if (/^(coat|lining|copper|brass|ribbon|plume|leather)$/.test(m.name) && w) o.customDepthMaterial = depth; if (m.name === 'ribbon' || m.name === 'plume') m.side = T.DoubleSide; });
+    // bone, resting point, hang length, stiffness, damping, air drag, limit, how much it hangs straight down, how far it may press into the body
+    const A = this.who === 'a', d = (b, p, L, k, c, a, m, g, z) => ({ b, p: new T.Vector3(...p), L, k, c, a, m, g, z, o: Z(), v: Z(), q: Z(), w: Z() });
+    this.springs = [null, A ? d('Head', [0, 1.85, .03], .1, 420, 16, .5, .05, 0, 1) : d('Head', [0, 1.8, -.05], .22, 95, 5, 1.6, .13, .35, .03), d('spine_02', [-.046, 1.17, .15], .07, 170, 5, .3, .06, .9, .002), d('pelvis', [0, .7, -.2], .34, 62, 6, 2.6, .26, .45, -.012), d('thigh_l', [.2, .82, 0], .06, 260, 9, .2, .03, .35, 1), d('thigh_r', [-.2, .82, 0], .06, 260, 9, .2, .03, .35, 1), d('spine_03', [0, 1.3, -.2], .1, 520, 17, .1, .02, .06, .004)];
+  }
+  swing(dt, s) { // each part trails its anchor, overshoots and settles; gravity keeps it hanging down however the body leans
+    dt = Math.min(dt, .05); const n = dt > .02 ? 2 : 1, h = dt / n; this.springs.forEach((S, i) => { if (!S) return; const B = this.B[S.b], rq = B.getWorldQuaternion(q1).multiply(q2.copy(this.bindQ[S.b]).invert()), p = v1.copy(S.p).sub(this.bindP[S.b]).applyQuaternion(rq).add(B.getWorldPosition(v2)); if (!S.on || p.distanceTo(S.q) > 1.5) { S.on = true; S.q.copy(p); S.w.set(0, 0, 0); S.o.set(0, 0, 0); S.v.set(0, 0, 0); }
+      const av = v2.copy(p).sub(S.q).divideScalar(Math.max(dt, .004)).clampLength(0, 22); S.q.copy(p); const rest = v3.set(0, -1, 0).sub(v4.set(0, -1, 0).applyQuaternion(rq)).multiplyScalar(S.L * S.g), dv = v4.copy(av).sub(S.w); S.w.copy(av); S.v.sub(dv.multiplyScalar(.55)); // the anchor moved, the part has not caught up yet
+      for (let j = 0; j < n; j++) { S.v.addScaledVector(v5.copy(rest).sub(S.o), S.k * h).addScaledVector(av, -S.a * h).multiplyScalar(Math.exp(-S.c * h)); S.o.addScaledVector(S.v, h); } if (S.o.length() > S.m) { S.o.setLength(S.m); S.v.multiplyScalar(.6); }
+      const u = this.u.uSway.value[i].copy(S.o).applyQuaternion(rq.invert()); if (i === 2) u.z = Math.max(u.z, -S.z); else if (i === 3) u.z = Math.min(u.z, -S.z); else if (i === 6 || (i === 1 && this.who === 'b')) u.z = Math.min(u.z, S.z); });
+    const sp = Math.hypot(s.vx, s.vy * .7, s.vz); this.wind = damp(this.wind || 0, Math.min(1, sp / 9), 4, dt); this.u.uFlut.value.set(this.time, .006 + this.wind * .05); const w = this.u.uSway.value[6]; if (this.pack) this.pack.position.copy(this.packAt).add(v1.copy(w).applyQuaternion(this.pack.quaternion)); const X = this.ex || {}; this.marks.uLines.value.set((X.browUp || 0) + (X.wide || 0) * .6 + (X.browIn || 0) * .6, (X.browDown || 0) + (X.browIn || 0) * .5, (X.smile || 0) + (X.grit || 0) * .8 + (X.squint || 0) * .4);
   }
   calibrate() { // learn from the library's two-handed aiming pose how each palm sits relative to the aim direction
     const a = this.mixer.clipAction(this.A.clips.Pistol_Aim_Neutral); a.play(); this.mixer.update(0); this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.updateMatrixWorld(true);
@@ -44,7 +57,7 @@ export class Fighter {
     this.offL2 = new T.Quaternion().setFromEuler(new T.Euler(0, 0, -.55)).multiply(this.off.l);
   }
   gadgets() { // moving parts, placed in the bind pose and carried by the upper back
-    let sk; this.root.traverse(o => { if (o.isSkinnedMesh) sk = o.skeleton; }); const g = this.pack = new T.Group(), i = sk.bones.findIndex(b => b.name === 'spine_03'); g.applyMatrix4(sk.boneInverses[i]); this.B.spine_03.add(g); this.wheels = [];
+    let sk; this.root.traverse(o => { if (o.isSkinnedMesh) sk = o.skeleton; }); const g = this.pack = new T.Group(), i = sk.bones.findIndex(b => b.name === 'spine_03'); g.applyMatrix4(sk.boneInverses[i]); this.B.spine_03.add(g); this.packAt = g.position.clone(); this.wheels = [];
     if (this.who === 'b') for (const [R, n, x, y, z, k, col] of [[.05, 16, -.028, 1.202, -.128, 1, 0xd29a48], [.032, 10, .041, 1.231, -.128, -1.6, 0xb8623a], [.026, 8, .022, 1.150, -.128, -2, 0xd29a48]]) { const m = new T.Mesh(gearGeo(R, n, .006), new T.MeshStandardMaterial({ color: col, metalness: 1, roughness: .34, map: patina() })); m.position.set(x, y, z); m.castShadow = true; m.userData.k = k; g.add(m); this.wheels.push(m); }
     this.stack = new T.Object3D(); this.stack.position.set(.055, 1.615, -.27); g.add(this.stack); this.steamT = 0;
   }
@@ -96,7 +109,7 @@ export class Fighter {
   reachFor(p, part, scale = 1, hand) { this.pick = { t: 0, d: .62, p: p.clone(), hand, part, scale }; } // stoop and pick something up
   push() { this.pushT = .3; }
   // s: what the actor is doing right now
-  update(dt, s) { for (const e of this.extras) e.userData.on = 0; this.body(dt, s); for (const e of this.extras) if (!e.userData.on) e.visible = false; this.face(dt, s); }
+  update(dt, s) { for (const e of this.extras) e.userData.on = 0; this.body(dt, s); for (const e of this.extras) if (!e.userData.on) e.visible = false; this.face(dt, s); this.swing(dt, s); }
   body(dt, s) {
     this.time += dt; const B = this.B, sp = Math.hypot(s.vx, s.vz); for (const w of this.wheels) w.rotation.z += dt * w.userData.k * (s.dead ? .2 : 1.2 + sp * .7);
     if (this.who === 'a' && this.fx && !s.dead && (this.steamT -= dt) <= 0) { this.steamT = sp > 5 ? .07 : .17; const p = this.stack.getWorldPosition(v1); this.fx.smoke.add({ x: p.x, y: p.y, z: p.z, vx: s.vx * .25 + (Math.random() - .5) * .15, vy: .55, vz: s.vz * .25 + (Math.random() - .5) * .15, drag: 1, life: .9, s0: .05, s1: .34, r: .8, gr: .78, b: .74, a: .2, fadeIn: .1 }); } this.yaw = s.yaw; this.pitch = damp(this.pitch, s.pitch, 30, dt);
@@ -122,7 +135,9 @@ export class Fighter {
     // torso: untwist from the legs, face the aim, breathe, and give when hit
     const tw = wrap(-this.legYaw - this.blade) / 3, right = new T.Vector3(c, 0, -n), fw = new T.Vector3(-n, 0, -c); for (const b of ['spine_01', 'spine_02', 'spine_03']) this.turn(B[b], q3.setFromAxisAngle(UP, tw).clone());
     const aimP = armed || s.build || s.item ? 1 : .5, br = Math.sin(this.breath) * (.008 + this.exert * .022); this.jolt = damp(this.jolt, 0, 7, dt); const j = this.jolt * Math.cos((1 - this.jolt) * 5); if (!s.drop) { const bend = new T.Quaternion().setFromAxisAngle(right, this.pitch * .3 * aimP - stoop * low * .62 + br - Math.max(0, this.dip) * .8 + j * .16); this.turn(B.spine_02, bend); bend.setFromAxisAngle(right, this.pitch * .3 * aimP - stoop * low * .4 - br * .4); this.turn(B.spine_03, bend); this.turn(B.spine_03, q3.setFromAxisAngle(UP, j * .3 * (this.joltS || 1)).clone()); }
+    if (!s.drop && !s.slide) { const over = -.42 - stoop * low * .7 - this.tilt('spine_03')[1]; if (over > 0) for (const b of ['spine_02', 'spine_03']) this.turn(B[b], new T.Quaternion().setFromAxisAngle(right, over * .5)); } // never fold so far that the pack leaves the back
     this.w.ads = damp(this.w.ads, s.ads && armed ? 1 : 0, 14, dt); this.turn(B.neck_01, q3.setFromAxisAngle(UP, this.blade * .5).clone()); this.turn(B.Head, q3.setFromAxisAngle(UP, this.blade * .5).clone()); this.turn(B.neck_01, new T.Quaternion().setFromAxisAngle(right, this.pitch * .3 - stoop * .1 + (s.drop ? .75 : 0))); this.gaze(dt, s, armed ? .35 : .75);
+    if (!s.drop && !s.use && !s.build) { const [hy, hp] = this.tilt('Head'), k = .8 * (1 - stoop), dy = clamp(wrap(s.yaw + this.hy - hy), -.8, .8) * k, dp = clamp(this.pitch * .85 + this.hp - hp, -.5, 1.1) * k, a = new T.Vector3(Math.cos(s.yaw + this.hy), 0, -Math.sin(s.yaw + this.hy)); for (const b of ['neck_01', 'Head']) { this.turn(B[b], new T.Quaternion().setFromAxisAngle(UP, dy * .5)); this.turn(B[b], new T.Quaternion().setFromAxisAngle(a, dp * .5)); } } // eyes stay level whatever the body does
     if (long && this.w.ads > .01) { const a = this.w.ads * this.w.gun; this.turn(B.neck_01, new T.Quaternion().setFromAxisAngle(right, -.16 * a)); this.turn(B.Head, new T.Quaternion().setFromAxisAngle(fw, .2 * a)); this.turn(B.clavicle_r, new T.Quaternion().setFromAxisAngle(fw, -.22 * a)); }
     const Y = new T.Quaternion().setFromAxisAngle(UP, s.yaw), R = (x, y, z) => new T.Vector3(x, y, z).applyQuaternion(Y), C = B.spine_03.getWorldPosition(new T.Vector3()); C.y += .08; const at = (x, y, z) => R(x, y, z).add(C); this.pole = { r: R(.75, -1, .25), l: R(-.7, -1, .15) };
     if (s.glide) { for (const k of ['l', 'r']) { const e = k === 'l' ? -1 : 1, g = this.prop('bar' + k, 'pin', 2.6), p = this.B['upperarm_' + k].getWorldPosition(new T.Vector3()).add(R(e * .10, .40, -.12)); p.y += Math.sin(this.time * 1.3 + e) * .02; this.grab(k, p, R(-e * .25, .9, -.3), R(0, -.25, -1), .008, 1, 'grip', R(e, -.3, .5)); g.position.copy(this.palm(k, new T.Vector3(), 0)); g.quaternion.copy(Y); } return; }
@@ -174,6 +189,7 @@ export class Fighter {
   }
   pickHands(P, k, armed, R) { const h = P.hand || (armed ? 'l' : 'r'), hw = clamp(k * 1.5, 0, 1), e = h === 'l' ? -1 : 1; if (P.t < P.d * .5) this.grab(h, P.p.clone().add(new T.Vector3(0, .05, 0)), R(-e * .1, -.75, -.65), R(-e * .3, -.6, .7), .02, hw, 'ball', R(e, -.2, .5)); else { this.grab(h, P.p.clone().add(new T.Vector3(0, .05, 0)), R(-e * .2, -.5, -.8), R(-e * .5, -.5, .6), .02, hw, 'grip', R(e, -.2, .5)); if (P.part) { const g = this.prop('pick' + P.part, P.part, P.scale); this.palm(h, g.position, .03); g.rotation.set(0, this.yaw + 1.2, 0); } } if (P.both) this.grab(armed ? 'r' : 'l', P.p.clone().add(R(armed ? .2 : -.24, .04, 0)), R(0, -.6, -.75), R(0, -.7, .6), .02, hw, 'flat', R(-1, -.2, .5)); }
   // ---- face
+  tilt(n) { const f = new T.Vector3(0, 0, 1).applyQuaternion(this.B[n].getWorldQuaternion(new T.Quaternion()).multiply(this.bindQ[n].clone().invert())); return [Math.atan2(-f.x, -f.z), Math.asin(clamp(f.y, -1, 1))]; } // which way a bone faces now
   gaze(dt, s, reach) { // turn the head part-way to what holds their attention; the eyes do the rest
     const H = this.B.Head.getWorldPosition(v5); let y = 0, p = 0; if (s.look) { const dx = s.look.x - H.x, dy = s.look.y - H.y - .04, dz = s.look.z - H.z; y = wrap(Math.atan2(-dx, -dz) - s.yaw); p = Math.atan2(dy, Math.hypot(dx, dz)) - s.pitch * .6; if (Math.abs(y) > 1.6) y = p = 0; } if (this.useK >= 0 && s.use) p = -.45; this.hy = dampAngle(this.hy, clamp(y * reach, -.75, .75), 5, dt); this.hp = damp(this.hp, clamp(p * reach, -.45, .35), 5, dt); if (Math.abs(this.hy) + Math.abs(this.hp) < .002) return;
     const r = new T.Vector3(Math.cos(s.yaw + this.hy), 0, -Math.sin(s.yaw + this.hy)); for (const b of [this.B.neck_01, this.B.Head]) { this.turn(b, new T.Quaternion().setFromAxisAngle(UP, this.hy * .5)); this.turn(b, new T.Quaternion().setFromAxisAngle(r, this.hp * .5)); }
