@@ -53,3 +53,10 @@ button{background:linear-gradient(#3d464b,#23292c);border-color:#0a0c0d;box-shad
 @media(max-width:820px){#con{padding:4px}#con::before,#con::after{content:none}#sel{margin:0 8px;padding:8px}#mapw{padding:2px}.scan{display:none}#groups{left:6px;bottom:182px}#msg{bottom:218px}#hint{bottom:244px}#tip{bottom:184px}#con{height:176px;grid-template-columns:118px minmax(0,1fr) 214px}}
 @media(max-width:560px){#con{height:220px;background:linear-gradient(#ffffff40,#0000 4px),var(--steel) 0 0/300px,#4a5358;grid-template:44px minmax(0,1fr)/126px minmax(0,1fr);row-gap:8px}#sel{padding:4px 10px;margin:2px}#card{margin:2px 2px 2px 10px}.one{height:auto}#groups{bottom:222px}#msg{bottom:256px}#hint{bottom:284px}#tip{bottom:222px}}
 @media(max-height:480px){.scan,.por{display:none}#con{height:150px;padding:4px;grid-template-columns:140px minmax(0,1fr) 270px}#con::before,#con::after{content:none}#groups{bottom:156px;left:150px}#tip{bottom:158px}#msg{bottom:182px}#hint{bottom:208px}}
+
+/* energy, larvae, and a portrait that speaks */
+.bar.en i{background:#b274ff}.one p.en{color:#c79bff;font-size:14px}.one p.en span{color:#ffb39a}
+.por img{animation:idle 5s ease-in-out infinite}.por::before{content:'';position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none;background:repeating-linear-gradient(0deg,#9fb 0 1px,#0000 1px 4px),repeating-linear-gradient(90deg,#fff3 0 2px,#0000 2px 7px);mix-blend-mode:screen}
+.talk .por img{animation:talk .19s steps(2) infinite}.talk .por::before{animation:tune .28s steps(4)}.talk .por{box-shadow:0 0 0 1px #b9ffd0,0 0 16px #2fe04a66}.r1.por{background:radial-gradient(circle at 50% 40%,#4a2430,#12070b 75%)}.r2.por{background:radial-gradient(circle at 50% 40%,#2c4468,#080c18 75%)}
+@keyframes idle{50%{transform:translateY(1.5%) scale(1.02)}}@keyframes talk{0%{transform:scale(1.05) translateY(0)}50%{transform:scale(1.09) translateY(-2.5%)}}@keyframes tune{0%{opacity:.9;transform:translateY(-12%)}100%{opacity:0;transform:none}}
+@media(prefers-reduced-motion:reduce){.por img,.talk .por img,.talk .por::before{animation:none}}
