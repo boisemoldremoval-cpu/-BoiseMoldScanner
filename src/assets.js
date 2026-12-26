@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { built, grained } from './surface.js';
 import { finish } from './finish.js';
 const TEX = ['planks', 'brick', 'iron', 'tiles', 'grass', 'dirt', 'sand', 'ash', 'rock', 'leather'];
 export async function loadAssets(progress) {
@@ -18,7 +19,7 @@ export async function loadAssets(progress) {
   await Promise.all(wait); globalThis.createImageBitmap = cib;
   const mat = (n, o) => new T.MeshStandardMaterial({ vertexColors: true, map: A.tex[n + '_d'], normalMap: A.tex[n + '_n'], ...o });
   A.mats = { timber: mat('planks', { roughness: .85 }), stone: mat('brick', { roughness: .9 }), alloy: mat('iron', { roughness: .48, metalness: .7 }), tile: mat('tiles', { roughness: .8 }) };
-  A.mats.tile.side = T.DoubleSide;
+  A.mats.tile.side = T.DoubleSide; built(A.mats.timber, 'wood', .035); built(A.mats.stone, 'brick', .045); built(A.mats.alloy, 'metal', .035); built(A.mats.tile, 'tile', .075);
   for (const k of ['rifle', 'smg', 'shotgun', 'shell', 'dressing', 'injector', 'wraps', 'frag', 'pin', 'plate']) for (const q of [k, k + '_mag', k + '_bolt', k + '_pump']) A.parts[q]?.forEach(p => finish(p.material));
   // the scanned packs hold several variations side by side: cut out the one we want
   A.parts.pistol_mag = A.parts.pistol.map(p => ({ geometry: p.geometry.clone(), material: p.material })); crop(A.parts.pistol_mag, p => p.y < .08 && p.x < -.06);
@@ -29,6 +30,11 @@ export async function loadAssets(progress) {
   A.parts.chest_lid = lift(A.parts.chest, b => b.min.y > .325 || b.min.y > .29 && b.max.y - b.min.y < .12);
   scaleTo(A.parts.oak, 7.4); scaleTo(A.parts.ash, 8.2); scaleTo(A.parts.pine, 9.5); scaleTo(A.parts.bush, 1.5); scaleTo(A.parts.rockB, .5); scaleTo(A.parts.rockA, .9);
   for (const k of ['oak', 'ash', 'pine', 'bush', 'fern', 'shrubA', 'shrubB']) for (const p of A.parts[k]) { p.material = p.material.clone(); p.material.metalness = 0; p.leaf = /leaf/.test(p.material.name) || !/bark/.test(p.material.name); if (p.leaf) { p.material.side = T.DoubleSide; p.material.alphaTest = .45; p.material.transparent = false; p.material.roughness = .75; p.material.color.multiplyScalar(k === 'pine' ? .85 : .95); } }
+  const seen = new Set(), rough = (k, o) => { for (const p of A.parts[k] || []) if (!seen.has(p.material)) { seen.add(p.material); grained(p.material, o); } };
+  for (const k of ['oak', 'ash', 'pine']) for (const p of A.parts[k]) if (!p.leaf && !seen.has(p.material)) { seen.add(p.material); p.material.roughness = .95; grained(p.material, { size: .5, bump: .004, dust: 0, dirt: 0, bark: 1, tint: k === 'oak' ? .62 : .9 }); }
+  for (const k of ['boulder', 'rockA', 'rockB']) rough(k, { size: .55, bump: .006, dust: .25, dirt: .4 }); for (const k of ['stump', 'deadlog']) rough(k, { size: .4, bump: .003, dust: .15 });
+  for (const k of ['crateA', 'crateB', 'chest', 'barrel', 'tank', 'generator', 'tub', 'tyre']) rough(k, { size: .3, bump: .0012, dust: .35 });
+  for (const k of ['rifle', 'smg', 'shotgun', 'sniper', 'pistol', 'axe', 'frag', 'plate', 'medkit', 'ammo']) rough(k, { size: .07, bump: .00012, dust: 0, dirt: .15 });
   return A;
 }
 function flatten(root) { // node tree -> [{geometry, material}] in world space

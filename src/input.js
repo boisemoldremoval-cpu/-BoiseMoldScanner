@@ -12,7 +12,7 @@ export class Input {
   }
   lock() { if (this.touch) return; try { const p = this.el.requestPointerLock?.({ unadjustedMovement: true }); p?.catch?.(() => { try { const q = this.el.requestPointerLock(); q?.catch?.(() => this.free = true); } catch { this.free = true; } }); } catch { this.free = true; } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
-  turn(dx, dy) { const p = this.g.player; if (!p || p.dead || Math.abs(dx) > 400) return; const z = this.g.zoom || 1, s = .0022 * this.sens / z; p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s, -1.45, 1.45); }
+  turn(dx, dy) { const p = this.g.player; if (!p || p.dead || Math.abs(dx) > 400) return; const z = this.g.zoom || 1, s = .0022 * this.sens / z; p.yaw -= dx * s; if (dy > 0 && this.g.settle > 0) this.g.settle = Math.max(0, this.g.settle - dy * s); p.pitch = clamp(p.pitch - dy * s, -1.45, 1.45); }
   press(c) {
     const g = this.g, p = g.player; if (c === 'Escape' || c === 'KeyP') { if (g.active) g.pause(true); else if (g.paused) g.pause(false); return; } if (!g.active || !p || p.dead) return;
     const B = { KeyQ: 'wall', KeyF: 'ramp', KeyV: 'floor', KeyX: 'roof' }[c]; if (B) { if (p.state === 'play') { p.build = p.build === B ? null : B; p.reloadT = 0; p.use = null; g.audio.play('ui', .3); g.dirty = true; } return; }

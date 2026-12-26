@@ -69,21 +69,34 @@ varying vec4 vL;varying vec3 vW;varying vec3 vWN;uniform sampler2D ${names.flatM
 float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 float n1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}
 vec2 rot(vec2 p){return vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8);}
-vec3 two(sampler2D t,vec2 p,float k){return mix(texture2D(t,p).rgb,texture2D(t,rot(p)*.61+.37).rgb,k);}   // breaks up visible tiling
-vec4 gW;float gK;vec2 gRock;vec3 gN;`)
+vec2 gX,gY;vec3 tg(sampler2D t,vec2 p,float k){return textureGrad(t,p,gX*k,gY*k).rgb;}
+vec3 two(sampler2D t,vec2 p,float k,float s){if(k<.02)return tg(t,p,s);if(k>.98)return tg(t,rot(p)*.61+.37,s*.61);return mix(tg(t,p,s),tg(t,rot(p)*.61+.37,s*.61),k);}   // breaks up visible tiling
+vec4 gW;float gK;vec3 gN;vec3 gTw;float gH;float gPeb;
+vec2 cXa,cYa,cXb,cYb,cXc,cYc;vec3 cliffT2(sampler2D t,vec2 a,vec2 b,vec2 c,vec3 w,float k){vec3 o=vec3(0.);if(w.z>.02)o+=textureGrad(t,c,cXc*k,cYc*k).rgb*w.z;if(w.x>.02)o+=textureGrad(t,a,cXa*k,cYa*k).rgb*w.x;if(w.y>.02)o+=textureGrad(t,b,cXb*k,cYb*k).rgb*w.y;return o;}
+float peb(vec2 p,out float sh){vec2 c=floor(p),f=fract(p)-.5;float h=h1(c);vec2 o=(vec2(h1(c+3.1),h1(c+8.7))-.5)*.5;float r=.07+.17*pow(h1(c+5.3),2.),d=length((f-o)*vec2(1.,.75+.5*h));sh=smoothstep(r*1.9,r*.9,length(f-o+vec2(.05,.04)));return step(.62,h)*sqrt(max(0.,1.-d*d/(r*r)));}`)
       .replace('#include <color_fragment>', `
-gK=smoothstep(.3,.7,n1(vW.xz*.13));vec2 uv=vW.xz*.32;vec3 an=abs(vWN);gRock=(an.x>an.z?vW.zy:vW.xy)*.22;
-vec3 cg=two(grassD,uv,gK),cd=two(dirtD,uv*.9,gK),cr=texture2D(rockD,gRock).rgb*.62+texture2D(rockD,rot(gRock)*.37).rgb*.45,cs=two(sandD,uv*.8,gK),ca=two(ashD,uv*.9,gK);
-float hg=dot(cg,vec3(.33));gW=clamp(vL*1.5-vec4(hg*.7)*(1.-vL),0.,1.);                                      // height-aware edges between layers
-vec3 grassT=cg*mix(vec3(.80,.92,.52),vec3(1.12,1.02,.58),n1(vW.xz*.06+4.))*1.15;
-vec3 c=grassT;c=mix(c,cd*vec3(1.02,.94,.84),gW.x);c=mix(c,cs*vec3(1.08,1.,.86),gW.z);c=mix(c,ca*.62,gW.w);cr=mix(vec3(dot(cr,vec3(.3,.6,.1))),cr,.62);c=mix(c,cr*vec3(.92,.9,.88),gW.y);
-c*=.82+.36*n1(vW.xz*.045+9.);float wet=smoothstep(-.35,-.95,vW.y);c*=1.-.45*wet;diffuseColor.rgb*=c;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.96,.82,gW.y),.35,smoothstep(-.35,-.95,vW.y));')
+gK=smoothstep(.3,.7,n1(vW.xz*.13));vec3 vv=normalize(cameraPosition-vW);float Dc=distance(cameraPosition,vW),nearK=1.-smoothstep(8.,20.,Dc);vec2 uv=vW.xz*.32;
+gX=dFdx(uv);gY=dFdy(uv);bool gr=vL.x<.995&&vL.y<.98,di=vL.x>.004,ro=vL.y>.004,sa=vL.z>.004,as=vL.w>.004;
+if(nearK>0.){float h0=vL.x<.5?tg(grassN,uv,1.).b:tg(dirtN,uv*.9,.9).b;uv+=vec2(vv.x,vv.z)/max(vv.y,.35)*(h0-.55)*.022*nearK;}      // nearer grains hide further ones
+vec3 an=abs(normalize(vWN));vec3 cw=pow(an.xzy,vec3(5.));cw/=cw.x+cw.y+cw.z+1e-5;float bend=(n1(vW.xz*.5)-.5)*.6;vec2 r1=vec2(vW.z,vW.y+bend)*.21,r2=vec2(vW.x+.37,vW.y+bend)*.21;vec2 r3=vW.xz*.21+.13;cXc=dFdx(r3);cYc=dFdy(r3);cXa=dFdx(r1);cYa=dFdy(r1);cXb=dFdx(r2);cYb=dFdy(r2);
+vec3 F=vec3(.5,.5,.6),ng=gr?two(grassN,uv,gK,1.):F,nd=di?two(dirtN,uv*.9,gK,.9):F,ns=sa?two(sandN,uv*.8,gK,.8):F,na=as?two(ashN,uv*.9,gK,.9):F;
+vec3 cg=gr?two(grassD,uv,gK,1.):vec3(.1),cd=di?two(dirtD,uv*.9,gK,.9):vec3(0.),cs=sa?two(sandD,uv*.8,gK,.8):vec3(0.),ca=as?two(ashD,uv*.9,gK,.9):vec3(0.);
+gW=clamp(vL*1.6-vec4(ng.b*.75)*(1.-vL),0.,1.);gW=smoothstep(0.,1.,gW);                                      // the lower layer shows through hollows first
+float broad=n1(vW.xz*.06+4.),clump=n1(vW.xz*1.7)*.6+n1(vW.xz*4.3)*.4;
+vec3 c=cg*mix(vec3(.95,1.12,.62),vec3(1.35,1.18,.66),broad)*1.45*(.62+.75*clump);
+vec3 nm=ng;nm=mix(nm,nd,gW.x);nm=mix(nm,ns,gW.z);nm=mix(nm,na,gW.w);gH=nm.b;nm=nm*2.-1.;gTw=vec3(nm.x,0.,-nm.y)*1.25;
+c=mix(c,cd*vec3(1.16,1.04,.90),gW.x);c=mix(c,cs*vec3(1.12,1.03,.88),gW.z);c=mix(c,ca*.72,gW.w);
+gPeb=0.;float pm=(gW.x*.9+gW.w*.7+gW.z*.35)*(1.-gW.y)*nearK;if(pm>.02){float sh,sh2,on=step(.35,n1(vW.xz*.7)),p1=peb(vW.xz*3.1,sh)*on,p2=peb(vW.xz*8.3+4.,sh2);gPeb=max(p1,p2*.45)*pm;c*=1.-.45*max(sh*on,sh2*.6)*pm*step(gPeb,.01);c=mix(c,mix(vec3(.085,.075,.06),vec3(.19,.16,.125),h1(floor(vW.xz*3.1)))*(.75+.5*n1(vW.xz*37.)),step(.02,gPeb)*.85);}
+if(ro){vec3 cn1=cliffT2(rockN,r1,r2,r3,cw,1.),cn2=cliffT2(rockN,r1*3.1+.2,r2*3.1+.6,r3*3.1,cw,3.1),cr=cliffT2(rockD,r1,r2,r3,cw,1.);float ch=cn1.b*.72+cn2.b*.28,strata=n1(vec2(vW.y*3.4+bend*3.,vW.x*.05+vW.z*.05));cr*=.42+1.5*cliffT2(rockD,r1*3.1+.2,r2*3.1+.6,r3*3.1,cw,3.1).g;cr*=.72+.56*n1(vW.xz*31.+vW.y*23.);
+cr=mix(vec3(dot(cr,vec3(.3,.6,.1))),cr,.6)*mix(vec3(.82,.78,.76),vec3(1.22,1.10,.96),strata)*mix(.34,1.12,smoothstep(.08,.7,ch));float ledge=smoothstep(.62,.80,n1(vW.xz*1.3)*.42+n1(vW.xy*5.1+vW.zy*3.)*.38+.28*ch)*an.y;cr=mix(cr,vec3(.075,.09,.03)*(.5+cn2.b),ledge*.5);c=mix(c,cr*1.25,gW.y);gH=mix(gH,ch,gW.y);
+vec2 q=(cn1.xy*2.-1.)+(cn2.xy*2.-1.)*.6;gTw=mix(gTw,vec3(q.x*(cw.y+cw.z),q.y*(1.-cw.z),q.x*cw.x-q.y*cw.z)*1.45,gW.y);}
+c*=mix(mix(.5,1.,smoothstep(.05,.6,gH)),1.,gW.y);
+c*=.86+.34*n1(vW.xz*.045+9.);float wet=smoothstep(-.35,-.95,vW.y);c*=1.-.45*wet;diffuseColor.rgb*=c;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.96,.80,gW.y)-.12*step(.02,gPeb),.35,smoothstep(-.35,-.95,vW.y));')
       .replace('#include <normal_fragment_maps>', `
-vec3 ng=two(grassN,uv,gK),nd=two(dirtN,uv*.9,gK),nr=texture2D(rockN,gRock).rgb,ns=two(sandN,uv*.8,gK),na=two(ashN,uv*.9,gK);
-vec3 nm=ng;nm=mix(nm,nd,gW.x);nm=mix(nm,ns,gW.z);nm=mix(nm,na,gW.w);nm=mix(nm,nr,gW.y);nm=nm*2.-1.;
-vec3 wn=normalize(vWN);vec3 tw=gW.y>.5?(an.x>an.z?vec3(0.,nm.y,nm.x):vec3(nm.x,nm.y,0.)):vec3(nm.x,0.,-nm.y);
-normal=normalize((viewMatrix*vec4(normalize(wn+tw*.95),0.)).xyz);`);
+vec3 wn=normalize(vWN);normal=normalize((viewMatrix*vec4(normalize(wn+gTw),0.)).xyz);
+if(gPeb>.02){vec3 p=-vViewPosition,sx=dFdx(p),sy=dFdy(p),a=cross(sy,normal),b=cross(normal,sx);float h=gPeb*.05,d=dot(sx,a);normal=normalize(abs(d)*normal-sign(d)*(dFdx(h)*a+dFdy(h)*b));}`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=mix(.5,1.,smoothstep(.0,.55,gH));');
   };
   const mesh = new T.Mesh(g, m); mesh.receiveShadow = true; scene.add(mesh);
   // sea
@@ -120,19 +133,25 @@ void main(){float a=n(w*1.1+vec2(t*.15,sin(t*.2)))*.6+n(w*2.7-t*.2)*.4;vec3 c=mi
 }
 export function buildGrass(scene, time, density = 1, blocked = () => false) {
   const g = new T.BufferGeometry(), v = [], c = [], n = [], push = (x, y, z, k) => { v.push(x, y, z); c.push(k, k, k); n.push(0, 1, 0); };
-  for (let k = 0; k < 9; k++) { // curved two-segment blades
-    const a = k * 2.4, r = .03 + .17 * ((k * 7 % 9) / 9), x = Math.cos(a) * r, z = Math.sin(a) * r, hh = .2 + .035 * (k * 5 % 6), w = .011, dx = Math.cos(a * 1.7) * w, dz = Math.sin(a * 1.7) * w, lx = Math.cos(a * 2.3) * .05, lz = Math.sin(a * 2.3) * .05, m = .55 * hh;
+  for (let k = 0; k < 10; k++) { // curved two-segment blades
+    const a = k * 2.4, r = .03 + .17 * ((k * 7 % 10) / 10), x = Math.cos(a) * r, z = Math.sin(a) * r, hh = .2 + .035 * (k * 5 % 6), w = .011, dx = Math.cos(a * 1.7) * w, dz = Math.sin(a * 1.7) * w, lx = Math.cos(a * 2.3) * .05, lz = Math.sin(a * 2.3) * .05, m = .55 * hh;
     push(x - dx, 0, z - dz, .42); push(x + dx, 0, z + dz, .42); push(x + dx * .8 + lx * .35, m, z + dz * .8 + lz * .35, .85);
     push(x - dx, 0, z - dz, .42); push(x + dx * .8 + lx * .35, m, z + dz * .8 + lz * .35, .85); push(x - dx * .8 + lx * .35, m, z - dz * .8 + lz * .35, .85);
     push(x - dx * .8 + lx * .35, m, z - dz * .8 + lz * .35, .85); push(x + dx * .8 + lx * .35, m, z + dz * .8 + lz * .35, .85); push(x + lx * 1.5, hh, z + lz * 1.5, 1.2);
   }
   g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3));
-  const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .85 });
+  const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .7 }); { const L = v.length / 9 | 0, e = []; for (let i = 0; i < L; i++) e.push(...[[-1, 0, 1], [-1, 1, -1], [-1, 1, 0]][i % 3]); g.setAttribute('edge', new T.Float32BufferAttribute(e, 1)); }
   m.onBeforeCompile = s => {
-    s.uniforms.t = time; s.vertexShader = 'uniform float t;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.t = time; s.vertexShader = 'uniform float t;attribute float edge;varying vec4 vB;varying vec2 vE;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vec3 ip=vec3(instanceMatrix[3]);float sw=sin(t*1.6+ip.x*.35+ip.z*.22)*.16+sin(t*3.3+ip.x*.9)*.05;float bend=position.y*position.y*9.;transformed.x+=sw*bend*.5;transformed.z+=sw*bend*.22;
-float far=distance(ip,cameraPosition);transformed*=1.-smoothstep(46.,62.,far);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); // light both sides alike
+float far=distance(ip,cameraPosition);transformed*=1.-smoothstep(46.,62.,far);vB=vec4(ip.xz+position.xz*7.,position.y,edge);vec3 sd=normalize(vec3(position.x+.001,.0,position.z));vE=(mat3(instanceMatrix)*sd).xz;`);
+    s.fragmentShader = 'varying vec4 vB;varying vec2 vE;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{float h=clamp(vB.z*2.6,0.,1.),v=fract(sin(dot(floor(vB.xy*3.),vec2(12.9,78.2)))*437.5),rib=1.-smoothstep(.0,.35,abs(vB.w));diffuseColor.rgb*=mix(vec3(.55,.62,.45),mix(vec3(1.12,1.2,.82),vec3(1.4,1.22,.68),v),h);diffuseColor.rgb*=1.+.28*rib-.18*smoothstep(.6,1.,abs(vB.w))+.12*sin(vB.z*220.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.33,.14),smoothstep(.75,1.,h)*step(.6,v)*.6);}`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal+(viewMatrix*vec4(vE.x*.55+vB.w*.25,0.,vE.y*.55,0.)).xyz);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.16*clamp(vB.z*3.,0.,1.)*pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction)*.5+.5,0.),4.);
+#endif`); // light both sides alike
   };
   const R = rng(5), M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), p = new T.Vector3(), s = new T.Vector3(), col = new T.Color(), cells = new Map(), C = 12;
   const max = 26000 * density | 0; let i = 0, tries = 0;

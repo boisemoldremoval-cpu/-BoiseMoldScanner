@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { height, slope, POIS, CELL, LH, buildTerrain, buildGrass, layers } from './terrain.js';
 import { LodPool, thin, rng, pick, rand, box as rawBox, cyl, merge, boxUV } from './util.js';
+import { stone, grained } from './surface.js';
 import { bounds, meshOf } from './assets.js';
 const M4 = () => new T.Matrix4(), E = new T.Euler(), Q = new T.Quaternion(), V = new T.Vector3(), SC = new T.Vector3();
 const mtx = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => M4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), SC.setScalar(s)).clone();
@@ -17,15 +18,17 @@ export class World {
   constructor(scene, A, phys, building, quality) {
     Object.assign(this, { scene, A, phys, building }); this.time = { value: 0 }; this.pools = {}; this.props = []; this.chests = []; this.spots = [];
     this.terrain = buildTerrain(scene, A.tex); this.grass = buildGrass(scene, this.time, 1.7, indoors); this.density = quality.grass;
-    this.leafMats(); this.scatterPlants(quality.grass); this.landmarks();
+    this.leafMats(); this.scatterPlants(quality.grass); this.landmarks(); this.rubble();
     this.vents = [[13.5, 9], [-15, 5], [2, -16.5]].map(([x, z]) => ({ x, z, y: height(x, z), t: 0 })); this.ventMeshes();
   }
   leafMats() { // wind in the foliage, and light passing through the leaves
     for (const k of ['oak', 'ash', 'pine', 'bush', 'fern', 'shrubA', 'shrubB']) for (const p of this.A.parts[k]) if (p.leaf) {
       const amp = ['oak', 'ash', 'pine'].includes(k) ? .05 : .03;
-      p.material.onBeforeCompile = s => {
+      p.material.customProgramCacheKey = () => 'leaf' + amp; p.material.onBeforeCompile = s => {
         s.uniforms.t = this.time;
-        s.vertexShader = 'uniform float t;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        s.fragmentShader = 'varying vec3 vLp;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+{float l=dot(diffuseColor.rgb,vec3(.3,.6,.1)),v=fract(sin(dot(floor(vLp.xz*2.7),vec2(12.9,78.2)))*437.5);diffuseColor.rgb*=.62+l*2.1;diffuseColor.rgb*=mix(vec3(.82,.92,.8),vec3(1.16,1.06,.78),v);}`); s.vertexShader = 'uniform float t;varying vec3 vLp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+vLp=position;
 #ifdef USE_INSTANCING
 vec3 ip=vec3(instanceMatrix[3]);float ph=ip.x*.7+ip.z*.4;transformed.x+=(sin(t*1.3+ph+position.y*.6)+.5*sin(t*3.7+position.x*3.+ph))*${amp.toFixed(3)}*min(position.y,3.);transformed.z+=cos(t*1.7+ph+position.z*2.)*${(amp * .6).toFixed(3)}*min(position.y,3.);
 #endif`);
@@ -47,6 +50,12 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
       const x = (R() - .5) * 128, z = (R() - .5) * 128, l = layers(x, z), y = height(x, z); if (y < 0 || l[1] > .4 || l[3] > .3 || l[0] > .8 || slope(x, z) > .6 || indoors(x, z, 1)) continue;
       const k = ['bush', 'fern', 'shrubA', 'shrubB', 'fern', 'bush'][R() * 6 | 0]; this.pool(k, 240, k === 'bush').add(mtx(x, y - .03, z, R() * 6.3, k === 'bush' ? .6 + R() * .7 : k === 'shrubB' ? 2 + R() * 1.4 : k === 'shrubA' ? 1.5 + R() : 1.1 + R() * .9), new T.Color().setScalar(.75 + R() * .4)); i++;
     }
+  }
+  rubble() { // loose stones on bare ground, and rock breaking out of the cliff faces
+    const R = rng(311), c = new T.Color(); let n = 0, g = 0; const rk = new T.MeshStandardMaterial({ map: this.A.tex.rock_d, roughness: .92 }); grained(rk, { size: .6, bump: .01, dust: .3, dirt: .4, grey: .65, tint: 1.2 });
+    this.A.parts.pebble = [{ geometry: stone(1, 0, 11, .6), material: rk }]; this.A.parts.cragA = [{ geometry: stone(4, 0, 37, .8), material: rk }]; this.A.parts.cragB = [{ geometry: stone(4, 0, 91, .7), material: rk }]; const small = this.pool('pebble', 460, true);
+    while (n < 420 && g++ < 9000) { const x = (R() - .5) * 126, z = (R() - .5) * 126, y = height(x, z), l = layers(x, z); if (y < -.7 || indoors(x, z, .5) || l[0] + l[2] * .8 + l[3] < .3 + R() * .5 || slope(x, z) > .7) continue; const s = .045 + Math.pow(R(), 3) * .24; small.add(mtx(x, y - s * .12, z, R() * 6.3, s, R() * .5, R() * .5), c.setScalar(.6 + R() * .5).clone()); n++; }
+    n = g = 0; const big = this.pool('cragA', 160), mid = this.pool('cragB', 160); while (n < 150 && g++ < 20000) { const x = (R() - .5) * 128, z = (R() - .5) * 128, s = slope(x, z), y = height(x, z); if (s < 1.1 || y < -.6 || indoors(x, z, 1.5)) continue; const k = .5 + R() * .75, b = R() < .5, e = .6; const dx = height(x - e, z) - height(x + e, z), dz = height(x, z - e) - height(x, z + e), L = Math.hypot(dx, dz) || 1; (b ? big : mid).add(mtx(x - dx / L * .55 * k, y - .55 * k, z - dz / L * .55 * k, R() * 6.3, k * .95, R() * .6 - .3, R() * .6 - .3), c.setRGB(1, .92, .85).multiplyScalar(.8 + R() * .4).clone()); n++; }
   }
   prop(k, x, z, ry = 0, s = 1, y = height(x, z), tilt = 0) {
     const def = KIND[k], P = this.phys, o = { prop: true, k, hp: def[0], max: def[0], gives: def[1], amt: def[2], x, y, z, s, ry, cols: [], shake: 0, tilt };
