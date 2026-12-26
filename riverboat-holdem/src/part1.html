@@ -655,6 +655,7 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
 .seat.me .hstr{top:auto;bottom:8px;left:100%;margin:0 0 0 8px}
 .seat.me .won ~ .hstr{display:none}
 #potrow .pot + .pot{background:#00000040}
+.sw{display:contents}
 /* private tables */
 .privcard{margin-top:14px;display:grid;gap:10px}
 .privcard h2{margin:0}
@@ -843,7 +844,8 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
 (() => {
 "use strict";
 const ORD = ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
-const N = 9, TURN_MS = 18000, NEXT_MS = 5200, WELCOME = 10000;
+// pace: a real showdown is shown for 3.2 s, a pot everyone folded to for 2 s (Zynga keeps hands moving)
+const N = 9, TURN_MS = 18000, NEXT_MS = 3200, NEXT_QUIET_MS = 2000, WELCOME = 10000;
 // the card room: id "main" keeps the original table's history
 const TABLES = [
   {id: "natchez", name: "Natchez", sb: 5, bb: 10, minBuy: 200, maxBuy: 1000, felt: ["#17584a", "#23775f", "#0d382f"], note: "Learn the ropes"},

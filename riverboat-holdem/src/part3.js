@@ -367,9 +367,9 @@ function hostTick() {
   ctx.busySince = 0;
   if (T.phase === "showdown" && !T.result) { betweenHands(T); pushT(); return; }
   if (T.tourney && (T.tourney.winner || now < T.tourney.start || !T.seats.some(z => z && z.pid === ctx.me))) return;
-  if (T.runout) { if (now - T.runAt > 1700) { runoutStep(T, ctx.P); pushT(); } return; }
-  if (T.phase === "showdown" && T.result && !T.result.chat && now - T.result.at > 1300) { if (botBanter(T)) pushT(); return; }
-  if (T.phase === "showdown" && T.result && now - T.result.at > NEXT_MS) { betweenHands(T); autoBots(T, false); if (eligible(T).length >= 2) startHand(); else pushT(); return; }
+  if (T.runout) { if (now - T.runAt > 1150) { runoutStep(T, ctx.P); pushT(); } return; }
+  if (T.phase === "showdown" && T.result && !T.result.chat && now - T.result.at > 1000) { if (botBanter(T)) pushT(); return; }
+  if (T.phase === "showdown" && T.result && now - T.result.at > (T.result.winners.some(w => w.hand) ? NEXT_MS : NEXT_QUIET_MS)) { betweenHands(T); autoBots(T, false); if (eligible(T).length >= 2) startHand(); else pushT(); return; }
   if (T.phase === "waiting") {
     if (eligible(T).length >= 2) return startHand();
     // someone is waiting alone: a bot sits down after a short beat
@@ -389,9 +389,9 @@ function hostTick() {
       const plan = botMove(T, ctx.P, T.toAct), toCall = T.curBet - s.bet, r = Math.random();
       const hard = plan[0] === "allin" || (plan[0] === "call" && toCall >= s.stack * 0.3) || (plan[0] === "raise" && plan[1] - s.bet >= s.stack * 0.4) || (plan[0] === "fold" && toCall >= s.stack * 0.3);
       const easy = !hard && (plan[0] === "check" || (plan[0] === "fold" && toCall <= T.bb * 2));
-      let wait = peopleIn ? (hard ? 1500 + r * 2600 : easy ? 400 + r * 700 : 650 + r * 1100) + (fresh ? 400 : 0) : 160 + Math.random() * 240;
+      let wait = peopleIn ? (hard ? 1000 + r * 1700 : easy ? 280 + r * 450 : 450 + r * 700) + (fresh ? 250 : 0) : 140 + Math.random() * 180;
       // a tough spot sometimes gets the time bank, like a real player thinking it over
-      if (peopleIn && hard && Math.random() < 0.1 && (s.tb ?? 3) > 0 && turnMs(T) > 10000) { s.tb = (s.tb ?? 3) - 1; T.turnStart += TB_SECS * 1000; log(T, s.pid, "uses the time bank (+" + TB_SECS + "s)"); wait += 3000 + r * 4000; pushT(); }
+      if (peopleIn && hard && Math.random() < 0.05 && (s.tb ?? 3) > 0 && turnMs(T) > 10000) { s.tb = (s.tb ?? 3) - 1; T.turnStart += TB_SECS * 1000; log(T, s.pid, "uses the time bank (+" + TB_SECS + "s)"); wait += 2000 + r * 2500; pushT(); }
       if (plan[0] === "allin" && peopleIn && Math.random() < 0.15) say(T, s.pid, 12);
       ctx.botKey = key; ctx.botPlan = plan; ctx.botDue = now + Math.max(150, Math.min(wait, T.turnStart + turnMs(T) - now - 1200)); return;
     }
@@ -479,7 +479,7 @@ async function becomeHost(gen) {
     }
     if (changed) pushT();
   }, () => stopHost());
-  tickTimer = setInterval(hostTick, 300);
+  tickTimer = setInterval(hostTick, 150);
 }
 function stopHost() {
   if (!ctx.isHost) return;
@@ -792,7 +792,7 @@ function attach(id) {
     for (let k = 0; k < n; k++) addBot(T, open[k]);
     log(T, null, "Practice table: bots come and go, and seat 1 is open for you.");
     ctx.T = T; ctx.P = {handNo: 0, deck: [], ptr: 0, holes: {}}; ctx.tables[id] = T; ctx.isHost = true;
-    tickTimer = setInterval(hostTick, 300);
+    tickTimer = setInterval(hostTick, 150);
   } else {
     ctx.T = ctx.tables[id] || null;
     if (ctx.T) decryptMine();
@@ -1116,7 +1116,7 @@ function noteTransitions(T, pos) {
   // board cards
   for (let j = 0; j < T.board.length; j++) if (!anim.boardAt[j]) {
     const first = T.board.findIndex((_, x) => !anim.boardAt[x]);
-    anim.boardAt[j] = now + (j - first) * (j >= 3 ? 450 : 140) + 250; sfx.card((anim.boardAt[j] - now) / 1000);
+    anim.boardAt[j] = now + (j - first) * (j >= 3 ? 300 : 110) + 180; sfx.card((anim.boardAt[j] - now) / 1000);
   }
   // revealed hands
   T.seats.forEach((s, i) => { if (s && s.shown && !anim.shownAt[i]) anim.shownAt[i] = now; });
@@ -1308,16 +1308,18 @@ function render() {
   const meta = $("meta");
   const hostTxt = ctx.local ? "Practice table" : !T || !T.hostId ? "Finding a dealer…" : T.hostId === ctx.me && ctx.isHost ? "You're dealing" : "Dealer: " + esc(nameOf(T.hostId));
   const players = T ? T.seats.filter(Boolean).length : 0;
-  if (T && T.tourney) meta.innerHTML = '<span><b>' + esc(cfg.name) + '</b></span><span>Prize <b>' + (T.tourney.kind === "sng" ? fmt(T.tourney.pays[0]) + "</b> 1st · <b>" + fmt(T.tourney.pays[1]) + "</b> 2nd" : Date.now() < T.tourney.start - 900 ? "spinning…</b>" : fmt(T.tourney.prize) + "</b> (×" + T.tourney.mult + ")") + '</span><span>Blinds <b>' + fmt(T.sb) + "/" + fmt(T.bb) +
+  let metaH;
+  if (T && T.tourney) metaH = '<span><b>' + esc(cfg.name) + '</b></span><span>Prize <b>' + (T.tourney.kind === "sng" ? fmt(T.tourney.pays[0]) + "</b> 1st · <b>" + fmt(T.tourney.pays[1]) + "</b> 2nd" : Date.now() < T.tourney.start - 900 ? "spinning…</b>" : fmt(T.tourney.prize) + "</b> (×" + T.tourney.mult + ")") + '</span><span>Blinds <b>' + fmt(T.sb) + "/" + fmt(T.bb) +
     '</b></span><span>Level <b>' + (T.tourney.level + 1) + '</b> · next in <b data-lvl>–</b></span><span>Players left <b>' + players + "/" + (T.tourney.size || 3) + "</b></span>";
-  else meta.innerHTML = '<span><span class="dot ' + (T && T.hostId ? "on" : "") + '"></span>' + hostTxt + "</span><span><b>" + esc(cfg.name) + "</b></span><span>Blinds <b>" + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</b></span>" + (T && T.turn && T.turn < TURN_MS ? '<span><b>Fast</b> · ' + T.turn / 1000 + "s</span>" : "") + (cfg.priv ? '<span class="invite">Code <b class="codechip">' + cfg.code + '</b><button class="mini" data-invite="' + cfg.code + '">Invite</button></span>' : "") +
+  else metaH = '<span><span class="dot ' + (T && T.hostId ? "on" : "") + '"></span>' + hostTxt + "</span><span><b>" + esc(cfg.name) + "</b></span><span>Blinds <b>" + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</b></span>" + (T && T.turn && T.turn < TURN_MS ? '<span><b>Fast</b> · ' + T.turn / 1000 + "s</span>" : "") + (cfg.priv ? '<span class="invite">Code <b class="codechip">' + cfg.code + '</b><button class="mini" data-invite="' + cfg.code + '">Invite</button></span>' : "") +
     (T && T.handNo ? "<span>Hand <b>#" + T.handNo + "</b></span>" : "") + "<span>Seated <b>" + players + "/" + N + "</b></span>";
+  if (meta.dataset.h !== metaH) { meta.innerHTML = metaH; meta.dataset.h = metaH; }
   if (!T) {
     // nobody has dealt at this table yet: show the open seats so someone can sit and start it
     ctx.T = null;
     $("potrow").innerHTML = ""; $("board").innerHTML = '<div class="slot"></div>'.repeat(5);
     $("msg").textContent = ctx.isHost ? "Setting up the table…" : "Waiting for a dealer to open this table…";
-    $("seats").innerHTML = ""; $("log").innerHTML = "<li>No hands played yet.</li>"; renderDock(); return;
+    $("seats").innerHTML = ""; $("seats").dataset.n = ""; $("log").innerHTML = "<li>No hands played yet.</li>"; renderDock(); return;
   }
   const me = mySeat(), base = me >= 0 ? me : 0, hole = myHole();
   const winners = new Map((T.result ? T.result.winners : []).map(w => [w.s, w]));
@@ -1341,8 +1343,9 @@ function render() {
   if (T.phase === "showdown" && T.result) for (const w of T.result.winners) { const s = T.seats[w.s]; if (s && s.shown && T.board.length === 5) bestFive([...s.shown, ...T.board]).forEach(c => best.add(c)); }
   const showBest = best.size > 0;
 
-  let html = "";
+  let html = ""; const marks = [];
   for (let i = 0; i < N; i++) {
+    marks[i] = html.length;
     const {x, y, bx, by, ang} = pos[i], s = T.seats[i];
     if (!s) {
       if (T.tourney) continue;
@@ -1400,7 +1403,10 @@ function render() {
       html += '<div class="dealer" style="left:' + dx + "%;top:" + dy + '%" title="Dealer button">D</div>';
     }
   }
-  if ($("seats").dataset.h !== html) { $("seats").innerHTML = html; $("seats").dataset.h = html; }
+  // update only the seats whose look changed: rebuilding all nine on every bet or bubble made phones stutter
+  { const box = $("seats"); marks.push(html.length);
+    if (box.children.length !== N || box.dataset.n !== String(N)) { box.innerHTML = '<div class="sw"></div>'.repeat(N); box.dataset.n = String(N); }
+    for (let i = 0; i < N; i++) { const part = html.slice(marks[i], marks[i + 1]), w = box.children[i]; if (w.dataset.h !== part) { w.innerHTML = part; w.dataset.h = part; } } }
   if (charDirty) applyAvatars();
   const spot = $("spot"), ta = BETTING.includes(T.phase) && T.toAct >= 0 ? pos[T.toAct] : null;
   if (ta) { spot.style.left = ta.x + "%"; spot.style.top = (50 + (ta.y - 50) * 0.72) + "%"; spot.style.opacity = "1"; } else spot.style.opacity = "0";
@@ -1499,7 +1505,7 @@ async function startTourney(kind, buy) {
     "Riverboat Spin: three players, " + fmt(stack) + " chips each, blinds rise every " + levelMs / 60000 + " minutes.");
   ctx.tableId = kind; ctx.private = true; ctx.T = T; ctx.P = {handNo: 0, deck: [], ptr: 0, holes: {}}; ctx.isHost = true; ctx.forfeit = false;
   anim.hand = -1; anim.logN = -1; anim.resultAt = 0; anim.bubbles = {}; anim.says = {};
-  tickTimer = setInterval(hostTick, 300);
+  tickTimer = setInterval(hostTick, 150);
   $("navTable").hidden = false; $("navTable").textContent = sng ? "Sit & Go" : "Spin";
   setView("table");
 }
@@ -1523,7 +1529,7 @@ function renderLog() {
     while (el.children.length > 40) el.firstElementChild.remove();
   } else el.innerHTML = T.log.slice(-40).map(li).join("") || "<li>No hands played yet.</li>";
   ctx.logBase = base; ctx.logN = n;
-  requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+  if (!ctx.logScroll) { ctx.logScroll = true; requestAnimationFrame(() => { ctx.logScroll = false; el.scrollTop = el.scrollHeight; }); }
 }
 
 // chance to win from here against everyone still in, by dealing the rest out a few hundred times
