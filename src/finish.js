@@ -1,5 +1,6 @@
 // Surface detail painted at load time: tarnished metal, oiled walnut, woven cloth and skin grain.
 import * as T from 'three';
+import { rim } from './sky.js';
 let pat, por, wal, wea;
 export function pores() { // fine skin grain, so faces keep their texture up close
   if (por) return por; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), d = x.createImageData(256, 256), h = new Float32Array(65536).fill(.62);
@@ -67,5 +68,6 @@ normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(hh),dFdy(hh)),faceDirect
 #if NUM_DIR_LIGHTS > 0
 {float nl=dot(normal,directionalLights[0].direction);float wrapL=smoothstep(-.35,.25,nl)*smoothstep(.45,.0,nl);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.55,.13,.07)*wrapL*.22*directionalLights[0].color*.32;}
 #endif`);
+    s.uniforms.uRim = rim; f = 'uniform float uRim;\n' + f.replace('#include <opaque_fragment>', `{float ed=1.-saturate(dot(normal,normalize(vViewPosition)));outgoingLight+=uRim*(vec3(.10,.135,.21)*pow(ed,2.2)+diffuseColor.rgb*vec3(.16,.18,.23));}\n#include <opaque_fragment>`);
     s.fragmentShader = f; }; m.customProgramCacheKey = () => 'live' + kind + (sway ? 1 : 0); return m;
 }

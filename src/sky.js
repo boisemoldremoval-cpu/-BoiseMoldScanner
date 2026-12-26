@@ -1,6 +1,7 @@
 // The day: a sun that crosses the sky while you play, dusk, moonlit night and dawn. Drives sunlight, sky, clouds, fog, sea, reflections and lamps.
 import * as T from 'three';
 import { lerp, clamp, damp, smooth } from './util.js';
+export const rim = { value: 0 }; // moonlit edge on the fighters, 0 by day
 export const lit = { value: 1 }; // how bright unlit effects such as smoke should be
 // sun height in degrees: overhead colour, horizon colour, sunlight, its strength, haze
 const KEYS = [
@@ -42,8 +43,8 @@ export class Day {
     const a = (this.hour - 6) / 12 * Math.PI, s = u.sun.value.set(Math.cos(a), Math.sin(a) * .62, Math.sin(a) * .785).normalize(), e = Math.asin(s.y) * 57.3; let i = 0; while (i < KEYS.length - 2 && e > KEYS[i + 1][0]) i++;
     const A = KEYS[i], B = KEYS[i + 1], k = clamp((e - A[0]) / (B[0] - A[0]), 0, 1), mix = (c, n) => c.setRGB(lerp(A[n][0], B[n][0], k), lerp(A[n][1], B[n][1], k), lerp(A[n][2], B[n][2], k)); mix(u.zen.value, 1); mix(u.hor.value, 2); mix(this.fog, 5);
     const power = lerp(A[4], B[4], k), night = u.night.value = smooth(-3, -12, e), moon = smooth(-5, -11, e), L = g.sun; mix(u.sunC.value, 3).multiplyScalar(power);
-    if (moon > 0) { this.dir.copy(u.moon.value); L.color.setRGB(.50, .66, 1); L.intensity = 2.3 * moon; } else { this.dir.copy(s); this.dir.y = Math.max(this.dir.y, .045); this.dir.normalize(); mix(L.color, 3); L.intensity = power; } // one light: the sun fades out below the horizon before the moon fades in
-    this.dark = smooth(9, -4, e); lit.value = lerp(1, .13, smooth(8, -9, e)); g.renderer.toneMappingExposure = lerp(.98, 1.7, smooth(6, -11, e)); g.scene.environmentIntensity = lerp(1.25, 4.4, smooth(10, -10, e)); this.mesh.position.copy(g.camera.position);
+    if (moon > 0) { this.dir.copy(u.moon.value); L.color.setRGB(.50, .66, 1); L.intensity = 3.4 * moon; } else { this.dir.copy(s); this.dir.y = Math.max(this.dir.y, .045); this.dir.normalize(); mix(L.color, 3); L.intensity = power; } // one light: the sun fades out below the horizon before the moon fades in
+    this.dark = smooth(9, -4, e); rim.value = smooth(4, -9, e); lit.value = lerp(1, .13, smooth(8, -9, e)); g.renderer.toneMappingExposure = lerp(.98, 1.95, smooth(6, -11, e)); g.scene.environmentIntensity = lerp(1.25, 8, smooth(4, -14, e)); this.mesh.position.copy(g.camera.position);
     const W = g.world.terrain.water.uniforms; W.sun.value.copy(this.dir); W.fogC.value.copy(this.fog); W.hor.value.copy(u.hor.value); W.zen.value.copy(u.zen.value); W.sunC.value.copy(L.color).multiplyScalar(L.intensity); W.lum.value = lit.value;
     const step = g.set.quality === 'low' ? .05 : .022; if (this.last.distanceTo(s) > step || this.bakedAt < 0) this.bake(); this.lights(dt);
   }
