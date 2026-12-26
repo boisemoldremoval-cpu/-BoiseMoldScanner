@@ -7,12 +7,16 @@ A 3D real-time strategy game in the browser: three asymmetric factions, three ma
 | `data.js` | Factions, units, buildings, maps. Tune balance here |
 | `sim.js` | Rules: economy, pathing, combat, fog, commands, save/load. No DOM |
 | `ai.js` | Computer opponent, plays through the same commands as a person |
-| `view.js` | three.js rendering, procedural models, effects, camera |
+| `view.js` | three.js rendering, building models, effects, camera |
 | `gfx.js` | PBR shaders, reflections, ambient occlusion, bloom, filmic grade |
 | `tex.js` | Photo-scanned surfaces, packed as data (colour, normal, roughness) |
+| `units.js` | Baked unit sculpts, full and light detail. Generated, do not edit |
+| `tools/units.src.js` | The unit sculpts themselves: edit these, then run `tools/sculpt.js` |
 | `ui.js` | Input, HUD, sound, menus, autosave |
 
 `node sim.test.js 1 hard v` plays every matchup, checks invariants and prints balance.
+
+To rebuild the units: `cd tools && npm i meshoptimizer@0.22.0 && node sculpt.js && node sculpt.js join`.
 
 ## Credits
 

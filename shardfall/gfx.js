@@ -63,20 +63,20 @@ vW=(modelMatrix*wF).xyz;`);
       let f = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vO;varying vec3 vON;varying vec2 vMR;varying vec3 oX;varying vec3 oY;uniform sampler2D fogT;uniform float fogA;uniform float time;' + NOISE + TXF + (kind === 'ground' ? GHF : kind === 'glow' ? '' : BHF));
       if (kind === 'body' || kind === 'team') f = f.replace('#include <color_fragment>', `#include <color_fragment>
 vec3 tw=TW(vON),an=abs(vON);vec2 ou=an.y>an.x&&an.y>an.z?vO.xz:an.x>an.z?vO.zy:vO.xy;
-float met=vMR.x,mt=step(.1,met),org=step(met,.02)*step(vMR.y,.5),stone=step(met,.02)*(1.-org),gold=step(.8,met),grime=fb(ou*2.7+vO.y);
+float sc=step(1.,vMR.y),rg=vMR.y-sc,met=vMR.x,mt=step(.1,met),org=step(met,.02)*step(rg,.5),stone=step(met,.02)*(1.-org),gold=step(.8,met),grime=fb(ou*2.7+vO.y);
 vec4 dn=vec4(0.,0.,0.,.6);float wear=0.;
-if(mt>.5){vec3 q=vO*.55;vec3 c=TC(plateC,q,tw);dn=TN(plateN,q,tw);float l=dot(c,vec3(.33))/.085;diffuseColor.rgb*=mix(1.,clamp(l,.25,2.),mix(.7,.35,gold));
-vec3 r=TC(rustC,vO*.38+.37,tw);float rs=smoothstep(.02,.10,r.r-r.b)*(1.-gold)*smoothstep(.75,.0,vO.y*.55+grime*.4-.1);diffuseColor.rgb=mix(diffuseColor.rgb,r*1.5,rs*${kind === 'team' ? '.35' : '.7'});
+if(mt>.5){vec3 q=vO*mix(.55,.9,sc);vec3 c=TC(plateC,q,tw);dn=TN(plateN,q,tw);float l=dot(c,vec3(.33))/.085;diffuseColor.rgb*=mix(1.,clamp(l,.25,2.),mix(.7,.35,gold));
+vec3 r=TC(rustC,vO*.38+.37,tw);float rs=smoothstep(.02,.10,r.r-r.b)*(1.-gold)*smoothstep(.75,.0,vO.y*.55+grime*.4-.1);diffuseColor.rgb=mix(diffuseColor.rgb,r*1.5,rs*(1.-.5*sc)*${kind === 'team' ? '.35' : '.7'});
 wear=smoothstep(.17,.32,r.b)*(1.-gold);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.35,.36),wear*.55);
-float pan=panel(ou);diffuseColor.rgb*=1.-pan*.62;diffuseColor.rgb*=1.-(1.-gold)*.22*step(.5,h21(floor(ou*1.45+vec2(.31,.17))+floor(vO.y*2.)));diffuseColor.rgb*=1.+rivet(ou)*.5;}
+float pan=panel(ou)*(1.-sc);diffuseColor.rgb*=1.-pan*.62;diffuseColor.rgb*=1.-(1.-gold)*(1.-sc)*.22*step(.5,h21(floor(ou*1.45+vec2(.31,.17))+floor(vO.y*2.)));diffuseColor.rgb*=1.+rivet(ou)*.5*(1.-sc);}
 if(org>.5){vec3 q=vO*.62;vec3 c=TC(hideC,q,tw);dn=TN(hideN,q,tw);diffuseColor.rgb*=mix(vec3(1.),clamp(c/.042,0.,3.2),.85);}
 if(stone>.5){vec3 q=vO*.42;vec3 c=TC(rockC,q,tw);dn=TN(rockN,q,tw);c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.55);diffuseColor.rgb*=c/.27;}
 diffuseColor.rgb*=mix(.55,1.12,smoothstep(-.1,.9,vO.y+grime*.5));`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMR.y+(dn.w-.55)*mix(.7,.35,gold)-wear*.1,.1,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=clamp(met,0.,1.);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rg+(dn.w-.55)*mix(.7,.35,gold)-wear*.1,.1,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=clamp(met,0.,1.);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-vec3 oZ=cross(oX,oY);normal=normalize(normal+(oX*dn.x+oY*dn.y+oZ*dn.z)*mix(mix(1.3,.6,gold),2.6,org));
+vec3 oZ=cross(oX,oY);normal=normalize(normal+(oX*dn.x+oY*dn.y+oZ*dn.z)*mix(mix(1.3,.6,gold),2.6,org)*mix(1.,.6,sc));
 #ifndef BARE
-if(mt>.5){float e=.018;float b0=BH(ou,mt),bx=BH(ou+vec2(e,0.),mt)-b0,by=BH(ou+vec2(0.,e),mt)-b0;vec3 tU=an.y>an.x&&an.y>an.z?oX:an.x>an.z?oZ:oX,tV=an.y>an.x&&an.y>an.z?oZ:oY;normal=normalize(normal-(tU*bx+tV*by)*(1./e));}
+if(mt>.5&&sc<.5){float e=.018;float b0=BH(ou,mt),bx=BH(ou+vec2(e,0.),mt)-b0,by=BH(ou+vec2(0.,e),mt)-b0;vec3 tU=an.y>an.x&&an.y>an.z?oX:an.x>an.z?oZ:oX,tV=an.y>an.x&&an.y>an.z?oZ:oY;normal=normalize(normal-(tU*bx+tV*by)*(1./e));}
 #endif`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance+=diffuseColor.rgb*gold*.10;float rim=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);totalEmissiveRadiance+=${kind === 'team' ? 'diffuseColor.rgb*.04+diffuseColor.rgb*rim*.4' : 'vec3(.45,.5,.6)*rim*.07+diffuseColor.rgb*rim*org*.6'};`);
@@ -111,7 +111,7 @@ float fr=.5+.5*dot(normalize(vON),normalize(vec3(-.4,.8,.45)));diffuseColor.rgb*
   }
   function materials(N, env) {
     const std = o => new R3.MeshStandardMaterial({ envMap: env, envMapIntensity: 1, ...o });
-    mats.body = patch(std({ vertexColors: true }), 'body', N); mats.team = patch(std({ color: '#fff' }), 'team', N); mats.glow = patch(new R3.MeshBasicMaterial({ vertexColors: true }), 'glow', N); mats.ground = patch(std({ vertexColors: true, envMapIntensity: .55 }), 'ground', N); return mats;
+    mats.body = patch(std({ vertexColors: true }), 'body', N); mats.team = patch(std({ vertexColors: true }), 'team', N); mats.glow = patch(new R3.MeshBasicMaterial({ vertexColors: true }), 'glow', N); mats.ground = patch(std({ vertexColors: true, envMapIntensity: .55 }), 'ground', N); return mats;
   }
   // sky dome used only for reflections and ambient light
   function env(ren) {
