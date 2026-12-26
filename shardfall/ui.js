@@ -29,8 +29,8 @@
     } return a;
   }
   function drawCard() {
-    cards = buildCard(); const s = cards.map(c => c ? c.n + (c.er ? 1 : 0) + (c.on ? 1 : 0) + (c.cnt ?? '') + (c.m ?? '') + (c.inf || '') : '-').join('|'); if (s === sig.card) return; sig.card = s;
-    $('card').innerHTML = cards.map((c, i) => c ? `<button data-i="${i}" aria-label="${esc(c.n)}" class="${c.er ? 'off' : ''} ${c.on ? 'on' : ''}" ${c.ic ? `style="background-image:url(${c.ic})"` : ''}><kbd>${K[i]}</kbd>${c.g && typeof c.g === 'string' && !c.ic ? `<svg viewBox="0 0 24 24"><path d="${c.g}"/></svg>` : ''}${c.m !== undefined ? `<small>${c.m || ''}${(c.g2 ?? (typeof c.g === 'number' ? c.g : 0)) ? ` <em>${c.g2 ?? c.g}</em>` : ''}</small>` : c.cnt !== undefined ? `<small>${c.cnt}</small>` : ''}</button>` : '<span></span>').join('');
+    cards = buildCard(); const s = cards.map(c => c ? c.n + (c.er ? 1 : 0) + (c.on ? 1 : 0) + (c.cnt ?? '') + (c.m ?? '') + (c.inf || '') : '-').join('|'); if (s === sig.card) return; sig.card = s; $('con').dataset.r = S.p[me].race;
+    $('card').innerHTML = cards.map((c, i) => c ? `<button data-i="${i}" aria-label="${esc(c.n)}" class="${c.er ? 'off' : ''} ${c.on ? 'on' : ''}" ${c.ic ? `style="background-image:url(${c.ic}),var(--bl)"` : ''}><kbd>${K[i]}</kbd>${c.g && typeof c.g === 'string' && !c.ic ? `<svg viewBox="0 0 24 24"><path d="${c.g}"/></svg>` : ''}${c.m !== undefined ? `<small>${c.m || ''}${(c.g2 ?? (typeof c.g === 'number' ? c.g : 0)) ? ` <em>${c.g2 ?? c.g}</em>` : ''}</small>` : c.cnt !== undefined ? `<small>${c.cnt}</small>` : ''}</button>` : '<span></span>').join('');
   }
   function press(i) { const c = cards[i]; if (c) { if (coarse && c.m !== undefined) say(c.n); c.go(); drawCard(); } }
   function tip(i) { const c = cards[i], t = $('tip'); if (!c) { t.hidden = true; return; } t.hidden = false; t.innerHTML = `<b>${esc(c.n)}</b>${esc(c.tx || '')} <span>${esc(c.inf || '')}</span>${c.er ? `<em>${esc(c.er)}</em>` : ''}`; }
