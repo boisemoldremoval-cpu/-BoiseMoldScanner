@@ -13,6 +13,7 @@ import { Building } from './building.js';
 import { World } from './world.js';
 import { FX } from './fx.js';
 import { Audio } from './audio.js';
+import { lens } from './finish.js';
 import { Fighter, NAMES } from './fighter.js';
 import { Actor } from './actor.js';
 import { Bot, LEVELS } from './bot.js';
@@ -173,6 +174,7 @@ class Game {
     for (const l of this.loot) { l.r += dt; l.m.position.set(l.x, l.y, l.z); l.model.position.y = l.my + .16 + Math.sin(l.r * 2) * .04; l.m.rotation.y = l.r * .7; }
     const Q = this.Q, tx = Q.span * 2 / Q.shadow * 8, sx = Math.round(f.x / tx) * tx, sz = Math.round(f.z / tx) * tx, sy = Math.round((f.y || 0) / 4) * 4; this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx, sy, sz).addScaledVector(this.day.dir, 95); this.sun.target.updateMatrixWorld(); this.audio.L.x = c.x; this.audio.L.y = c.y; this.audio.L.z = c.z; this.audio.L.yaw = this.player?.yaw || 0;
     if (this.audio.ctx) { this.audio.sea.gain.setTargetAtTime(.02 + .22 * clamp((Math.hypot(c.x, c.z) - 32) / 30, 0, 1), this.audio.ctx.currentTime, .3); this.audio.storm.gain.setTargetAtTime(this.phase === 'menu' ? 0 : inAsh ? .9 : .5 * clamp(1 - (R.r - Math.hypot(c.x - R.x, c.z - R.z)) / 22, 0, 1), this.audio.ctx.currentTime, .3); }
+    lens.value = this.renderer.domElement.height * .5 / Math.tan(this.camera.fov * .00873); for (const f of Object.values(this.fighters)) if (f.locks) f.locks.visible = f.root.position.distanceTo(this.camera.position) * Math.tan(this.camera.fov * .00873) < 6.5; // single hairs only when close enough to see them
     this.renderer.info.reset(); this.composer.render(dt);
   }
 }
