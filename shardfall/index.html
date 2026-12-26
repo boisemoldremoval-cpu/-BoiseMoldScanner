@@ -14,9 +14,17 @@
     <div id="con"><div id="mapw"><canvas id="mini" width="288" height="288" aria-label="Minimap"></canvas></div><div id="sel"></div><div id="card"></div></div>
     <div id="tip" hidden></div>
   </div>
-  <section id="menu"><div id="mbox"><h1>Shardfall</h1><p id="lead">Mine the crystals, raise an army, break the other side.</p><div id="mbody"><p id="load">Loading the battlefield</p></div></div></section>
+  <section id="drop" hidden></section>
+  <section id="menu"><div id="mbox"><h1>Shardfall</h1><p id="lead">Mine the crystals, raise an army, break the other side.</p><div id="mbody"><p id="load" role="status">Loading the battlefield</p><div id="bar"><i></i></div></div></div></section>
 </main>
-<script src="data.js"></script><script src="sim.js"></script><script src="ai.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('load').textContent='The 3D library could not load. Check your connection and reload the page.'"></script>
-<script src="tex.js"></script><script src="units.js"></script><script src="scans.js"></script><script src="sky.js"></script><script src="gfx.js"></script><script src="view.js"></script><script src="audio.js"></script><script src="ui.js"></script>
+<script>
+// load the big files in order behind a progress bar; a failed file says so and offers another try
+{
+  const $ = i => document.getElementById(i), F = [['data.js', 1], ['sim.js', 1], ['ai.js', 1], ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 6], ['tex.js', 71], ['units.js', 175], ['scans.js', 35], ['sky.js', 2], ['gfx.js', 1], ['view.js', 1], ['audio.js', 1], ['ui.js', 1]], all = F.reduce((a, f) => a + f[1], 0) * 1.25; let done = 0, shown = 0, dead = false;
+  window.LOADING = (p, t) => { if (dead) return; shown = Math.max(shown, p); $('bar').firstElementChild.style.transform = `scaleX(${shown})`; if (t) $('load').textContent = t; };
+  window.LOADFAIL = t => { if (dead) return; dead = true; clearInterval(tk); $('load').textContent = t; const b = document.createElement('button'); b.textContent = 'Try again'; b.className = 'go'; b.onclick = () => location.reload(); $('bar').replaceWith(b); };
+  const tk = setInterval(() => { if (done < F.length) LOADING(shown + (.76 - shown) * .012); else clearInterval(tk); }, 120);
+  let sum = 0; for (const [src, w] of F) { const e = document.createElement('script'); e.src = src; e.async = false; e.onload = () => { done++; sum += w; LOADING(sum / all, src === 'tex.js' ? 'Growing the armies' : src === 'units.js' ? 'Raising the terrain' : ''); }; e.onerror = () => LOADFAIL('Part of the game could not load. Check your connection.'); document.body.append(e); }
+}
+</script>
 </body></html>

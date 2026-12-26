@@ -16,6 +16,7 @@ A 3D real-time strategy game in the browser: three asymmetric factions, three ma
 | `snd/` | The sound itself as data, loaded after the game appears. Generated |
 | `tools/units.src.js`, `tools/buildings.src.js` | The sculpts: edit these, then run `tools/sculpt.js`. `mv(...)` marks a part that moves |
 | `tools/hard.js` | Bevelled solids, wall plates, louvres and bolts for the two built factions |
+| `tools/mycel.src.js` | Mycel units and buildings: living shapes that melt together |
 | `tools/scans.js` | Cuts scanned models down to game size |
 | `tools/voices.py`, `tools/speak.py`, `tools/sound.py` | Spoken lines, text to speech, and mastering into `snd/` |
 | `ui.js` | Input, HUD, menus, autosave |

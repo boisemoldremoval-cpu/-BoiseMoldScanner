@@ -152,8 +152,9 @@ function hard(groups, L, all, solids) {
 }
 async function main() {
   let S; for (const m of ['meshoptimizer', process.env.MESHOPT].filter(Boolean)) try { const q = require(m); S = q.MeshoptSimplifier || q; break; } catch { } if (!S) throw Error('Run npm i meshoptimizer@0.22.0 first'); await S.ready;
-  const src = require('./units.src.js')(K, (c, k, p, u) => new Group(c, k, p, u)), bs = require('./buildings.src.js')(), only = process.argv.slice(2), out = path.join(__dirname, 'baked'); fs.mkdirSync(out, { recursive: true });
+  const src = require('./units.src.js')(K, (c, k, p, u) => new Group(c, k, p, u)), my = require('./mycel.src.js')(K, (c, k, ...p) => new Group(c, k, p), Prim), bs = require('./buildings.src.js')(), only = process.argv.slice(2), out = path.join(__dirname, 'baked'); fs.mkdirSync(out, { recursive: true });
   for (const id in bs) src[id] = () => building(id, bs[id]);
+  Object.assign(src, my);
   for (const id in src) {
     if (only.length && !only.some(o => id.startsWith(o))) continue; if (typeof src[id] === 'function') src[id] = src[id](); const { h, n, g: whole, half, far, age = { v: { sag: [.008, 2.5], dent: [.005, 6] }, m: { sag: [.075, 2.6], dent: [.012, 5.5], live: src[id].h * (id === 'm_air' ? .32 : .85) }, a: { sag: [.010, 2.5], dent: [.004, 6] } }[id[0]] } = src[id], groups = whole.flatMap(G => G.split()), sd0 = AGE = { ...age, sd: id.length * 7 + id.charCodeAt(2) }, solids = groups.flatMap(g => g.p), all = id[0] === 'm' ? (x, y, z) => { let d = 9; for (const g of groups) d = min(d, g.d(x, y, z)); return d; } : (x, y, z) => { let d = 9; const ax = abs(x); for (const p of solids) { const X = p.mir ? ax : x, a = max(p.lo[0] - X, X - p.hi[0], p.lo[1] - y, y - p.hi[1], p.lo[2] - z, z - p.hi[2]); if (a < d) { const v = p.f(X, y, z); if (v < d) d = v; } } return d; }, parts = [], area = [];
     const hardG = id[0] !== 'm' ? groups.map(G => { const g = Object.assign(Object.create(Group.prototype), G); g.p = G.p.filter(p => p.T); G.p = G.p.filter(p => !p.T); return g; }).filter(g => g.p.length) : [], softG = groups.filter(G => G.p.length), field = groups.map((G, i) => id[0] === 'm' ? G : null);

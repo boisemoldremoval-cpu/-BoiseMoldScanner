@@ -23,7 +23,7 @@ const VIEW = ((D, M) => {
     v: () => { const g = new R3.CylinderGeometry(.04, .5, 1, 9, 9), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const h = q.getY(i) + .5; q.setZ(i, q.getZ(i) * (1 + h * .3) + h * h * 1.6); } g.computeVertexNormals(); return g; },
     o: () => crystal(oN++), r: () => new R3.TorusGeometry(.5, .055, 10, 48), h: () => drum(6, .47, .5, .05), y: () => crag(1), z: () => crag(4) };
   // metalness and roughness by paint; the shader adds panel lines to metal and cells to flesh
-const MR = { '#7d838a': [.62, .5], '#3b3f45': [.7, .52], '#a9adb0': [.75, .38], '#a8781f': [.3, .5], '#6b3d2e': [0, .34], '#452a33': [0, .4], '#c4a981': [0, .46], '#e0a83c': [.85, .3], '#c98f2c': [.85, .3], '#9c7430': [.85, .42], '#8e4a24': [.6, .5], T: [.35, .42] };
+const MR = { '#7d838a': [.62, .5], '#3b3f45': [.7, .52], '#a9adb0': [.75, .38], '#a8781f': [.3, .5], '#6b3d2e': [0, .34], '#452a33': [0, .4], '#c4a981': [0, .46], '#8a5a4c': [0, .44], '#e0a83c': [.85, .3], '#c98f2c': [.85, .3], '#9c7430': [.85, .42], '#8e4a24': [.6, .5], T: [.35, .42] };
   function merge(list) {
     const pos = [], nor = [], cs = [], mr = [], lg = [];
     for (const [g, c, mat, m, L] of list) { const a = g.index ? g.toNonIndexed() : g; a.applyMatrix4(mat); const p = a.attributes.position.array, n = a.attributes.normal.array, flip = mat.determinant() < 0; for (let i = 0; i < p.length; i += 9) for (const k of flip ? [0, 6, 3] : [0, 3, 6]) { pos.push(p[i + k], p[i + k + 1], p[i + k + 2]); nor.push(n[i + k], n[i + k + 1], n[i + k + 2]); cs.push(c.r, c.g, c.b); mr.push(m[0], m[1]); lg.push(L[0], L[1], L[2]); } }
