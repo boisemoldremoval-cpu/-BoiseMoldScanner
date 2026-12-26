@@ -77,7 +77,7 @@ $("snd").addEventListener("click", () => { SND.on = !SND.on; try { localStorage.
 renderSnd();
 
 /* ---------- features borrowed from the big poker apps ---------- */
-const PHRASES = ["Nice hand", "Good game", "Well played", "Unlucky", "Wow", "Thanks", "Good luck", "Thinking…", "Your move"];
+const PHRASES = ["Nice hand", "Good game", "Well played", "Unlucky", "Wow", "Thanks", "Good luck", "Thinking…", "Your move", "nh", "lol", "Ship it!", "All in!", "gl"];
 const TB_SECS = 20;
 const DAILY = [1000, 1500, 2000, 2500, 3000, 4000, 5000];
 // things you can toss at another player from their profile
@@ -196,7 +196,7 @@ async function startHand() {
   if (T.tourney) tourneyBlinds(T);
   T.runout = false; T.eq = null;
   T.handNo++; T.board = []; T.result = null; T.toAct = -1; T.curBet = T.bb; T.minRaise = T.bb;
-  for (const i of el) { const z = T.seats[i]; z.tbHands = (z.tbHands || 0) + 1; if (z.tbHands >= 10 && (z.tb ?? 3) < 3) { z.tb = (z.tb ?? 3) + 1; z.tbHands = 0; } }
+  for (const i of el) { const z = T.seats[i]; z.startStack = z.stack; if (z.tilt > 0) z.tilt--; z.tbHands = (z.tbHands || 0) + 1; if (z.tbHands >= 10 && (z.tb ?? 3) < 3) { z.tb = (z.tb ?? 3) + 1; z.tbHands = 0; } }
   T.seats.forEach((s, i) => { if (s) Object.assign(s, {inHand: el.includes(i), bet: 0, contrib: 0, folded: false, allIn: false, acted: false, shown: null, enc: null}); });
   T.button = btn;
   const deck = shuffledDeck(); const P = {handNo: T.handNo, deck, ptr: 0, holes: {}};
@@ -312,11 +312,20 @@ function botBanter(T) {
   const wins = new Set(T.result.winners.map(w => w.s)); let said = false;
   // now and then a bot that took the pot without a showdown shows what it had (a bluff, or the goods)
   for (const w of T.result.winners) { const s = T.seats[w.s]; if (s && s.bot && !w.hand && !s.shown && ctx.P && ctx.P.holes[w.s] && Math.random() < 0.18) { s.shown = ctx.P.holes[w.s]; log(T, s.pid, "shows " + s.shown.map(cardText).join(" ")); said = true; } }
+  const pick = a => a[Math.floor(Math.random() * a.length)], top = T.result.winners[0] && T.seats[T.result.winners[0].s];
   T.seats.forEach((s, i) => {
     if (!s || !s.bot || !s.inHand) return;
-    if (wins.has(i) && Math.random() < 0.25) said = say(T, s.pid, Math.random() < 0.5 ? 5 : 1) || said;
-    else if (!wins.has(i) && s.shown && Math.random() < 0.35) said = say(T, s.pid, Math.random() < 0.6 ? 0 : 3) || said;
+    const lost = (s.startStack || 0) - s.stack;
+    // a big loss puts a bot on tilt for a few hands
+    if (!wins.has(i) && lost >= Math.max(20 * T.bb, (s.startStack || 0) * 0.45)) { s.tilt = 3 + Math.floor(Math.random() * 4); if (Math.random() < 0.5) said = say(T, s.pid, pick([3, 4, 9])) || said; return; }
+    if (wins.has(i) && Math.random() < 0.3) said = say(T, s.pid, pick([11, 5, 10, 1])) || said;
+    else if (!wins.has(i) && s.shown && Math.random() < 0.35) said = say(T, s.pid, pick([9, 0, 3, 4])) || said;
   });
+  // now and then someone tosses something at the winner: a beer or a rose, or a tomato from a sore loser
+  if (top && Math.random() < 0.14) {
+    const pool = T.seats.filter(o => o && o.bot && o !== top), who = pool.length && pick(pool);
+    if (who) { const sore = who.inHand && !wins.has(T.seats.indexOf(who)); T.throws = T.throws || {}; T.throws[who.pid] = {to: top.pid, k: sore ? 2 : pick([0, 1, 4]), at: Date.now()}; said = true; }
+  }
   return said;
 }
 
@@ -377,10 +386,17 @@ function hostTick() {
       const fresh = T.curBet === 0 && T.seats.every(o => !o || !o.acted);
       // once no person is still in the hand, the bots play it out quickly
       const peopleIn = T.seats.some(o => o && !o.bot && o.inHand && !o.folded);
-      ctx.botKey = key; ctx.botDue = now + (peopleIn ? 450 + Math.random() * 750 + (fresh ? 550 : 0) : 160 + Math.random() * 240); return;
+      const plan = botMove(T, ctx.P, T.toAct), toCall = T.curBet - s.bet, r = Math.random();
+      const hard = plan[0] === "allin" || (plan[0] === "call" && toCall >= s.stack * 0.3) || (plan[0] === "raise" && plan[1] - s.bet >= s.stack * 0.4) || (plan[0] === "fold" && toCall >= s.stack * 0.3);
+      const easy = !hard && (plan[0] === "check" || (plan[0] === "fold" && toCall <= T.bb * 2));
+      let wait = peopleIn ? (hard ? 1500 + r * 2600 : easy ? 400 + r * 700 : 650 + r * 1100) + (fresh ? 400 : 0) : 160 + Math.random() * 240;
+      // a tough spot sometimes gets the time bank, like a real player thinking it over
+      if (peopleIn && hard && Math.random() < 0.1 && (s.tb ?? 3) > 0 && turnMs(T) > 10000) { s.tb = (s.tb ?? 3) - 1; T.turnStart += TB_SECS * 1000; log(T, s.pid, "uses the time bank (+" + TB_SECS + "s)"); wait += 3000 + r * 4000; pushT(); }
+      if (plan[0] === "allin" && peopleIn && Math.random() < 0.15) say(T, s.pid, 12);
+      ctx.botKey = key; ctx.botPlan = plan; ctx.botDue = now + Math.max(150, Math.min(wait, T.turnStart + turnMs(T) - now - 1200)); return;
     }
     if (now < ctx.botDue) return;
-    const [kind, to] = botMove(T, ctx.P, T.toAct);
+    const [kind, to] = ctx.botPlan || botMove(T, ctx.P, T.toAct); ctx.botPlan = null;
     if (!act(T, ctx.P, T.toAct, kind, to)) act(T, ctx.P, T.toAct, "call");
     pushT(); return;
   }

@@ -265,20 +265,31 @@ function equity(hole, board, nOpp, iters) {
   return win / iters;
 }
 // each bot has a style, so tables feel different and players can learn to read them
+// styles modelled on the players you meet in free-chip poker apps: mostly loose, plenty of all-ins, a few solid regulars
 const BOT_STYLES = {
-  rock: {name: "Rock", d: "Plays few hands and bets big when strong", tight: 0.25, aggro: 0.8, bluff: 0.3, call: -0.06, trap: 0.1},
-  station: {name: "Calling station", d: "Calls a lot and rarely raises", tight: -0.15, aggro: 0.45, bluff: 0.3, call: 0.12, trap: 0.25},
-  maniac: {name: "Maniac", d: "Raises and bluffs often", tight: -0.3, aggro: 1.8, bluff: 2.6, call: 0.05, trap: 0.05},
-  shark: {name: "Shark", d: "Solid and tricky: traps with big hands", tight: 0.12, aggro: 1.15, bluff: 1.2, call: 0, trap: 0.3},
+  rock: {name: "Rock", d: "Plays few hands and bets big when strong", tight: 0.25, aggro: 0.8, bluff: 0.3, call: -0.06, trap: 0.1, shove: 0.01, minraise: 0},
+  station: {name: "Calling station", d: "Calls almost anything and chases draws", tight: -0.15, aggro: 0.45, bluff: 0.3, call: 0.12, trap: 0.25, shove: 0.02, minraise: 0.25},
+  maniac: {name: "Maniac", d: "Raises and bluffs often", tight: -0.3, aggro: 1.8, bluff: 2.6, call: 0.05, trap: 0.05, shove: 0.06, minraise: 0.2},
+  shover: {name: "Shover", d: "Goes all-in a lot, especially before the flop", tight: -0.1, aggro: 1.3, bluff: 1.4, call: 0.08, trap: 0.05, shove: 0.2, minraise: 0.05},
+  shark: {name: "Shark", d: "Solid and tricky: traps with big hands", tight: 0.12, aggro: 1.15, bluff: 1.2, call: 0, trap: 0.3, shove: 0.02, minraise: 0},
 };
-const STYLE_KEYS = Object.keys(BOT_STYLES);
-function styleOf(name) { let h = 7; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return BOT_STYLES[STYLE_KEYS[h % STYLE_KEYS.length]]; }
+// 3 in 10 calling stations, 2 maniacs, 2 shovers, 2 rocks, 1 shark
+const STYLE_POOL = ["station", "station", "station", "maniac", "maniac", "shover", "shover", "rock", "rock", "shark"];
+function styleOf(name) {
+  // the regular cast gets the mix in a fixed rotation; any other name falls back to a hash
+  const k = typeof BOTS !== "undefined" ? BOTS.indexOf(name) : -1;
+  if (k >= 0) return BOT_STYLES[STYLE_POOL[(k * 7) % STYLE_POOL.length]];
+  let h = 7; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return BOT_STYLES[STYLE_POOL[h % STYLE_POOL.length]];
+}
 function botMove(T, P, i) {
   const s = T.seats[i], toCall = Math.min(T.curBet - s.bet, s.stack), pot = potOf(T);
   const L = live(T), opp = Math.max(1, Math.min(4, L.length - 1));
   // the same hand on the same street against the same field: reuse the estimate, so bots never stall the screen
   P.eqMemo = P.eqMemo || {}; const ek = i + ":" + T.board.length + ":" + opp;
-  const eq = P.eqMemo[ek] ?? (P.eqMemo[ek] = equity(P.holes[i], T.board, opp, 220)), r = Math.random(), sty = styleOf(s.bot), t = sty.tight;
+  const eq = P.eqMemo[ek] ?? (P.eqMemo[ek] = equity(P.holes[i], T.board, opp, 220)), r = Math.random(), r2 = Math.random();
+  // on tilt after a bad beat, any bot plays looser and wilder for a few hands
+  const base = styleOf(s.bot), sty = (s.tilt || 0) > 0 ? Object.assign({}, base, {tight: base.tight - 0.2, aggro: base.aggro * 1.5, bluff: base.bluff * 2, shove: base.shove * 2 + 0.03}) : base, t = sty.tight;
+  const hole = P.holes[i], ace = hole.some(c => rk(c) === 12), pair = rk(hole[0]) === rk(hole[1]);
   const strength = eq * (opp + 1);              // above 1 = better than an average hand against this many opponents
   const late = i === T.button;
   const odds = toCall / (pot + toCall || 1);
@@ -289,7 +300,9 @@ function botMove(T, P, i) {
     const limpers = Math.max(0, T.seats.filter(o => o && o.inHand && !o.folded && o.bet === BB).length - 1);
     openTo = T.curBet === BB ? round(BB * (2.5 + r) + limpers * BB) : T.curBet * 3;
   }
-  const raiseTo = frac => Math.max(T.curBet + T.minRaise, T.phase === "preflop" ? openTo : T.curBet + round(pot * frac));
+  const raiseTo = frac => r2 < sty.minraise ? T.curBet + T.minRaise : Math.max(T.curBet + T.minRaise, T.phase === "preflop" ? openTo : T.curBet + round(pot * frac));
+  // the free-chip shove: all-in before the flop, more often with an ace, a pair or anything decent
+  if (T.phase === "preflop" && r < sty.shove * (strength > 0.95 ? 1 : ace || pair ? 0.6 : 0.15)) return ["allin"];
   if (strength > 2.3 + t && (r < 0.2 * sty.aggro || s.stack <= pot)) return ["allin"];
   if (strength > 1.75 + t) {
     // big hand: usually bet it, sometimes slow-play (trap) by just checking or calling
@@ -300,6 +313,10 @@ function botMove(T, P, i) {
   if (toCall === 0) return r < (late ? 0.14 : 0.07) * sty.bluff && opp <= 2 && T.phase !== "preflop" ? ["raise", raiseTo(0.45 + 0.1 * (sty.bluff > 2))] : ["check"];
   // a maniac sometimes re-raises with nothing
   if (sty.bluff > 2 && !big && r < 0.07 && opp <= 2) return ["raise", raiseTo(0.6)];
+  // loose players call big bets and all-ins with any ace or pair before the flop, and chase or hero-call after it
+  if (big && sty.call >= 0.08 && (T.phase === "preflop" ? (ace || pair) && r < 0.8 : eq >= odds - 0.12)) return ["call"];
+  // and they limp: just calling the big blind with lots of hands
+  if (T.phase === "preflop" && toCall <= BB && sty.call >= 0.05 && strength > 0.55 + t) return ["call"];
   if (eq >= odds + (big ? 0.12 : 0.03) - sty.call || (toCall <= BB && strength > 0.75 + t)) return ["call"];
   return ["fold"];
 }
