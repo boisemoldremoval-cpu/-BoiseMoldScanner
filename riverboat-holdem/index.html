@@ -664,6 +664,20 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
 .lasthand .lh-row.win{border-color:var(--brass-lo);background:#2a1f12}
 .lasthand .lh-row b{font-family:var(--f-ui);font-size:15px}.lasthand .lh-row span{grid-column:1;font-size:13px;color:var(--muted)}
 .lasthand .lh-row .lh-cards{grid-column:2;grid-row:1 / span 2}
+/* tournaments */
+#overlay .spinbox .wwrap{width:min(260px,52vw,46vh);margin:2px auto}
+#overlay .spinbox.landed .wsvg{animation:wglow 1s ease-in-out infinite alternate}
+#overlay .spinbox .osub b{color:var(--win);font-size:1.15em}
+.fillrow{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:420px}
+.fillrow .fp{display:flex;flex-direction:column;align-items:center;gap:3px;animation:giftpop .45s cubic-bezier(.2,1.6,.4,1) both}
+.fillrow .fp .av{width:44px;height:44px}.fillrow .fp b{font-family:var(--f-ui);font-size:13px}
+.stand{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px;width:min(320px,100%);text-align:left}
+.stand li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 10px;border-radius:9px;background:#0005}
+.stand li.me{background:#2a1f12;outline:1px solid var(--brass-lo)}
+.stand span{font-family:var(--f-ui);color:var(--muted)}.stand b{font-family:var(--f-ui);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stand em{font-style:normal;font-family:var(--f-ui);color:var(--win)}
+.stand.blinds{width:100%}
+@media (max-width:720px){#overlay{position:fixed;inset:0;border-radius:0;z-index:35;background:#000c}}
+body.ovl #dock{visibility:hidden}
 /* private tables */
 .privcard{margin-top:14px;display:grid;gap:10px}
 .privcard h2{margin:0}
@@ -1258,7 +1272,7 @@ function betweenHands(T) {
   T.phase = "waiting"; T.toAct = -1; T.result = null; T.board = []; T.waitSince = Date.now(); T.runout = false; T.eq = null;
   if (T.tourney && !T.tourney.winner) {
     const still = T.seats.filter(Boolean);
-    if (still.length === 1) { T.tourney.winner = still[0].pid; log(T, still[0].pid, "wins the tournament and " + fmt(T.tourney.prize) + " chips"); }
+    if (still.length === 1) { T.tourney.winner = still[0].pid; log(T, still[0].pid, "wins the tournament and " + fmt((T.tourney.pays || [T.tourney.prize])[0]) + " chips"); }
   }
 }
 function abortHand(T) {
@@ -1714,10 +1728,10 @@ function hostTick() {
   if (ctx.busy) { if (!ctx.busySince) ctx.busySince = now; if (now - ctx.busySince < 15000) return; ctx.busy = false; }
   ctx.busySince = 0;
   if (T.phase === "showdown" && !T.result) { betweenHands(T); pushT(); return; }
-  if (T.tourney && (T.tourney.winner || now < T.tourney.start || !T.seats.some(z => z && z.pid === ctx.me))) return;
+  if (T.tourney && (T.tourney.winner || now < T.tourney.start)) return;
   if (T.runout) { if (now - T.runAt > 1150) { runoutStep(T, ctx.P); pushT(); } return; }
   if (T.phase === "showdown" && T.result && !T.result.chat && now - T.result.at > 1000) { if (botBanter(T)) pushT(); return; }
-  if (T.phase === "showdown" && T.result && now - T.result.at > (T.result.winners.some(w => w.hand) ? NEXT_MS : NEXT_QUIET_MS)) { betweenHands(T); autoBots(T, false); if (eligible(T).length >= 2) startHand(); else pushT(); return; }
+  if (T.phase === "showdown" && T.result && now - T.result.at > (!T.seats.some(z => z && !z.bot) ? 1200 : T.result.winners.some(w => w.hand) ? NEXT_MS : NEXT_QUIET_MS)) { betweenHands(T); autoBots(T, false); if (eligible(T).length >= 2) startHand(); else pushT(); return; }
   if (T.phase === "waiting") {
     if (eligible(T).length >= 2) return startHand();
     // someone is waiting alone: a bot sits down after a short beat
@@ -1958,18 +1972,19 @@ const WHEEL_COL = ["#7a1f24", "#1f5a44", "#2c2550", "#8a5a1c"];
 const kfmt = v => v >= 1000 ? (v % 1000 ? (v / 1000).toFixed(1) : v / 1000) + "K" : String(v);
 const dailyReady = b => !!b && (b.daily || {}).last !== dayKey();
 const dailyDay = b => { const d = (b && b.daily) || {}; return d.last === dayKey() ? d.streak : d.last === dayKey(-1) ? (d.streak || 0) + 1 : 1; };
-function wheelSVG(segs) {
+function wheelSVG(segs, lab, gid) {
+  lab = lab || kfmt; gid = gid || "wspin";
   const n = segs.length, a = 360 / n, R = 100; let g = "";
   const pt = (deg, r) => { const t = (deg - 90) * Math.PI / 180; return (110 + r * Math.cos(t)).toFixed(2) + " " + (110 + r * Math.sin(t)).toFixed(2); };
   segs.forEach((v, k) => {
     const jack = v === Math.max(...segs) && n > 8, fill = jack ? "url(#wjack)" : WHEEL_COL[k % WHEEL_COL.length];
     g += '<path d="M110 110 L' + pt(k * a, R) + " A" + R + " " + R + " 0 0 1 " + pt((k + 1) * a, R) + 'Z" fill="' + fill + '" stroke="#e9c96b" stroke-width="1.4"/>';
-    g += '<text transform="rotate(' + (k * a + a / 2) + ' 110 110)" x="110" y="' + (n > 8 ? 36 : 40) + '" text-anchor="middle" class="wl' + (jack ? " jack" : "") + '">' + kfmt(v) + "</text>";
+    g += '<text transform="rotate(' + (k * a + a / 2) + ' 110 110)" x="110" y="' + (n > 8 ? 36 : 40) + '" text-anchor="middle" class="wl' + (jack ? " jack" : "") + '">' + lab(v) + "</text>";
   });
   let pegs = ""; for (let k = 0; k < n; k++) pegs += '<circle cx="' + pt(k * a, 104).split(" ")[0] + '" cy="' + pt(k * a, 104).split(" ")[1] + '" r="2.6" fill="#fff3c8" stroke="#6e5220" stroke-width=".8"/>';
   return '<svg viewBox="0 0 220 220" class="wsvg" aria-hidden="true"><defs><linearGradient id="wjack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a3"/><stop offset="1" stop-color="#c9932f"/></linearGradient>' +
     '<radialGradient id="whub" cx="40%" cy="35%"><stop offset="0" stop-color="#fff3c8"/><stop offset=".5" stop-color="#e2bd68"/><stop offset="1" stop-color="#8a6420"/></radialGradient></defs>' +
-    '<circle cx="110" cy="110" r="108" fill="#2a1a10" stroke="#e9c96b" stroke-width="3"/><g id="wspin">' + g + "</g>" + pegs +
+    '<circle cx="110" cy="110" r="108" fill="#2a1a10" stroke="#e9c96b" stroke-width="3"/><g id="' + gid + '">' + g + "</g>" + pegs +
     '<circle cx="110" cy="110" r="20" fill="url(#whub)" stroke="#6e5220" stroke-width="2"/><text x="110" y="115" text-anchor="middle" class="whubt">SPIN</text></svg>';
 }
 // opts: {kind, title, sub, segs, pick() -> value, extra, commit(value) -> Promise<{ok, total, text}>}
@@ -2076,6 +2091,21 @@ function openSettings() {
     "</div><div class=\"sub\">At cash tables</div><div class=\"bs-opts\">" + box("max", "Buy in at max", "Always bring the most chips the table allows", o.max) +
     box("topoff", "Auto top-off", "After each hand, refill your stack to your buy-in", o.topoff) + box("rebuy", "Auto re-buy", "If you run out, buy back in automatically", o.rebuy) +
     '</div><div class="bs-row"><button class="big raise" data-lucky-close>Done</button></div></div>';
+  ctx.buyFor = null; showSheet();
+}
+
+/* ---------- tournament info ---------- */
+function tInfo(T) {
+  const t = T.tourney, left = T.seats.filter(Boolean), tot = left.reduce((a, s) => a + s.stack + (s.inHand && BETTING.includes(T.phase) ? s.contrib : 0), 0);
+  const mine = left.find(s => s.pid === ctx.me), rank = mine ? left.filter(s => s.stack > mine.stack).length + 1 : 0, nx = SPIN_LEVELS[Math.min(SPIN_LEVELS.length - 1, t.level + 1)];
+  return {left: left.length, rank, avg: left.length ? Math.round(tot / left.length) : 0, next: nx};
+}
+function openBlinds() {
+  const t = ctx.T && ctx.T.tourney; if (!t) return;
+  const mins = (t.levelMs || SPIN_LEVEL_MS) / 60000;
+  $("buysheet").innerHTML = '<div class="bs"><div class="olab">' + (t.kind === "sng" ? "Sit &amp; Go" : "Spin &amp; Win") + '</div><h3 id="bsTitle">Blind levels</h3><div class="sub">Blinds go up every ' + mins + " minutes.</div>" +
+    '<ol class="stand blinds">' + SPIN_LEVELS.map(([sb, bb], k) => '<li class="' + (k === t.level ? "me" : "") + '"><span>' + (k + 1) + "</span><b>" + fmt(sb) + " / " + fmt(bb) + "</b><em>" + (k === t.level ? "now" : k < t.level ? "" : "in " + Math.round((k * mins - (Date.now() - t.start) / 60000) * 10) / 10 + " min") + "</em></li>").join("") + "</ol>" +
+    '<div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
   ctx.buyFor = null; showSheet();
 }
 
@@ -2464,6 +2494,14 @@ function noteTransitions(T, pos) {
   const newHand = T.handNo !== anim.hand;
   if (newHand && anim.hand !== -1 && me >= 0 && T.seats[me].inHand && BETTING.includes(T.phase)) track({play: 1}, 1, st => { st.hands++; });
   if (me >= 0 && T.board.length >= 3 && anim.flopSeen !== T.id + T.handNo && T.seats[me].inHand && !T.seats[me].folded) { anim.flopSeen = T.id + T.handNo; track({flop: 1}, 0); }
+  // tournaments: announce knockouts, the bubble and heads-up play
+  if (T.tourney && Date.now() > T.tourney.start) {
+    const t = T.tourney, key = t.start; if (anim.tKey !== key) { anim.tKey = key; anim.tOut = t.out.length; anim.tFlags = {}; }
+    if (t.out.length > anim.tOut) { for (const o of t.out.slice(anim.tOut)) if (o.pid !== ctx.me) { const pz = prizeOf(t, o.pid); flash(nameOf(o.pid) + " finished " + ORD[o.place] + (pz ? " and won " + fmt(pz) : "") + "."); } anim.tOut = t.out.length; }
+    const left = T.seats.filter(Boolean).length, paid = (t.pays || [1]).length;
+    if (!t.winner && left === 2 && (t.size || 3) > 2 && !anim.tFlags.hu) { anim.tFlags.hu = true; setTimeout(() => slam("HEADS UP!", "hand"), 600); }
+    else if (!t.winner && left === paid + 1 && left > 2 && !anim.tFlags.bub) { anim.tFlags.bub = true; setTimeout(() => slam("BUBBLE!", "allin"), 600); }
+  }
   // things tossed between players
   anim.throws = anim.throws || {};
   for (const [p, v] of Object.entries(T.throws || {})) {
@@ -2683,8 +2721,8 @@ function render() {
   const hostTxt = ctx.local ? "Practice table" : !T || !T.hostId ? "Finding a dealer…" : T.hostId === ctx.me && ctx.isHost ? "You're dealing" : "Dealer: " + esc(nameOf(T.hostId));
   const players = T ? T.seats.filter(Boolean).length : 0;
   let metaH;
-  if (T && T.tourney) metaH = '<span><b>' + esc(cfg.name) + '</b></span><span>Prize <b>' + (T.tourney.kind === "sng" ? fmt(T.tourney.pays[0]) + "</b> 1st · <b>" + fmt(T.tourney.pays[1]) + "</b> 2nd" : Date.now() < T.tourney.start - 900 ? "spinning…</b>" : fmt(T.tourney.prize) + "</b> (×" + T.tourney.mult + ")") + '</span><span>Blinds <b>' + fmt(T.sb) + "/" + fmt(T.bb) +
-    '</b></span><span>Level <b>' + (T.tourney.level + 1) + '</b> · next in <b data-lvl>–</b></span><span>Players left <b>' + players + "/" + (T.tourney.size || 3) + "</b></span>";
+  if (T && T.tourney) { const ti = tInfo(T); metaH = '<span><b>' + esc(cfg.name) + '</b></span><span>Prize <b>' + (T.tourney.kind === "sng" ? T.tourney.pays.map(fmt).join(" / ") : Date.now() < T.tourney.start - 900 ? "spinning…" : fmt(T.tourney.prize) + " (×" + T.tourney.mult + ")") + "</b></span>" +
+    '<span>Blinds <b>' + fmt(T.sb) + "/" + fmt(T.bb) + '</b> → ' + fmt(ti.next[0]) + "/" + fmt(ti.next[1]) + ' in <b data-lvl>–</b></span><span>Left <b>' + ti.left + "/" + (T.tourney.size || 3) + "</b></span>" + (ti.rank ? "<span>Rank <b>" + ti.rank + "</b></span>" : "") + "<span>Avg <b>" + fmt(ti.avg) + "</b></span>"; }
   else metaH = '<span><span class="dot ' + (T && T.hostId ? "on" : "") + '"></span>' + hostTxt + "</span><span><b>" + esc(cfg.name) + "</b></span><span>Blinds <b>" + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</b></span>" + (T && T.turn && T.turn < TURN_MS ? '<span><b>Fast</b> · ' + T.turn / 1000 + "s</span>" : "") + (cfg.priv ? '<span class="invite">Code <b class="codechip">' + cfg.code + '</b><button class="mini" data-invite="' + cfg.code + '">Invite</button></span>' : "") +
     (T && T.handNo ? "<span>Hand <b>#" + T.handNo + "</b></span>" : "") + "<span>Seated <b>" + players + "/" + (T && T.max || N) + "</b></span>";
   if (meta.dataset.h !== metaH) { meta.innerHTML = metaH; meta.dataset.h = metaH; }
@@ -2831,36 +2869,55 @@ function render() {
 }
 function renderOverlay(T, me) {
   const ov = $("overlay"); if (!ov) return;
+  queueMicrotask(() => document.body.classList.toggle("ovl", !ov.hidden));
   const t = T && T.tourney;
   if (!t) { ov.hidden = true; ov.dataset.k = ""; ov.classList.remove("victory"); return; }
-  if (Date.now() < t.start && t.kind !== "sng") { if (ov.dataset.k !== "wheel") showWheel(t); return; }
+  if (Date.now() < t.start) { if (t.kind === "sng") { if (ov.dataset.k !== "fill") showFill(t); } else if (ov.dataset.k !== "wheel") showWheel(t); return; }
   const out = t.out.find(o => o.pid === ctx.me);
   const done = t.winner || out;
-  if (!done) { if (ov.dataset.k === "wheel" && Date.now() > t.start + 400) { ov.hidden = true; ov.dataset.k = ""; } return; }
+  if (!done || (out && !t.winner && ctx.watchT === t.start)) { if ((ov.dataset.k === "wheel" || ov.dataset.k === "fill") && Date.now() > t.start + 400 || ov.dataset.k.startsWith("end")) { ov.hidden = true; ov.dataset.k = ""; } return; }
   const k = "end" + (t.winner || "") + (out ? out.place : "");
   if (ov.dataset.k === k) return; ov.dataset.k = k;
   const place = t.winner === ctx.me ? 1 : out ? out.place : 2, prize = prizeOf(t, ctx.me), won = prize > 0;
   ov.classList.toggle("victory", won);
   ov.innerHTML = '<div class="obox' + '"><div class="opic ' + (won ? "win" : "lose") + '" role="img" aria-label="' + (won ? "Tournament winner's trophy" : "A losing hand") + '"></div><div class="olab">' + (t.kind === "sng" ? "Sit &amp; Go · " + (t.size || 5) + " players" : "Riverboat Spin · ×" + t.mult) + "</div>" +
     '<div class="ohead">' + (won ? (place === 1 ? "You won " : (out && out.tied ? "Tied for " : "") + ORD[place] + " place · ") + fmt(prize) + "!" : "You finished " + ORD[place]) + "</div>" +
-    '<div class="osub">' + (won ? "The prize is in your bank." : t.kind === "sng" ? "The top two players get paid. Better luck next time." : "Winner takes all. Better luck in the next spin.") + "</div>" +
-    '<div class="orow"><button class="big raise" ' + againAttr(t) + '>Play again · ' + fmt(t.buyIn) + '</button><button class="mini" data-endspin>Back to lobby</button></div></div>';
+    '<div class="osub">' + (won ? "The prize is in your bank." : t.kind === "sng" ? "The top " + (t.pays || []).length + " players get paid. Better luck next time." : "Winner takes all. Better luck in the next spin.") + "</div>" +
+    (t.winner ? standings(t) : "") +
+    '<div class="orow"><button class="big raise" ' + againAttr(t) + '>Play again · ' + fmt(t.buyIn) + "</button>" + (!t.winner ? '<button class="mini" data-watch>Watch the rest</button>' : "") + '<button class="mini" data-endspin>Back to lobby</button></div></div>';
   ov.hidden = false;
+}
+// Spin & Win: a prize wheel spins before the first hand and lands on the multiplier, as in Zynga
+const SPIN_WHEEL = [2, 3, 2, 4, 2, 3, 2, 6, 3, 2, 3, 8];
+function standings(t) {
+  const rows = [{pid: t.winner, place: 1}].concat(t.out.slice().sort((a, b) => a.place - b.place));
+  return '<ol class="stand">' + rows.map(r => { const pz = prizeOf(t, r.pid); return '<li class="' + (r.pid === ctx.me ? "me" : "") + '"><span>' + ORD[r.place] + "</span><b>" + esc(r.pid === ctx.me ? "You" : nameOf(r.pid)) + "</b><em>" + (pz ? "+" + fmt(pz) : "") + "</em></li>"; }).join("") + "</ol>";
 }
 function showWheel(t) {
   const ov = $("overlay"); ov.dataset.k = "wheel"; ov.hidden = false;
-  ov.innerHTML = '<div class="obox"><div class="spincoin" aria-hidden="true"></div><div class="olab">Prize multiplier</div><div class="wheel" id="wheelv">×2</div><div class="osub" id="wheelp">Spinning…</div></div>';
-  const opts = SPIN_MULTS.map(m => m[0]); let k = 0, delay = 60; const end = t.start - 900;
-  const step = () => {
-    const el = $("wheelv"); if (!el || ctx.T === null || !ctx.T.tourney || ctx.T.tourney !== t) return;
-    if (Date.now() >= end) {
-      el.textContent = "×" + t.mult; el.classList.add("land"); if (t.mult >= 10) el.classList.add("huge"); else if (t.mult >= 5) el.classList.add("big");
-      $("wheelp").textContent = "Winner takes " + fmt(t.prize) + " chips";
-      if (t.mult >= 5) sfx.win(); else sfx.chips(); return;
-    }
-    el.textContent = "×" + opts[k++ % opts.length]; sfx.card(); delay *= 1.12; setTimeout(step, delay);
+  ov.innerHTML = '<div class="obox spinbox"><div class="olab">Spin &amp; Win · prize multiplier</div><div class="wwrap"><div class="wptr" aria-hidden="true"></div>' + wheelSVG(SPIN_WHEEL, v => "×" + v, "tspin") + '</div><div class="osub" id="wheelp">Buy-in ' + fmt(t.buyIn) + ' · spinning…</div></div>';
+  const idx = SPIN_WHEEL.map((v, k) => v === t.mult ? k : -1).filter(k => k >= 0), k = idx[Math.floor(Math.random() * idx.length)] ?? 0;
+  const a = 360 / SPIN_WHEEL.length, target = 360 * (REDUCED ? 1 : 5) + (360 - (k * a + a / 2)) + (Math.random() - 0.5) * a * 0.5;
+  const dur = Math.max(1200, Math.min(2800, t.start - 900 - Date.now())), t0 = performance.now(); let last = -1;
+  const frame = now => {
+    const g = $("tspin"); if (!g || !ctx.T || ctx.T.tourney !== t) return;
+    const p = Math.min(1, (now - t0) / dur), ang = target * (1 - Math.pow(1 - p, 4)); g.setAttribute("transform", "rotate(" + ang.toFixed(2) + " 110 110)");
+    const seg = Math.floor((ang + a / 2) / a); if (seg !== last) { last = seg; sfx.card(); }
+    if (p < 1) return requestAnimationFrame(frame);
+    ov.querySelector(".spinbox").classList.add("landed"); $("wheelp").innerHTML = "<b>×" + t.mult + "</b> · winner takes <b>" + fmt(t.prize) + "</b> chips";
+    if (t.mult >= 4) { sfx.win(); setTimeout(() => slam("×" + t.mult + " PRIZE!", "hand"), 200); } else sfx.chips();
   };
-  step();
+  requestAnimationFrame(frame);
+}
+// Sit & Go: seats fill up before the cards come out
+function showFill(t) {
+  const ov = $("overlay"); ov.dataset.k = "fill"; ov.hidden = false;
+  const ps = ctx.T.seats.filter(Boolean);
+  ov.innerHTML = '<div class="obox fillbox"><div class="olab">Sit &amp; Go · ' + (t.size || 5) + ' players</div><div class="ohead" id="fillc">Finding players…</div><div class="fillrow">' +
+    ps.map((s, k) => '<span class="fp" style="animation-delay:' + (k * 0.22).toFixed(2) + 's">' + avHTML(s.pid) + "<b>" + esc(s.pid === ctx.me ? "You" : nameOf(s.pid)) + "</b></span>").join("") + "</div>" +
+    '<div class="osub">' + fmt(SNG_STACK) + " chips each · pays " + t.pays.map((v, k) => ORD[k + 1] + " " + fmt(v)).join(" · ") + "</div></div>";
+  ps.forEach((_, k) => setTimeout(() => { const c = $("fillc"); if (c && ov.dataset.k === "fill") { c.textContent = "Finding players… " + (k + 1) + "/" + ps.length; sfx.chip(); } }, k * 220));
+  setTimeout(() => { if (ctx.T && ctx.T.tourney === t) slam("SHUFFLE UP AND DEAL!", "hand"); }, Math.max(0, t.start - Date.now() - 300));
 }
 function startSpin(buy) { return startTourney("spin", buy); }
 async function startTourney(kind, buy, size) {
@@ -2874,7 +2931,7 @@ async function startTourney(kind, buy, size) {
   const n = sng && size === 9 ? 9 : 5, payP = n === 9 ? SNG9_PAYS : SNG_PAYS;
   const pool = buy * n, stack = sng ? SNG_STACK : SPIN_STACK, levelMs = sng ? SNG_LEVEL_MS : SPIN_LEVEL_MS;
   const pays = payP.map(f => Math.round(pool * f)); pays[0] += pool - pays.reduce((a, b) => a + b, 0);
-  T.tourney = sng ? {kind, size: n, buyIn: buy, mult: 1, prize: pool, pays, start: Date.now() + 800, levelMs, level: 0, out: [], winner: null, paid: false} :
+  T.tourney = sng ? {kind, size: n, buyIn: buy, mult: 1, prize: pool, pays, start: Date.now() + 2600, levelMs, level: 0, out: [], winner: null, paid: false} :
     {kind, size: 3, buyIn: buy, mult, prize: buy * mult, pays: [buy * mult], start: Date.now() + 3600, levelMs, level: 0, out: [], winner: null, paid: false};
   T.seats[0] = freshSeat(ctx.me, {stack, pub: ctx.keys && ctx.keys.pub});
   for (const i of !sng ? [3, 6] : n === 9 ? [1, 2, 3, 4, 5, 6, 7, 8] : [2, 4, 5, 7]) { addBot(T, i); T.seats[i].stack = stack; }
@@ -2979,7 +3036,7 @@ function renderDock(force) {
   if (!s && T.tourney) {
     const out = T.tourney.out.find(o => o.pid === ctx.me);
     dock.innerHTML = '<div class="dock-top"><div class="dock-title">' + (out ? "You're out of this tournament" : "Tournament") + '</div><div class="dock-tools"><button class="mini gold" ' + againAttr(T.tourney) + '>Play again · ' + fmt(T.tourney.buyIn) +
-      '</button><button class="mini" data-endspin>Back to lobby</button></div></div><div class="hint">' + (out ? "You finished " + ORD[out.place] + (prizeOf(T.tourney, ctx.me) ? " and won " + fmt(prizeOf(T.tourney, ctx.me)) + " chips" : "") + "." : "") + "</div>";
+      '</button><button class="mini" data-endspin>Back to lobby</button></div></div><div class="hint">' + (out ? "You finished " + ORD[out.place] + (prizeOf(T.tourney, ctx.me) ? " and won " + fmt(prizeOf(T.tourney, ctx.me)) + " chips" : "") + ". The rest play on: " + T.seats.filter(Boolean).length + " left." : "") + "</div>";
     return;
   }
   if (!s) {
@@ -3004,19 +3061,21 @@ function renderDock(force) {
   const autoBtn = T.tourney ? "" : '<button class="mini" data-cmd="autobots" aria-pressed="' + (T.autoBots !== false) + '" title="Let bots join and leave this table on their own">Auto bots</button>';
   const leaveBtn = T.tourney ? (T.tourney.winner ? "" : ctx.forfeit ? '<button class="mini danger" data-cmd="forfeit">Leave and forfeit ' + fmt(T.tourney.buyIn) + '</button><button class="mini" data-cmd="noforfeit">Keep playing</button>' :
     '<button class="mini" data-cmd="askforfeit">Leave tournament</button>') : "";
-  const lastBtn = ctx.lastHand && ctx.lastHand.table === T.id ? '<button class="mini" data-cmd="lasthand">Last hand</button>' : "";
+  const lastBtn = (ctx.lastHand && ctx.lastHand.table === T.id ? '<button class="mini" data-cmd="lasthand">Last hand</button>' : "") + (T.tourney ? '<button class="mini" data-cmd="blinds">Blinds</button>' : "");
   const tools = chatBtn + lastBtn + picTools() + autoBtn + (canAdd && !T.tourney ? '<button class="mini' + (s.stack === 0 ? " gold" : "") + '" data-cmd="addchips">' + (s.stack === 0 ? "Rebuy" : "Add chips") + "</button>" : "") +
     (ctx.local || T.tourney ? "" : '<button class="mini" data-cmd="sitout">' + (s.sitOut ? "I'm back" : "Sit out") + "</button>") +
     (T.tourney ? leaveBtn : s.leaving ? "" : '<button class="mini" data-cmd="standup" title="Give up your seat but keep watching">Stand up</button><button class="mini" data-cmd="leave">Leave table</button>');
   if (!myTurn) {
     if (ctx.pre) prePrune(T);
-    const t = "Seat " + (me + 1) + " <small>" + fmt(s.stack) + " chips</small>";
+    const ti0 = T.tourney && tInfo(T);
+    const t = ti0 ? "Rank " + ti0.rank + "/" + ti0.left + " <small>" + fmt(s.stack) + " chips · avg " + fmt(ti0.avg) + "</small>" : "Seat " + (me + 1) + " <small>" + fmt(s.stack) + " chips</small>";
     const inPlay = s.inHand && !s.folded && !s.allIn && BETTING.includes(T.phase);
     let h = T.runout ? "All-in. The rest of the board is being dealt." : s.sitOut ? "You're sitting out. You won't be dealt in until you come back." :
       T.phase === "waiting" ? "Waiting for the next hand." :
       s.inHand && !s.folded && BETTING.includes(T.phase) ? "Waiting for " + esc(nameOf(T.seats[T.toAct] ? T.seats[T.toAct].pid : "")) + "." :
       T.phase === "showdown" ? "Next hand starts in a few seconds." : "You're out of this hand.";
     if (s.leaving) h = "You'll leave when this hand ends.";
+    if (ti0) h += ' Next blinds ' + fmt(ti0.next[0]) + "/" + fmt(ti0.next[1]) + ' in <b data-lvl>–</b>.';
     const waitBB = s.waitBB && !s.inHand && !s.leaving;
     if (waitBB) h = s.postNow ? "You'll be dealt in next hand." : "You'll be dealt in when the big blind reaches you, or post it now to play the next hand.";
     const iWonQuiet = T.phase === "showdown" && T.result && !s.shown && T.result.winners.some(w => w.s === me && !w.hand);
@@ -3071,6 +3130,7 @@ function setRaise(v) {
 function updateTimers() {
   const T = ctx.T; if (!T) return;
   const lv0 = document.querySelector("[data-lvl]");
+  document.querySelectorAll("[data-lvl]").forEach((el, n) => { if (n && T.tourney) { const ms = Math.max(0, (T.tourney.levelMs || SPIN_LEVEL_MS) - (Math.max(0, Date.now() - T.tourney.start) % (T.tourney.levelMs || SPIN_LEVEL_MS))); el.textContent = Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0"); } });
   if (lv0 && T.tourney) { const ms = Math.max(0, (T.tourney.levelMs || SPIN_LEVEL_MS) - (Math.max(0, Date.now() - T.tourney.start) % (T.tourney.levelMs || SPIN_LEVEL_MS))); lv0.textContent = Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0"); }
   if (T.toAct < 0) return;
   const left = Math.max(0, turnMs(T) - (Date.now() - T.turnStart));
@@ -3147,6 +3207,7 @@ document.addEventListener("click", async e => {
   if (b.hasAttribute("data-lucky")) return spinLucky();
   if (b.hasAttribute("data-lucky-close")) return closeBuy();
   if (b.hasAttribute("data-endspin")) return endSpin();
+  if (b.hasAttribute("data-watch")) { ctx.watchT = ctx.T && ctx.T.tourney && ctx.T.tourney.start; render(); return; }
   if (b.dataset.claim) return claimMission(b.dataset.claim);
   if (b.hasAttribute("data-daily")) return openDaily();
   if (b.hasAttribute("data-buy")) { ctx.autoBuy = {id: ctx.tableId, amt: ctx.buyAmt}; return buyIn(ctx.buySeat, ctx.buyAmt); }
@@ -3165,6 +3226,7 @@ document.addEventListener("click", async e => {
   else if (cmd === "sitout") send({type: "sitout", on: !(s && s.sitOut)});
   else if (cmd === "standup") send({type: "leave"});
   else if (cmd === "lasthand") openLastHand();
+  else if (cmd === "blinds") openBlinds();
   else if (cmd === "leave") { send({type: "leave"}).then(() => setTimeout(() => goPage("home"), 500)); }
   else if (cmd === "timebank") send({type: "timebank"});
   else if (cmd === "showcards") send({type: "show"});

@@ -663,6 +663,20 @@ body.at-table #banner:not([hidden]){display:block;position:fixed;top:10px;left:5
 .lasthand .lh-row.win{border-color:var(--brass-lo);background:#2a1f12}
 .lasthand .lh-row b{font-family:var(--f-ui);font-size:15px}.lasthand .lh-row span{grid-column:1;font-size:13px;color:var(--muted)}
 .lasthand .lh-row .lh-cards{grid-column:2;grid-row:1 / span 2}
+/* tournaments */
+#overlay .spinbox .wwrap{width:min(260px,52vw,46vh);margin:2px auto}
+#overlay .spinbox.landed .wsvg{animation:wglow 1s ease-in-out infinite alternate}
+#overlay .spinbox .osub b{color:var(--win);font-size:1.15em}
+.fillrow{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:420px}
+.fillrow .fp{display:flex;flex-direction:column;align-items:center;gap:3px;animation:giftpop .45s cubic-bezier(.2,1.6,.4,1) both}
+.fillrow .fp .av{width:44px;height:44px}.fillrow .fp b{font-family:var(--f-ui);font-size:13px}
+.stand{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px;width:min(320px,100%);text-align:left}
+.stand li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 10px;border-radius:9px;background:#0005}
+.stand li.me{background:#2a1f12;outline:1px solid var(--brass-lo)}
+.stand span{font-family:var(--f-ui);color:var(--muted)}.stand b{font-family:var(--f-ui);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stand em{font-style:normal;font-family:var(--f-ui);color:var(--win)}
+.stand.blinds{width:100%}
+@media (max-width:720px){#overlay{position:fixed;inset:0;border-radius:0;z-index:35;background:#000c}}
+body.ovl #dock{visibility:hidden}
 /* private tables */
 .privcard{margin-top:14px;display:grid;gap:10px}
 .privcard h2{margin:0}

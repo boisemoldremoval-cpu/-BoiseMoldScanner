@@ -243,7 +243,7 @@ function betweenHands(T) {
   T.phase = "waiting"; T.toAct = -1; T.result = null; T.board = []; T.waitSince = Date.now(); T.runout = false; T.eq = null;
   if (T.tourney && !T.tourney.winner) {
     const still = T.seats.filter(Boolean);
-    if (still.length === 1) { T.tourney.winner = still[0].pid; log(T, still[0].pid, "wins the tournament and " + fmt(T.tourney.prize) + " chips"); }
+    if (still.length === 1) { T.tourney.winner = still[0].pid; log(T, still[0].pid, "wins the tournament and " + fmt((T.tourney.pays || [T.tourney.prize])[0]) + " chips"); }
   }
 }
 function abortHand(T) {
