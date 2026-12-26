@@ -1,0 +1,13 @@
+# Credits
+
+| What | Source | License |
+| --- | --- | --- |
+| Surface textures, sky, rocks, props, plants, sniper rifle, pistol, hatchet | [Poly Haven](https://polyhaven.com) | CC0 |
+| Character bodies, faces, hair and clothes | [MakeHuman](http://www.makehumancommunity.org) data | CC0 |
+| Animations and rig (Universal Animation Library), base gun models | [Quaternius](https://quaternius.com) | CC0 |
+| Sound effects | [Kenney](https://kenney.nl) and [OpenGameArt](https://opengameart.org) CC0 packs | CC0 |
+| Trees | generated with [EZ-Tree](https://github.com/dgreenheck/ez-tree) | MIT |
+| Rendering | [three.js](https://threejs.org) | MIT |
+| Ambient occlusion | [N8AO](https://github.com/N8python/n8ao) | CC0 |
+
+Game design, characters, map, names, HUD and code are original to this project.

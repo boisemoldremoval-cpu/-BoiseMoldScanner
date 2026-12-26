@@ -1,0 +1,32 @@
+// Keyboard + mouse, with an on-screen pad for phones and tablets.
+import { clamp } from './util.js';
+export class Input {
+  constructor(game, canvas) {
+    this.g = game; this.k = {}; this.mouse = {}; this.sens = 1; this.el = canvas; this.touch = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches; this.tm = { x: 0, z: 0 }; this.tb = {}; this.locked = false; this.free = false;
+    addEventListener('keydown', e => { if (e.target.closest?.('input,select')) return; if (!e.repeat) { this.k[e.code] = true; this.press(e.code, e); } if (game.active && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'KeyF', 'KeyC', 'KeyV', 'KeyG', 'KeyQ', 'KeyX'].includes(e.code) && !e.ctrlKey) e.preventDefault(); }); addEventListener('keyup', e => this.k[e.code] = false); addEventListener('blur', () => { this.k = {}; this.mouse = {}; });
+    canvas.addEventListener('mousedown', e => { if (!game.active || this.touch) return; if (!this.locked && !this.free) { this.lock(); return; } this.mouse[e.button] = true; if (e.button === 2) e.preventDefault(); }); addEventListener('mouseup', e => this.mouse[e.button] = false); addEventListener('contextmenu', e => { if (game.active) e.preventDefault(); });
+    addEventListener('mousemove', e => { if (game.active && (this.locked || this.free && (this.mouse[0] || this.mouse[2] || true)) && !this.touch) this.turn(e.movementX, e.movementY); });
+    addEventListener('wheel', e => { if (!game.active || !game.player) return; const p = game.player, s = Math.sign(e.deltaY); let i = p.cur; for (let n = 0; n < 6; n++) { i += s; if (i > 4) i = -1; if (i < -1) i = 4; if (i === -1 || p.slots[i]) break; } p.select(i); }, { passive: true });
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === canvas; if (was && !this.locked && game.active && !game.ending) game.pause(true); }); document.addEventListener('pointerlockerror', () => { this.free = true; });
+    if (this.touch) this.pad();
+  }
+  lock() { if (this.touch) return; try { const p = this.el.requestPointerLock?.({ unadjustedMovement: true }); p?.catch?.(() => { try { const q = this.el.requestPointerLock(); q?.catch?.(() => this.free = true); } catch { this.free = true; } }); } catch { this.free = true; } }
+  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  turn(dx, dy) { const p = this.g.player; if (!p || p.dead || Math.abs(dx) > 400) return; const z = this.g.zoom || 1, s = .0022 * this.sens / z; p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s, -1.45, 1.45); }
+  press(c) {
+    const g = this.g, p = g.player; if (c === 'Escape' || c === 'KeyP') { if (g.active) g.pause(true); else if (g.paused) g.pause(false); return; } if (!g.active || !p || p.dead) return;
+    const B = { KeyQ: 'wall', KeyF: 'ramp', KeyV: 'floor', KeyX: 'roof' }[c]; if (B) { if (p.state === 'play') { p.build = p.build === B ? null : B; p.reloadT = 0; p.use = null; g.audio.play('ui', .3); g.dirty = true; } return; }
+    if (c === 'KeyT') return this.act('mat'); if (/^Digit[1-6]$/.test(c)) return p.select(+c[5] - 2); if (c === 'KeyR') p.reload(); if (c === 'KeyE') g.interact(p); if (c === 'KeyG') g.editWall(p); if (c === 'KeyM' || c === 'Tab') g.hud.bigMap(); if (c === 'KeyB') g.emote(p); if (c === 'KeyH') g.hud.help(); if (c === 'KeyZ') g.dropItem(p);
+  }
+  act(n) { const g = this.g, p = g.player; if (!p) return; if (n === 'mat') { const o = ['timber', 'stone', 'alloy']; p.mat = o[(o.indexOf(p.mat) + 1) % 3]; g.dirty = true; g.audio.play('ui', .3); } if (n === 'reload') p.reload(); if (n === 'use') g.interact(p); if (n === 'edit') g.editWall(p); if (['wall', 'ramp', 'floor', 'roof'].includes(n)) { p.build = n; g.dirty = true; } if (n === 'pause') g.pause(true); if (n === 'crouch') this.tc = !this.tc; if (n === 'ads') this.ta = !this.ta; }
+  apply(I) {
+    const k = this.k, T = this.touch; I.x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.tm.x; I.z = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + this.tm.z; I.jump = !!(k.Space || this.tb.jump); I.sprint = T ? Math.hypot(this.tm.x, this.tm.z) > .92 : !!(k.ShiftLeft || k.ShiftRight) !== !!this.g.set.autorun; I.crouch = !!(k.KeyC || k.ControlLeft || this.tc); I.fire = !!(this.mouse[0] || this.tb.fire); I.ads = !!(this.mouse[2] || this.ta);
+  }
+  pad() {
+    document.body.classList.add('touch'); const el = document.getElementById('pad'), st = el.querySelector('.stick'), nub = st.firstElementChild; let sid = null, lid = null, lx, ly;
+    addEventListener('touchstart', e => { if (!this.g.active) return; for (const t of e.changedTouches) { if (t.target.closest('button,.slots')) continue; if (t.clientX < innerWidth * .42 && sid === null) { sid = t.identifier; st.style.left = t.clientX + 'px'; st.style.top = t.clientY + 'px'; st.classList.add('on'); this.sx = t.clientX; this.sy = t.clientY; } else if (lid === null) { lid = t.identifier; lx = t.clientX; ly = t.clientY; } } }, { passive: true });
+    addEventListener('touchmove', e => { if (this.g.active) e.preventDefault(); for (const t of e.changedTouches) { if (t.identifier === sid) { let x = (t.clientX - this.sx) / 52, y = (t.clientY - this.sy) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.tm.x = x; this.tm.z = -y; nub.style.transform = `translate(${x * 42}px,${y * 42}px)`; } else if (t.identifier === lid) { this.turn((t.clientX - lx) * 2.3, (t.clientY - ly) * 2.3); lx = t.clientX; ly = t.clientY; } } }, { passive: false });
+    const end = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; this.tm.x = this.tm.z = 0; nub.style.transform = ''; st.classList.remove('on'); } if (t.identifier === lid) lid = null; } }; addEventListener('touchend', end); addEventListener('touchcancel', end);
+    for (const b of el.querySelectorAll('button')) { const n = b.dataset.a, hold = n === 'fire' || n === 'jump'; b.addEventListener('touchstart', e => { e.preventDefault(); if (hold) this.tb[n] = true; else this.act(n); if (n === 'fire') { lid = null; } }, { passive: false }); let bx, by; b.addEventListener('touchmove', e => { if (n !== 'fire') return; const t = e.changedTouches[0]; if (bx !== undefined) this.turn((t.clientX - bx) * 2.3, (t.clientY - by) * 2.3); bx = t.clientX; by = t.clientY; }, { passive: true }); const up = () => { if (hold) this.tb[n] = false; bx = undefined; }; b.addEventListener('touchend', up); b.addEventListener('touchcancel', up); }
+  }
+}

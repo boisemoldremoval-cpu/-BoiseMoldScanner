@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ashfall Duel</title>
+<meta name="claude:search" content="Ashfall Duel is an original third-person 1v1 shooter that runs in the browser. Pick one of two fighters, glide onto a volcanic island, open supply crates, harvest materials, build walls and ramps, and beat an AI rival before the ash closes in. Realistic golden-hour graphics with scanned materials. Also: build-and-shoot game, battle arena, last one standing.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","three/examples/jsm/":"./vendor/addons/","postprocessing":"./vendor/pp-stub.js","n8ao":"./vendor/N8AO.js"}}</script>
+</head>
+<body data-screen="load">
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div id="hurt"></div><div id="dirs"></div>
+  <div id="compass"></div>
+  <div id="top"><div id="round">Round 1</div><div id="score"><span id="na"></span><b id="sa">0</b><b id="sb">0</b><span id="nb"></span></div></div>
+  <div id="mapbox"><canvas id="mini" width="190" height="190"></canvas><div id="ringt"></div></div>
+  <div id="feed"></div><div id="gains"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><u></u></div><div id="hit"><i></i><i></i><i></i><i></i></div>
+  <div id="scope" hidden></div>
+  <div id="prompt" hidden><kbd>E</kbd><span></span></div>
+  <div id="prog" hidden><i></i><span></span></div>
+  <div id="vitals"><div id="arbar" class="bar"><i></i><b id="ar">0</b></div><div id="hpbar" class="bar"><i></i><b id="hp">100</b></div></div>
+  <div id="right">
+    <div id="ammo" hidden><span id="gname"></span><b id="mag"></b><small id="res"></small></div>
+    <div id="build"><div data-k="wall"><kbd>Q</kbd>Wall</div><div data-k="ramp"><kbd>F</kbd>Ramp</div><div data-k="floor"><kbd>V</kbd>Floor</div><div data-k="roof"><kbd>X</kbd>Roof</div></div>
+    <div id="mats"><div id="m_timber"><b>0</b>Timber</div><div id="m_stone"><b>0</b>Basalt</div><div id="m_alloy"><b>0</b>Steel</div></div>
+    <div class="slots"></div>
+  </div>
+  <div id="nums"></div><div id="toast"></div><div id="banner"></div>
+  <div id="bigmap" hidden><canvas width="640" height="640"></canvas></div>
+  <div id="pad"><div class="stick"><i></i></div>
+    <button data-a="fire" class="fire">Fire</button><button data-a="jump" class="jump">Jump</button><button data-a="crouch" class="crouch">Crouch</button><button data-a="ads" class="ads">Aim</button><button data-a="reload" class="reload">Reload</button><button data-a="use" class="use">Use</button>
+    <div class="bs"><button data-a="wall">Wall</button><button data-a="ramp">Ramp</button><button data-a="floor">Floor</button><button data-a="roof">Roof</button><button data-a="mat">Swap</button><button data-a="edit">Edit</button></div><button data-a="pause" class="pz">Pause</button>
+  </div>
+</div>
+
+<main id="menu">
+  <h1>Ashfall Duel</h1>
+  <p class="lede">Two fighters. One burning island.</p>
+  <div class="picks">
+    <button type="button" class="pick" data-w="a"><b>Cole Harrow</b><span>Harbor guard</span></button>
+    <button type="button" class="pick" data-w="b"><b>Nadia Voss</b><span>Rig mechanic</span></button>
+  </div>
+  <div class="row"><label>Mode</label><div class="seg" id="o_mode"></div></div>
+  <p id="modetext"></p>
+  <div class="row"><label>Rival</label><div class="seg" id="o_level"></div></div>
+  <button type="button" id="play">Play</button>
+  <div class="links"><button type="button" data-open="#settings">Settings</button><button type="button" data-open="#help">Controls</button></div>
+</main>
+
+<section id="pause" class="sheet" hidden><h2>Paused</h2><button type="button" id="resume" class="big">Resume</button><button type="button" data-open="#settings">Settings</button><button type="button" data-open="#help">Controls</button><button type="button" id="quit">Leave match</button></section>
+<section id="settings" class="sheet" hidden><h2>Settings</h2>
+  <div class="row"><label>Graphics</label><div class="seg" id="o_q"></div></div>
+  <label class="line">Keep it smooth<input type="checkbox" id="c_dyn"><small>Lowers resolution when the frame rate drops</small></label>
+  <label class="line">Always run<input type="checkbox" id="c_run"></label>
+  <label class="line">Look speed<input type="range" id="r_sens" min=".2" max="3" step=".05"></label>
+  <label class="line">Volume<input type="range" id="r_vol" min="0" max="1" step=".02"></label>
+  <button type="button" data-close class="big">Done</button></section>
+<section id="help" class="sheet" hidden><h2>Controls</h2>
+  <dl id="keys"><dt>W A S D</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint</dd><dt>Space</dt><dd>Jump, open canopy</dd><dt>C</dt><dd>Crouch, slide while sprinting</dd><dt>Mouse</dt><dd>Left fires, right aims</dd><dt>1 to 6</dt><dd>Hatchet and items, or scroll</dd><dt>R</dt><dd>Reload</dd><dt>E</dt><dd>Open crates, pick up</dd><dt>Q F V X</dt><dd>Wall, ramp, floor, roof. Hold fire to place</dd><dt>T</dt><dd>Change material</dd><dt>G</dt><dd>Edit a wall into a window or door</dd><dt>M</dt><dd>Map</dd><dt>B</dt><dd>Dance</dd><dt>Z</dt><dd>Drop item</dd><dt>Esc</dt><dd>Pause</dd></dl>
+  <p>Swing the hatchet at trees, rocks and scrap for building materials. Steam vents launch you high enough to glide. Stay out of the ash.</p>
+  <button type="button" data-close class="big">Done</button></section>
+<section id="result"><h2 id="rt"></h2><p id="rs"></p><table id="stats"></table><button type="button" id="again" class="big">Play again</button><button type="button" id="tomenu">Main menu</button></section>
+<div id="load"><h1>Ashfall Duel</h1><div><i></i></div><span>Loading the island</span></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
