@@ -19,6 +19,7 @@ Then go to http://localhost:8000. There is no build step. It needs a browser wit
 | --- | --- |
 | W A S D, mouse | Move, look (left fires, right aims) |
 | Shift / Space / C | Sprint / jump, open canopy / crouch, slide |
+| Y or middle mouse | Look over the other shoulder |
 | 1 to 6 or scroll | Hatchet and items |
 | Q F V X | Wall, ramp, floor, roof |
 | T / G | Change material / edit a wall you built |

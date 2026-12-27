@@ -56,3 +56,5 @@ body.inash #ringt::after{content:" Get back inside";color:#ff7a50}#bigmap{inset:
 @media(orientation:portrait){.touch #prompt{top:53%}}
 @media(orientation:landscape){.touch #prompt{top:57%}.touch #mapbox{width:108px}.touch #ringt{font-size:15px}.touch #ammo{bottom:4px}.touch #vitals{bottom:calc(58px + var(--sab))}.touch #pad .stick{top:calc(100% - 92px);left:calc(86px + var(--sal))}#pad .pz{left:calc(190px + var(--sal));top:calc(76px + var(--sat))}#pad .fire{bottom:calc(60px + var(--sab))}#pad .jump{bottom:calc(150px + var(--sab))}#pad .ads{bottom:calc(62px + var(--sab))}#pad .crouch{right:calc(94px + var(--sar));bottom:calc(132px + var(--sab))}#pad .reload{right:calc(160px + var(--sar));bottom:calc(150px + var(--sab))}#pad .use{right:calc(182px + var(--sar));bottom:calc(82px + var(--sab))}}
 .touch #mini{width:100%}
+
+#blocked{left:0;top:0;width:0;height:0}#blocked::before,#blocked::after{content:"";position:absolute;left:-8px;top:-1px;width:16px;height:3px;background:#ff4a36;box-shadow:0 0 0 1px rgba(0,0,0,.5);transform:rotate(45deg)}#blocked::after{transform:rotate(-45deg)}
