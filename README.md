@@ -1,14 +1,16 @@
 # Leftovers of Tomorrow
 
-A goofy point-and-click adventure in the style of the 1990s classics. A forgotten tuna casserole named Moldred has conquered the year 2285. Mags (today), Dewey (1885) and Gus (2285) pass items through a time-travelling fridge to stop him.
+A goofy point-and-click adventure in the style of the 1990s classics, told in five chapters. Mags (today), Dewey (1885) and Gus (2285) pass items through time to stop a tyrant casserole, a scheming roll of cling wrap, and the lunch Dewey forgot eleven months ago.
 
 **Play:** open `game/index.html` in a browser. Nothing to install. Progress saves automatically.
 
 | File | What it holds |
 |---|---|
-| `game/story.js` | Rooms, items, dialogue, puzzles and hints. Edit this to change the story. |
-| `game/art.js` | Every character, prop and background, drawn in code. |
-| `game/engine.js` | Walking, verbs, inventory, speech, saves, sound. |
+| `game/story.js` | Chapters 1 to 3: rooms, items, dialogue, puzzles and hints |
+| `game/chapters.js` | Chapters 4 and 5, their characters and places, and the chapter scenes |
+| `game/art.js` | The first characters, props and icons, plus the shading |
+| `game/scenes.js` | Painted rooms, light, and more characters and props |
+| `game/engine.js` | Camera, walking, verbs, inventory, speech, saves, sound |
 | `game/test.js` | Plays the game automatically (needs Node and Playwright): `node game/test.js` |
 
 ## Useful open-source repositories
