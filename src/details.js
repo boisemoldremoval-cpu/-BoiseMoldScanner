@@ -1,6 +1,7 @@
 // Joinery and fittings for buildings (frames, shutters, doors, joists, treads, eaves) and simple furniture. Looks only: collisions stay with the plain pieces.
 import * as T from 'three';
 import { box as raw, cyl as rawCyl, boxUV, merge } from './util.js';
+import { block } from './dress.js';
 let k = 0; const b = (...a) => { k += .37; return boxUV(raw(...a), .42, k % 1, (k * 1.7) % 1); }, c = (r0, r1, h, x, y, z, hex, seg = 8) => rawCyl(r0, r1, h, x, y, z, hex, seg);
 const WOOD = 0xd8c6ad, DARK = 0x9c8468, OLD = 0xb9c4bd, IRON = 0x34302c;
 let glass, iron, glow, bottle;
@@ -11,9 +12,14 @@ export const bottleMat = () => bottle ||= new T.MeshStandardMaterial({ vertexCol
 function shard(pts, z) { const g = new T.BufferGeometry(), p = []; for (let i = 1; i < pts.length - 1; i++) for (const q of [pts[0], pts[i], pts[i + 1]]) p.push(q[0], q[1], z); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; }
 // what a wall wears: {wood, iron, glass}; +z is the outdoor face
 export function wallTrim(mat, ed) {
-  const w = [], f = [], s = [];
+  const w = [], f = [], s = [], q = [], rock = mat === 'stone';
+  if (rock && ed !== 'solid' && !ed.startsWith('gable')) { const y = ed === 'window' ? 2.2 : 2.35, h = ed === 'window' ? .95 : .92; // a flat arch of wedge stones with a proud keystone
+    for (let i = -3; i <= 3; i++) { const g = block(.31, .30, i ? .28 : .34, 0, 0, 0, i % 2 ? 0xd8d0c2 : 0xf0e8da, .012, .004); if (!i) g.scale(1, 1.18, 1); g.rotateZ(-i * .055).translate(i * .305 * h / .95, y + .15 - Math.abs(i) * .012, 0); q.push(g); }
+    if (ed === 'window') q.push(block(2.02, .12, .46, 0, .97, .03, 0xe8e0d2, .018, .004)); }
   if (ed === 'window') {
-    w.push(b(1.98, .09, .42, 0, .985, .02, WOOD), b(2.06, .17, .3, 0, 2.28, 0, DARK), b(.09, 1.2, .27, -.85, 1.6, 0, WOOD), b(.09, 1.2, .27, .85, 1.6, 0, WOOD), b(1.7, .06, .1, 0, 2.17, 0, WOOD), b(1.7, .05, .1, 0, 1.045, 0, WOOD));
+    if (!rock) w.push(b(1.98, .09, .42, 0, .985, .02, WOOD), b(2.06, .17, .3, 0, 2.28, 0, DARK)); w.push( b(.09, 1.2, .27, -.85, 1.6, 0, WOOD), b(.09, 1.2, .27, .85, 1.6, 0, WOOD), b(1.7, .06, .1, 0, 2.17, 0, WOOD), b(1.7, .05, .1, 0, 1.045, 0, WOOD),
+      b(.035, .30, .05, -.27, 2.0, 0, WOOD), b(.035, .19, .05, .28, 2.06, 0, WOOD), b(.42, .032, .05, -.62, 1.88, 0, WOOD), b(.30, .032, .05, .68, 1.88, 0, WOOD), b(.035, .16, .05, .28, 1.13, 0, WOOD)); // what is left of the glazing bars
+    s.push(shard([[-.81, 1.9], [-.29, 1.9], [-.29, 2.14], [-.81, 2.14]], 0));
     for (const d of [-1, 1]) { const x = d * 1.33, z = .155; // shutters folded back against the wall
       w.push(b(.07, 1.24, .05, x - .36, 1.6, z, OLD), b(.07, 1.24, .05, x + .36, 1.6, z, OLD)); for (const y of [1.02, 1.6, 2.18]) w.push(b(.66, .08, .05, x, y, z, OLD));
       for (let i = 0; i < 14; i++) { const y = 1.09 + i * .076 + (i > 6 ? .05 : 0); w.push(b(.65, .062, .012, 0, 0, 0, OLD).rotateX(-.55).translate(x, y, z)); }
@@ -21,14 +27,14 @@ export function wallTrim(mat, ed) {
     s.push(shard([[-.8, 1.07], [-.35, 1.07], [-.5, 1.22], [-.66, 1.3], [-.72, 1.55], [-.8, 1.72]], 0), shard([[.8, 2.14], [.42, 2.14], [.58, 2.02], [.7, 1.8], [.8, 1.74]], 0), shard([[.8, 1.07], [.52, 1.07], [.63, 1.17], [.8, 1.36]], .01));
   }
   if (ed === 'door') {
-    w.push(b(.12, 2.35, .32, -.82, 1.175, 0, WOOD), b(.12, 2.35, .32, .82, 1.175, 0, WOOD), b(1.9, .17, .34, 0, 2.42, 0, DARK), b(1.6, .05, .4, 0, .06, 0, DARK));
+    w.push(b(.12, 2.35, .32, -.82, 1.175, 0, WOOD), b(.12, 2.35, .32, .82, 1.175, 0, WOOD), b(1.6, .05, .4, 0, .06, 0, DARK)); if (!rock) w.push(b(1.9, .17, .34, 0, 2.42, 0, DARK));
     for (const d of [-1, 1]) { const x = d * 1.27, z = .17; for (let i = 0; i < 4; i++) w.push(b(.183, 2.2, .045, x - .28 + i * .187, 1.2, z, i % 2 ? OLD : 0xa8b5ac)); // a leaf each side, standing open
       for (const y of [.42, 1.95]) w.push(b(.74, .13, .03, x, y, z + .037, OLD)); w.push(b(.1, 1.62, .028, 0, 0, 0, OLD).rotateZ(d * .36).translate(x, 1.19, z + .036)); for (const y of [.42, 1.95]) f.push(raw(.42, .035, .012, d * 1.1, y, z + .06, IRON)); f.push(c(.028, .028, .07, d * 1.57, 1.12, z + .08, 0x8a6a34).rotateZ(0)); }
   }
   if (ed === 'solid' && mat === 'timber') w.push(b(.12, 3.55, .05, 0, 0, 0, DARK).rotateZ(.93).translate(0, 1.5, -.13));
   if (mat === 'alloy') for (const x of [-1.95, 1.95]) for (let i = 0; i < 9; i++) for (const z of [-.105, .105]) f.push(raw(.026, .026, .016, x, .2 + i * .33, z, 0x5a5550));
   if (mat === 'timber') for (const x of [-1.6, -.8, .8, 1.6]) for (const y of [.3, 2.7]) f.push(raw(.02, .02, .012, x, y, .115, IRON));
-  return { wood: w.length ? merge(w) : null, iron: f.length ? merge(f) : null, glass: s.length ? merge(s) : null };
+  return { wood: w.length ? merge(w) : null, iron: f.length ? merge(f) : null, glass: s.length ? merge(s) : null, cut: q.length ? merge(q) : null };
 }
 // floors get joists, ramps get treads, tiled slopes get rafters, an overhanging eave, a gutter and a ridge cap. Built flat, z up, +y is the low edge.
 export function flatTrim(kind, mat, len) {

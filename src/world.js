@@ -5,6 +5,8 @@ import { LodPool, thin, rng, pick, rand, box as rawBox, cyl, merge, boxUV } from
 import { stone, grained } from './surface.js';
 import { furniture, glowMat } from './details.js';
 import { bounds, meshOf } from './assets.js';
+import { Dresser, cutStone } from './dress.js';
+import { pieceMatrix } from './building.js';
 const M4 = () => new T.Matrix4(), E = new T.Euler(), Q = new T.Quaternion(), V = new T.Vector3(), SC = new T.Vector3();
 const mtx = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => M4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), SC.setScalar(s)).clone();
 // type: [hit points, what it yields, amount per swing, collider: radius or 'box', height]
@@ -19,7 +21,7 @@ const indoors = (x, z, p = .15) => HOUSES.some(([i, j, w, d]) => x > i * CELL - 
 export class World {
   constructor(scene, A, phys, building, quality) {
     Object.assign(this, { scene, A, phys, building }); this.time = { value: 0 }; this.pools = {}; this.props = []; this.chests = []; this.spots = [];
-    Object.assign(A.parts, furniture(A.mats)); this.lampGlow = glowMat(); this.terrain = buildTerrain(scene, A.tex); this.grass = buildGrass(scene, this.time, 1.7, indoors); this.density = quality.grass; this.field = buildField(scene, this.time, indoors); this.field.density(this.density);
+    Object.assign(A.parts, furniture(A.mats)); this.lampGlow = glowMat(); building.cut = cutStone(A.tex); this.dress = new Dresser(scene, A, this.pools, this.lampGlow); this.terrain = buildTerrain(scene, A.tex); this.grass = buildGrass(scene, this.time, 1.7, indoors); this.density = quality.grass; this.field = buildField(scene, this.time, indoors); this.field.density(this.density);
     this.leafMats(); this.scatterPlants(quality.grass); this.landmarks(); this.rubble();
     this.vents = [[13.5, 9], [-15, 5], [2, -16.5]].map(([x, z]) => ({ x, z, y: height(x, z), t: 0 })); this.ventMeshes();
   }
@@ -102,9 +104,24 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
       for (let k = 0; k < 2; k++) this.spots.push([x0 + 1.4 + R() * (w * 4 - 2.8), y, z0 + 1.4 + R() * (d * 4 - 2.8)]);
     }
     const T0 = l + stories;
-    if (flat) { for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) B.place({ kind: 'floor', i: i + a, j: j + b, l: T0 }, 'timber', null, o); B.place({ kind: 'roof', i: i + 1, j: j + 1, l: T0 }, 'tile', null, o); this.chest((i + .6) * 4, (j + .6) * 4, .7, T0 * LH + .1); B.place({ kind: 'ramp', i: i + w, j: j + 1, l: l, dir: 3 }, 'timber', null, o); B.place({ kind: 'floor', i: i + w, j, l: l + 1 }, 'timber', null, o); return; }
-    if (d === 2) { for (let a = 0; a < w; a++) { B.place({ kind: 'floor', i: i + a, j, l: T0 }, 'timber', null, o); B.place({ kind: 'ramp', i: i + a, j, l: T0, dir: 1 }, 'tile', null, o); B.place({ kind: 'ramp', i: i + a, j: j + 1, l: T0, dir: 3 }, 'tile', null, o); } for (const x of [i, i + w]) { B.place({ kind: 'wall', ax: 'x', i: x, j, l: T0 }, 'timber', null, { ...o, edit: 'gableL' }); B.place({ kind: 'wall', ax: 'x', i: x, j: j + 1, l: T0 }, 'timber', null, { ...o, edit: 'gableR' }); } }
+    if (flat) { for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) B.place({ kind: 'floor', i: i + a, j: j + b, l: T0 }, 'timber', null, o); B.place({ kind: 'roof', i: i + 1, j: j + 1, l: T0 }, 'tile', null, o); this.chest((i + .6) * 4, (j + .6) * 4, .7, T0 * LH + .1); B.place({ kind: 'ramp', i: i + w, j: j + 1, l: l, dir: 3 }, 'timber', null, o); B.place({ kind: 'floor', i: i + w, j, l: l + 1 }, 'timber', null, o); this.adorn(i, j, w, d, l, mat, stories, ''); return; }
+    if (w === 2 && d === 3) { for (let b = 0; b < d; b++) { for (const a of [0, 1]) B.place({ kind: 'floor', i: i + a, j: j + b, l: T0 }, 'timber', null, o); B.place({ kind: 'ramp', i, j: j + b, l: T0, dir: 0 }, 'tile', null, o); B.place({ kind: 'ramp', i: i + 1, j: j + b, l: T0, dir: 2 }, 'tile', null, o); } for (const z of [j, j + d]) { B.place({ kind: 'wall', ax: 'z', i, j: z, l: T0 }, 'timber', null, { ...o, edit: 'gableL' }); B.place({ kind: 'wall', ax: 'z', i: i + 1, j: z, l: T0 }, 'timber', null, { ...o, edit: 'gableR' }); } }
+    else if (d === 2) { for (let a = 0; a < w; a++) { B.place({ kind: 'floor', i: i + a, j, l: T0 }, 'timber', null, o); B.place({ kind: 'ramp', i: i + a, j, l: T0, dir: 1 }, 'tile', null, o); B.place({ kind: 'ramp', i: i + a, j: j + 1, l: T0, dir: 3 }, 'tile', null, o); } for (const x of [i, i + w]) { B.place({ kind: 'wall', ax: 'x', i: x, j, l: T0 }, 'timber', null, { ...o, edit: 'gableL' }); B.place({ kind: 'wall', ax: 'x', i: x, j: j + 1, l: T0 }, 'timber', null, { ...o, edit: 'gableR' }); } }
     else for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) B.place({ kind: 'roof', i: i + a, j: j + b, l: T0 }, 'tile', null, o);
+    this.adorn(i, j, w, d, l, mat, stories, d === 2 ? 'x' : w === 2 ? 'z' : '');
+  }
+  adorn(i, j, w, d, l, mat, stories, ridge) { // foundations, corners, courses, roof edges and fittings for one house. ridge: the axis the roof runs along
+    const B = this.building, D = this.dress, at = s => B.pieces.get(s), wall = (ax, a, b, y) => at(`${ax},${a},${b},${y}`), M = p => pieceMatrix(p, M4()), brick = mat === 'stone', T0 = l + stories, X = i * CELL, Z = j * CELL;
+    const sides = []; for (let a = 0; a < w; a++) sides.push(['z', i + a, j + d], ['z', i + a, j]); for (let b = 0; b < d; b++) sides.push(['x', i + w, j + b], ['x', i, j + b]);
+    for (const [ax, a, b] of sides) { const g = wall(ax, a, b, l); if (g) D.hang(g, 'plinth', M(g), g.edit === 'door' ? [1] : []); if (brick) for (let s = 0; s < stories; s++) { const p = wall(ax, a, b, l + s); const eave = ridge && s === stories - 1 && (ridge === 'x') === (ax === 'z'); if (p) D.hang(p, 'course', M(p), eave ? [-.36] : []); if (p && !ridge && s === stories - 1) D.hang(p, 'cope', M(p)); }
+      if (g?.edit === 'door') { const m = M(g).multiply(M4().makeTranslation(-1.0, 2.62, .07)); D.hang(g, 'bracket', m); } }
+    if (mat !== 'alloy') for (const [cx, cz, ry, ax, a, b] of [[X + w * CELL, Z + d * CELL, 0, 'z', i + w - 1, j + d], [X + w * CELL, Z, Math.PI / 2, 'z', i + w - 1, j], [X, Z, Math.PI, 'z', i, j], [X, Z + d * CELL, -Math.PI / 2, 'z', i, j + d]]) for (let s = 0; s < stories; s++) D.hang(wall(ax, a, b, l + s), brick ? 'quoin' : 'post', mtx(cx, (l + s) * LH, cz, ry), ridge && s === stories - 1 ? [1] : []);
+    if (!ridge) { const r = at(`r,${i + 1},${j + 1},${T0}`); if (r) D.hang(r, 'vane', mtx((i + 1.5) * CELL, (T0 + 1) * LH - .05, (j + 1.5) * CELL)); return; }
+    const long = ridge === 'x', ends = long ? [['x', i, j, 'gableL'], ['x', i, j + 1, 'gableR'], ['x', i + w, j, 'gableL'], ['x', i + w, j + 1, 'gableR']] : [['z', i, j, 'gableL'], ['z', i + 1, j, 'gableR'], ['z', i, j + d, 'gableL'], ['z', i + 1, j + d, 'gableR']];
+    for (const [ax, a, b] of ends) { const p = wall(ax, a, b, T0); if (!p) continue; const m = M(p), far = long ? a > i : b > j, e = m.elements, out = (long ? e[8] : e[10]) * (far ? 1 : -1) > 0 ? 1 : -1; D.hang(p, 'verge', m, [p.edit === 'gableL' ? 1 : -1, out]); }
+    for (const [ax, a, b] of long ? [['z', i + w - 1, j + d], ['z', i, j]] : [['x', i + w, j + d - 1], ['x', i, j]]) for (let s = 0; s < stories; s++) { const p = wall(ax, a, b, l + s); if (p) D.hang(p, 'pipe', M(p), s === stories - 1 ? [1] : []); }
+    const c = at(long ? `r,${i + w - 1},${j},${T0}` : `r,${i},${j},${T0}`); // the stack comes up just behind the ridge
+    if (c && mat !== 'alloy') { const x = long ? X + w * CELL - 1.1 : X + CELL - .75, z = long ? Z + CELL - .75 : Z + 1.1, y = T0 * LH + 2.35; D.hang(c, 'chimney', mtx(x, y, z, long ? 0 : Math.PI / 2)); c.cols.push(this.phys.box(x, y + .3, z, long ? .46 : .34, 1.25, long ? .34 : .46, null, c)); }
   }
   stacks() { const R = this.R; for (let i = 0; i < 26; i++) { const a = R() * 6.3, r = 4 + R() * 10, x = 44 + Math.cos(a) * r, z = 6 + Math.sin(a) * r * .8; if (this.props.some(o => Math.hypot(o.x - x, o.z - z) < 1.5) || (x > 35 && x < 49 && z < 1)) continue; this.prop(pick2(R, ['barrel', 'barrel', 'crateA', 'crateB', 'tyre', 'tank', 'generator', 'tub']), x, z, R() * 6.3, 1 + R() * .5); }
     const B = this.building, o = { instant: true, silent: true }; for (const [i, j, k] of [[11, 2, 3], [9, 3, 2]]) for (let a = 0; a < k; a++) { B.place({ kind: 'wall', ax: 'z', i: i + a, j, l: 1 }, 'alloy', null, { ...o, edit: a === 1 ? 'window' : 'solid' }); } B.place({ kind: 'floor', i: 11, j: 2, l: 2 }, 'alloy', null, o); B.place({ kind: 'floor', i: 12, j: 2, l: 2 }, 'alloy', null, o); B.place({ kind: 'ramp', i: 10, j: 2, l: 1, dir: 0 }, 'alloy', null, o); this.chest(50, 10.4, 1.4, 6.1); this.chest(39, 9, 2); }

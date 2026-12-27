@@ -3,6 +3,7 @@ import * as T from 'three';
 import { height, CELL as C, LH as L } from './terrain.js';
 import { Pool, box as rawBox, boxUV, merge, paint, clamp, rand } from './util.js';
 import { wallTrim, flatTrim, glassMat, ironMat } from './details.js';
+import { Dresser } from './dress.js';
 let seedUV = 0;
 const box = (...a) => { seedUV += .37; return boxUV(rawBox(...a), .42, seedUV % 1, (seedUV * 1.7) % 1); };
 const slab = (...a) => boxUV(rawBox(...a), .5);
@@ -38,7 +39,7 @@ function wallGeo(mat, ed) {
   if (ed.startsWith('gable')) { // tapered boards
     const f = ed === 'gableL' ? 1 : -1; for (let i = 0; i < 8; i++) { const x = -2 + .5 * (i + .5), h = (f * x + 2) / 4 * 3, g = box(.487, h, .14, x, h / 2, 0, [0xffffff, 0xe6dccf, 0xf4ece0][i % 3]), p = g.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) > h / 2) p.setY(k, Math.max(.01, (f * p.getX(k) + 2) / 4 * 3 - .05)); g.computeVertexNormals(); o.push(g); }
   } else RECTS[ed].forEach((r, i) => skin(mat, ...r, o, .2, i));
-  if (!ed.startsWith('gable')) { const h = mat === 'alloy' ? 0x8c9094 : 0xffffff, t = mat === 'stone' ? 0 : -.02; o.push(slab(.262 + t, 3, .27 + t, -2, 1.5, 0, h), slab(.278 + t, 3, .286 + t, 2, 1.5, 0, h)); } // corner piers, so walls meet without a notch
+  if (!ed.startsWith('gable')) { const h = mat === 'alloy' ? 0x8c9094 : 0xffffff, t = -.02; if (mat === 'stone') o.push(slab(.202, 3, .204, -2, 1.5, 0, h), slab(.206, 3, .208, 2, 1.5, 0, h)); else o.push(slab(.262 + t, 3, .27 + t, -2, 1.5, 0, h), slab(.278 + t, 3, .286 + t, 2, 1.5, 0, h)); } // corner piers, so walls meet without a notch
   return merge(o);
 }
 function flatGeo(mat, len) { const o = []; skin(mat, -2, -len / 2, 2, len / 2 + (mat === 'tile' ? .42 : 0), o); if (mat === 'tile') o.push(boxUV(paint(new T.CylinderGeometry(.13, .13, 4, 12, 1), 0xffffff).rotateZ(Math.PI / 2), .5).translate(0, -len / 2 + .02, .02)); return merge(o).rotateX(-Math.PI / 2); }
@@ -85,7 +86,7 @@ export class Building {
     this.ghost = new T.Mesh(pieceGeo('wall', 'timber', 'solid'), this.ghostMat.ok); this.ghost.visible = false; this.ghost.renderOrder = 5; scene.add(this.ghost);
   }
   pool(kind, mat, edit) { const k = kind + mat + edit; return this.pools[k] || (this.pools[k] = new Pool(this.scene, this.parts(kind, mat, edit), 400)); }
-  parts(kind, mat, edit) { const t = kind === 'wall' ? wallTrim(mat, edit) : kind === 'roof' ? {} : flatTrim(kind, mat, kind === 'ramp' ? R : C), o = [{ geometry: pieceGeo(kind, mat, edit), material: this.mats[mat] }]; if (t.wood) o.push({ geometry: t.wood, material: this.mats.timber }); if (t.iron) o.push({ geometry: t.iron, material: ironMat(), shadow: false }); if (t.glass) o.push({ geometry: t.glass, material: glassMat(), shadow: false }); return o; }
+  parts(kind, mat, edit) { const t = kind === 'wall' ? wallTrim(mat, edit) : kind === 'roof' ? {} : flatTrim(kind, mat, kind === 'ramp' ? R : C), o = [{ geometry: pieceGeo(kind, mat, edit), material: this.mats[mat] }]; if (t.wood) o.push({ geometry: t.wood, material: this.mats.timber }); if (t.iron) o.push({ geometry: t.iron, material: ironMat(), shadow: false }); if (t.cut) o.push({ geometry: t.cut, material: this.cut }); if (t.glass) o.push({ geometry: t.glass, material: glassMat(), shadow: false }); return o; }
   supported(s) { return onGround(s) || edges(s).some(e => this.edge.get(e)?.size); }
   canPlace(s) { return Math.abs(s.i) < 20 && Math.abs(s.j) < 20 && s.l >= 0 && s.l < 14 && !this.pieces.has(slotKey(s)) && this.supported(s); }
   place(spec, mat, owner, { instant = false, tint = 0xffffff, edit = 'solid', silent = false } = {}) {
@@ -123,7 +124,7 @@ export class Building {
     if (p.hp <= 0) this.destroy(p); else this.shade(p);
   }
   destroy(p, quiet) {
-    if (p.dead) return; p.dead = true; this.pieces.delete(p.key); for (const e of p.edges) this.edge.get(e)?.delete(p);
+    if (p.dead) return; p.dead = true; Dresser.strip(p); this.pieces.delete(p.key); for (const e of p.edges) this.edge.get(e)?.delete(p);
     for (const c of p.cols) this.phys.remove(c); if (p.inst) p.inst.pool.remove(p.inst); this.anim.delete(p); this.version++;
     if (quiet) return;
     this.fx?.debris(p.cx, p.cy, p.cz, MATS[p.mat].color, 14, 1.6); this.audio?.at('break1', p.cx, p.cy, p.cz, .6, rand(.9, 1.2));

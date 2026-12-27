@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { built, grained } from './surface.js';
 import { boxUV } from './util.js';
 import { finish } from './finish.js';
+import { armoury } from './arms.js';
 const TEX = ['planks', 'brick', 'iron', 'tiles', 'grass', 'dirt', 'sand', 'ash', 'rock', 'leather'];
 export async function loadAssets(progress) {
   const cib = globalThis.createImageBitmap; globalThis.createImageBitmap = undefined; // makes the model loader decode textures through <img>, which works under stricter page policies
@@ -18,7 +19,7 @@ export async function loadAssets(progress) {
   const mat = (n, o) => new T.MeshStandardMaterial({ vertexColors: true, map: A.tex[n + '_d'], normalMap: A.tex[n + '_n'], ...o });
   A.mats = { timber: mat('planks', { roughness: .85 }), stone: mat('brick', { roughness: .9 }), alloy: mat('iron', { roughness: .48, metalness: .7 }), tile: mat('tiles', { roughness: .8 }) };
   A.mats.tile.side = T.DoubleSide; built(A.mats.timber, 'wood', .035); built(A.mats.stone, 'brick', .045); built(A.mats.alloy, 'metal', .035); built(A.mats.tile, 'tile', .075);
-  for (const k of ['rifle', 'smg', 'shotgun', 'shell', 'dressing', 'injector', 'wraps', 'frag', 'pin', 'plate']) for (const q of [k, k + '_mag', k + '_bolt', k + '_pump']) A.parts[q]?.forEach(p => finish(p.material));
+  for (const k of ['rifle', 'smg', 'shotgun', 'shell', 'dressing', 'injector', 'wraps', 'frag', 'pin', 'plate']) for (const q of [k, k + '_mag', k + '_bolt', k + '_pump']) A.parts[q]?.forEach(p => armoury(p.material) || finish(p.material));
   // the scanned packs hold several variations side by side: cut out the one we want
   A.parts.pistol_mag = A.parts.pistol.map(p => ({ geometry: p.geometry.clone(), material: p.material })); crop(A.parts.pistol_mag, p => p.y < .08 && p.x < -.06);
   crop(A.parts.pistol, p => p.y < .092 && p.x > -.045 && !(p.x > .025 && p.y < .03 && p.x < .075 && p.y > -.06 && Math.abs(p.z) < .006 && p.y < .02 && p.x > .045));
@@ -28,17 +29,17 @@ export async function loadAssets(progress) {
   A.parts.chest_lid = lift(A.parts.chest, b => b.min.y > .325 || b.min.y > .29 && b.max.y - b.min.y < .12);
   scaleTo(A.parts.oak, 7.4); scaleTo(A.parts.ash, 8.2); scaleTo(A.parts.pine, 9.5); scaleTo(A.parts.bush, 1.5); scaleTo(A.parts.rockB, .5); scaleTo(A.parts.rockA, .9);
   for (const k of ['oak', 'ash', 'pine', 'bush', 'fern', 'shrubA', 'shrubB']) for (const p of A.parts[k]) { p.material = p.material.clone(); p.material.metalness = 0; p.leaf = /leaf/.test(p.material.name) || !/bark/.test(p.material.name); if (p.leaf) { p.material.side = T.DoubleSide; p.material.alphaTest = .45; p.material.transparent = false; p.material.roughness = .75; p.material.color.multiplyScalar(k === 'pine' ? .85 : .95); } }
-  const seen = new Set(), rough = (k, o) => { for (const p of A.parts[k] || []) if (!seen.has(p.material)) { seen.add(p.material); grained(p.material, o); } };
+  const seen = new Set(), rough = (k, o) => { for (const p of A.parts[k] || []) if (!seen.has(p.material) && !p.material.userData.armed) { seen.add(p.material); grained(p.material, o); } };
   for (const k of ['oak', 'ash', 'pine']) for (const p of A.parts[k]) if (!p.leaf && !seen.has(p.material)) { seen.add(p.material); p.material.roughness = .95; grained(p.material, { size: .5, bump: .004, dust: 0, dirt: 0, bark: 1, tint: k === 'oak' ? .62 : .9 }); }
   { // this scan's own texture is mostly black, so it wears the cliff rock instead
     const p = A.parts.rockA[0], g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry; g.computeVertexNormals(); p.geometry = boxUV(g, .7); p.material = new T.MeshStandardMaterial({ name: 'rockface', map: A.tex.rock_d, roughness: .95 }); }
   rough('boulder', { size: .55, bump: .007, dust: .3, dirt: .4, grey: .55, matte: 1, tint: .95 }); for (const k of ['rockA', 'rockB']) rough(k, { size: .55, bump: .007, dust: .4, dirt: .3, grey: .7, matte: 1, tint: 1.5 }); for (const k of ['stump', 'deadlog']) rough(k, { size: .4, bump: .004, dust: .2, grey: .5, matte: 1, tint: 1.6 });
   for (const k of ['crateA', 'crateB', 'chest', 'barrel', 'tank', 'generator', 'tub', 'tyre']) rough(k, { size: .3, bump: .0012, dust: .35 });
-  for (const k of ['rifle', 'smg', 'shotgun', 'sniper', 'pistol', 'axe', 'frag', 'plate', 'medkit', 'ammo']) rough(k, { size: .07, bump: .00012, dust: 0, dirt: .15 });
+  rough('sniper', { size: .07, bump: .00012, dust: 0, dirt: .25, grey: .34, tint: .85 }); for (const k of ['rifle', 'smg', 'shotgun', 'pistol', 'axe', 'frag', 'plate', 'medkit', 'ammo']) rough(k, { size: .07, bump: .00012, dust: 0, dirt: .15 });
   return A;
 }
 function flatten(root) { // node tree -> [{geometry, material}] in world space
-  const out = []; root.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); for (const k of Object.keys(g.attributes)) if (g.attributes[k].isInterleavedBufferAttribute || g.attributes[k].normalized) { const a = g.attributes[k], f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); g.setAttribute(k, new T.BufferAttribute(f, a.itemSize)); } g.applyMatrix4(o.matrixWorld); out.push({ geometry: g, material: o.material }); } }); return out;
+  const out = []; root.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', '_ao'].includes(k)) g.deleteAttribute(k); for (const k of Object.keys(g.attributes)) if (g.attributes[k].isInterleavedBufferAttribute || g.attributes[k].normalized) { const a = g.attributes[k], f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); g.setAttribute(k, new T.BufferAttribute(f, a.itemSize)); } g.applyMatrix4(o.matrixWorld); out.push({ geometry: g, material: o.material }); } }); return out;
 }
 function crop(parts, keep, recenter) {
   const v = new T.Vector3(), b = new T.Box3();
