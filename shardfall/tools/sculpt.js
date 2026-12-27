@@ -136,8 +136,8 @@ function solid(raw, fl, id) {
 function building(id, parts0) {
   // settle every part a little off true: grown things most, welded steel less, cut stone and gold least
   let sd = 0; for (const c of id) sd = sd * 31 + c.charCodeAt(0) | 0; const rnd = () => hsh(sd = sd + 1 | 0, 7, 3) - .5, J = { v: [.02, .010, .012], m: [.30, .07, .28], a: [.012, .006, .012] }[id[0]];
-  const parts = parts0.flatMap(p => p[11] ? [Object.assign(p.slice(0, 11), { mv: p.mv }), Object.assign([p, 1], { mv: p.mv })] : [p]).map(p => { const fl = p.length === 2, q = (fl ? p[0] : p).slice(0, 11); while (q.length < 11) q.push(0); const done = () => Object.assign([...q, fl], { mv: p.mv }); if (q[2] > 2.2 || q[4] > 2.2) return done(); const thin = min(q[2], q[3], q[4]) < .07 ? .35 : 1; for (const i of [2, 3, 4]) q[i] *= 1 + rnd() * J[0]; for (const i of [5, 7]) q[i] += rnd() * J[1] * thin; for (const i of [8, 9, 10]) q[i] += rnd() * J[2] * thin; return done(); }); // same-paint solids weld together with a small bead; everything is halved to fit 16-bit positions
-  const by = new Map(); for (const p of parts) for (const f of [p[11] ? 1 : 0]) { if (!by.has(p[1])) by.set(p[1], []); by.get(p[1]).push(solid(p, f, id).mv(p.mv)); }
+  const parts = parts0.flatMap(p => p.prim ? [p] : p[11] ? [Object.assign(p.slice(0, 11), { mv: p.mv }), Object.assign([p, 1], { mv: p.mv })] : [p]).map(p => { if (p.prim) return p; const fl = p.length === 2, q = (fl ? p[0] : p).slice(0, 11); while (q.length < 11) q.push(0); const done = () => Object.assign([...q, fl], { mv: p.mv }); if (q[2] > 2.2 || q[4] > 2.2) return done(); const thin = min(q[2], q[3], q[4]) < .07 ? .35 : 1; for (const i of [2, 3, 4]) q[i] *= 1 + rnd() * J[0]; for (const i of [5, 7]) q[i] += rnd() * J[1] * thin; for (const i of [8, 9, 10]) q[i] += rnd() * J[2] * thin; return done(); }); // same-paint solids weld together with a small bead; everything is halved to fit 16-bit positions
+  const by = new Map(); for (const p of parts) for (const f of [p[11] ? 1 : 0]) { if (p.prim) { if (!by.has(p[1])) by.set(p[1], []); by.get(p[1]).push(p.prim.solo().mv(p.mv)); continue; } if (!by.has(p[1])) by.set(p[1], []); by.get(p[1]).push(solid(p, f, id).mv(p.mv)); }
   const org = id[0] === 'm', g = [...by].map(([c, L]) => new Group(c, c[0] === 'G' ? 0 : org ? .16 : .022, L)), ext = max(...g.flatMap(G => G.p.flatMap(p => [p.hi[0] - p.lo[0], p.hi[2] - p.lo[2]]))); return { h: ext > 3.4 ? .027 : ext > 2.4 ? .023 : .020, n: ext > 3.4 ? 26000 : 18000, g, half: 1, far: 1, age: { v: { sag: [.018, .8], dent: [.010, 2.6] }, m: { sag: [.42, .85], dent: [.05, 1.9], live: .034 }, a: { sag: [.012, .8], dent: [.008, 2.6] } }[id[0]] };
 }
 // mesh the exact solids of a model: mirror, drop what is buried, bake occlusion
@@ -152,7 +152,7 @@ function hard(groups, L, all, solids) {
 }
 async function main() {
   let S; for (const m of ['meshoptimizer', process.env.MESHOPT].filter(Boolean)) try { const q = require(m); S = q.MeshoptSimplifier || q; break; } catch { } if (!S) throw Error('Run npm i meshoptimizer@0.22.0 first'); await S.ready;
-  const src = require('./units.src.js')(K, (c, k, p, u) => new Group(c, k, p, u)), my = require('./mycel.src.js')(K, (c, k, ...p) => new Group(c, k, p), Prim), bs = require('./buildings.src.js')(), only = process.argv.slice(2), out = path.join(__dirname, 'baked'); fs.mkdirSync(out, { recursive: true });
+  const src = require('./units.src.js')(K, (c, k, p, u) => new Group(c, k, p, u)), my = require('./mycel.src.js')(K, (c, k, ...p) => new Group(c, k, p), Prim), bs = require('./buildings.src.js')(K), only = process.argv.slice(2), out = path.join(__dirname, 'baked'); fs.mkdirSync(out, { recursive: true });
   for (const id in bs) src[id] = () => building(id, bs[id]);
   Object.assign(src, my);
   for (const id in src) {
