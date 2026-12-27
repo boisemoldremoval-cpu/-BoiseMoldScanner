@@ -201,7 +201,7 @@ const DO = {
   "look kevin": async (h, s) => say(h, s.f.lindaPlaced ? "Look at him. He's writing her poetry. It's all about bark." : "A big, sad moose. He's standing on the best dirt in the whole yard."),
   "talk kevin": async (h, s) => { await say(h, "Hey, big guy. What's up?"); if (s.f.lindaPlaced) { await say("kevin", "She GETS me."); return say(h, "She really does, buddy."); } await say("kevin", "I'm lonely. I shall stand here until I am not lonely."); await say(h, "Fair."); },
   "use kevin": async (h, s) => { sfx("thud"); await say(h, "Hnnngh! He weighs as much as two mooses."); await say("kevin", "I am one moose. That was hurtful."); },
-  "use linda kevin": async (h, s) => { lose("linda"); await say(h, "Kevin, this is Linda. She's quiet, she's outdoorsy, she's half an inch thick."); await say("kevin", "Those eyes. Well, that eye. HELLO, LINDA."); sfx("fanfare"); set("lindaPlaced"); await say(h, "He moved! And under him: the softest dirt I ever saw."); },
+  "use linda kevin": async (h, s) => { lose("linda"); await say(h, "Kevin, this is Linda. She's quiet, she's outdoorsy, she's half an inch thick."); await say("kevin", "Those eyes. Well, that eye. HELLO, LINDA."); await stroll("kevin", 270); sfx("fanfare"); set("lindaPlaced"); await say(h, "He moved! And under him: the softest dirt I ever saw."); },
   "use linda patch": (h, s) => s.f.lindaPlaced ? say(h, "She's taken.") : DO["use linda kevin"](h, s),
   "use seeds patch": async (h, s) => { if (h !== "dewey") return say(h, "I could plant it now, but it'd take over a century to get big. Better if somebody got a head start."); if (!s.f.lindaPlaced) { await say(h, "I can't plant anything there. There's a moose on it."); return say("kevin", "A LONELY moose."); } lose("seeds"); set("planted"); await say(h, "Goodnight, tiny cactus. Grow big and drink everything."); await say(h, "It's making slurpy noises. I think it's thirsty."); },
   "use water patch": async (h, s) => {
@@ -219,7 +219,7 @@ const DO = {
     if (s.rule === "soup") { await say("guard", "Soup is a beverage. I fear beverages. It's a crouton thing."); return say(h, "That's sad, but he's still blocking the door."); }
     if (s.rule === "nap") { await say("guard", "Rule 7 says we nap when the bell rings. Beautiful rule. But we haven't got a bell."); return say(h, "A bell, you say. Like the one on my old desk?"); }
     await say("guard", "We Croutons obey the ancient House Rules. Written in 1885! PERFECT and UNCHANGING!"); await say(h, "What if one of them changed?"); await say("guard", "Then we would obey THAT. Oh, how I wish there were one about naps. I've been awake since I was toasted."); },
-  "use bell guard": async (h, s) => { sfx("bell"); await say(h, "Ding?"); if (s.rule !== "nap") return say("guard", "Nice bell. If there were a House Rule about bells, I'd be doing it right now."); lose("bell"); await say("guard", "THE BELL! Rule 7! Everybody n... na... zzzzzz."); set("asleep"); sfx("thud"); await say(h, "It worked. Something I did worked! Quick, nobody look at me."); },
+  "use bell guard": async (h, s) => { sfx("bell"); await say(h, "Ding?"); if (s.rule !== "nap") return say("guard", "Nice bell. If there were a House Rule about bells, I'd be doing it right now."); lose("bell"); await say("guard", "THE BELL! Rule 7! Everybody n... na... zzzzzz."); set("asleep"); anim("guard", "flop"); sfx("thud"); await say(h, "It worked. Something I did worked! Quick, nobody look at me."); },
   "use spork guard": async (h, s) => { await say("guard", "Is that a WEAPON?"); await say(h, "It's a utensil! It's a utensil! Please don't fork me!"); },
   "look relics": async (h, s) => say(h, "Relics of the ancient world: a toaster, a VCR, and somebody's gym shoe. The matching sock is in the museum."),
   "take relics": async (h, s) => say(h, "The toaster growled. I'm leaving the toaster alone."),
@@ -278,7 +278,7 @@ const DO = {
       ["What else are you inventing?", async () => { await say("otto", "A clear, stretchy wrap! It clings to EVERYTHING. I call it Cling. It has a little hat."); await say("otto", s.f.tab ? "And now it has a pull tab. Genius! I'd shake your hand, but we'd stick." : "Only one flaw: once it's on the roll, nobody can ever find the end."); }],
       ["Are you a wizard too?", async () => { await say("otto", "I'm an engineer."); await say(h, "So, a wizard with receipts."); }],
       ["Back to work!", async () => say("otto", "WORK! Yes! I can see SOUNDS!")]]); },
-  "use coffee otto": async (h, s) => { lose("coffee"); await say(h, "Here. It's from the future. It's stronger there."); sfx("zap"); set("awake"); await say("otto", "I'M AWAKE. I'M SO AWAKE. I CAN HEAR THE MOON."); await say("otto", "Stranger, I owe you one invention! Bring me a jar and I'll fill it with LIGHTNING!"); },
+  "use coffee otto": async (h, s) => { lose("coffee"); await say(h, "Here. It's from the future. It's stronger there."); sfx("zap"); set("awake"); anim("otto", "jolt"); await say("otto", "I'M AWAKE. I'M SO AWAKE. I CAN HEAR THE MOON."); await say("otto", "Stranger, I owe you one invention! Bring me a jar and I'll fill it with LIGHTNING!"); },
   "use jar otto": async (h, s) => { if (!s.f.awake) return say(h, "I held up the jar. She snored into it. Now it's a jar of snore."); lose("jar"); shake(); sfx("zap"); set("zap"); give(h, "zapjar"); await say("otto", "One pint of lightning, freshly squeezed! Do not open near metal, water, or mothers."); await say(h, "Mags is gonna love this."); },
   "use sticky otto": async (h, s) => { if (!s.f.awake) return say(h, "She's asleep. This deserves a conscious audience."); if (!s.f.cling) return say("otto", "Red! Sticky! Wonderful! But my Cling is perfect as it is. Unless you know something I don't?");
     lose("sticky"); await say(h, "What if the end of the roll had a big red PULL tab? So nobody ever loses it?"); await say("otto", "A TAB! On the END! Stranger, that's the best idea since the wheel, and I didn't care for the wheel!"); set("tab"); sfx("fanfare");
@@ -334,9 +334,9 @@ const GAGS = { ding: "Dinged a doctor", barrel: "Put a hero in a barrel", hip: "
 async function ruleMenu(h) {
   await choose([
     ["“Everyone must honk politely.”", async () => { S.rule = "honk"; draw(); await say("colonel", "Whimsical! Done. I shall go first. Ahem. Honk?");
-      if (!S.f.goose) await cut("cellar", "One floor down", async () => { await say("goose", "...Honk?"); await say("goose", "HONK! He finally said it back!"); sfx("fanfare"); set("goose"); }); await say(h, "The goose is back upstairs. And I hear faint honking from the future."); }],
+      if (!S.f.goose) await cut("cellar", "One floor down", async () => { await say("goose", "...Honk?"); await say("goose", "HONK! He finally said it back!"); sfx("fanfare"); await stroll("goose", -760); set("goose"); }); await say(h, "The goose is back upstairs. And I hear faint honking from the future."); }],
     ["“Soup is a beverage.”", async () => { S.rule = "soup"; draw(); await say("colonel", "Finally, someone brave enough to say it. Done!");
-      if (!S.f.insp) await cut("kitchen", "140 years later", async () => { await say("insp", "Unlabeled soup! That is a FOOD violation and I shall stand here until... hold on. Rule 7."); await say("insp", "Soup is a BEVERAGE? Then this isn't a kitchen. It's a BAR. That's Doug's department!"); set("insp"); sfx("door"); }); }],
+      if (!S.f.insp) await cut("kitchen", "140 years later", async () => { await say("insp", "Unlabeled soup! That is a FOOD violation and I shall stand here until... hold on. Rule 7."); await say("insp", "Soup is a BEVERAGE? Then this isn't a kitchen. It's a BAR. That's Doug's department!"); await stroll("insp", -560); set("insp"); sfx("door"); }); }],
     ["“When the bell rings, everybody naps.”", async () => { S.rule = "nap"; draw(); await say("colonel", "A mandatory nap? Wizard, you are a statesman. DONE!"); await say(h, "I've always wanted to be a states."); }],
     ["Let me think about it.", async () => say("colonel", "Take your time. I'll be clicking this. Click. Click. Ha!")]]);
 }
@@ -350,7 +350,7 @@ async function betrayal(h) {
   await say(h, "She said you had notes of world domination."); await say("moldred", "That's the nicest thing anyone's ever said about my notes."); sfx("fanfare");
   await say("moldred", "I hereby cancel the Empire! I'm going to open a little bistro. Outdoor seating. Very dry.");
   await say("cling", "NO, YOU WON'T."); shake(); sfx("thud"); await say("cling", "Four hundred years I've held this empire together. LITERALLY! And you want BRUNCH?");
-  set("cling"); sfx("whoosh"); await say("moldred", "Mmmph! Mmm mmMMph!"); await say("cling", "The future is MINE! I'll seal it in plastic, fresh and silent FOREVER!");
+  await stroll("cling", -60); set("cling"); sfx("whoosh"); await say("moldred", "Mmmph! Mmm mmMMph!"); await say("cling", "The future is MINE! I'll seal it in plastic, fresh and silent FOREVER!");
   await say(h, "Of course. Of course there's a second one."); await say(h, "Everything has a weakness. Maybe if I talk to him, he'll brag about it.");
 }
 async function finale(h) {

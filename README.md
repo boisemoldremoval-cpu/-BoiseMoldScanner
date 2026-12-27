@@ -2,7 +2,7 @@
 
 A goofy point-and-click adventure in the style of the 1990s classics, told in five chapters. Mags (today), Dewey (1885) and Gus (2285) pass items through time to stop a tyrant casserole, a scheming roll of cling wrap, and the lunch Dewey forgot eleven months ago.
 
-**Play:** open `game/index.html` in a browser. Nothing to install. Progress saves automatically.
+**Play:** open `game/index.html` in a browser. Nothing to install. Progress saves automatically. Each era is one continuous street: click anywhere to walk there, double-click to run, or click a place name to run straight to it.
 
 | File | What it holds |
 |---|---|
@@ -10,6 +10,7 @@ A goofy point-and-click adventure in the style of the 1990s classics, told in fi
 | `game/chapters.js` | Chapters 4 and 5, their characters and places, and the chapter scenes |
 | `game/art.js` | The first characters, props and icons, plus the shading |
 | `game/scenes.js` | Painted rooms, light, and more characters and props |
+| `game/world.js` | The open streets: how places join, doors, critters, and the animations for characters and objects |
 | `game/engine.js` | Camera, walking, verbs, inventory, speech, saves, sound |
 | `game/test.js` | Plays the game automatically (needs Node and Playwright): `node game/test.js` |
 

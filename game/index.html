@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Leftovers of Tomorrow</title>
-<meta name="claude:search" content="A goofy cartoon point-and-click adventure game in the spirit of 1990s SCUMM classics. A five-chapter story: three misfits in 1885, today and 2285 pass items through time to stop a tyrant tuna casserole, a scheming roll of cling wrap and a forgotten sandwich. Painted, animated scenes, verbs, inventory, dialogue, hints and autosave.">
+<meta name="claude:search" content="A goofy cartoon point-and-click adventure game in the spirit of 1990s SCUMM classics. A five-chapter story: three misfits in 1885, today and 2285 pass items through time to stop a tyrant tuna casserole, a scheming roll of cling wrap and a forgotten sandwich. Continuous side-scrolling streets, animated characters and objects, verbs, inventory, dialogue, hints and autosave.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Grandstander:wght@500;700;800&display=swap">
 <style>
@@ -13,8 +13,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulat
 #stagewrap{flex:1;min-height:0;display:flex;justify-content:center;background:#170928}
 #stage{position:relative;height:100%;overflow:hidden}
 #world{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
-.layer{position:absolute;left:0;top:0;height:100%;display:block;overflow:visible;will-change:transform;user-select:none;-webkit-user-select:none}
-#far,#main,#fore,#fog,#fx,#mood,#grain,#rift{pointer-events:none}#fx,#mood,#grain,#rift{position:absolute;inset:0;width:100%;height:100%}
+.strip{position:absolute;left:0;top:0;height:100%;will-change:transform}.tile{position:absolute;top:0;height:100%}div.tile{overflow:hidden}
+.leaf{transition:transform .38s cubic-bezier(.3,1.5,.6,1)}.open .leaf{transform:translateX(-26px) scaleX(-1.5) skewY(-6deg)}
+.layer{position:absolute;left:0;top:0;height:100%;display:block;overflow:visible;user-select:none;-webkit-user-select:none}
+#mains,#doors,#fores,#fog,#fx,#mood,#mood2,#grain,#rift{pointer-events:none}#mood,#mood2,#fog{transition:opacity .9s}#fx,#mood,#mood2,#grain,#rift{position:absolute;inset:0;width:100%;height:100%}
 #grain{opacity:.6}
 #rift{background:conic-gradient(from 0deg at 50% 50%,#ff4f9a00,#ff4f9a40,#7dffea00,#7dffea40,#ffe45e00,#ffe45e30,#ff4f9a00);animation:rf 9s linear infinite;mix-blend-mode:screen;transform:scale(1.6)}@keyframes rf{to{transform:scale(1.6) rotate(1turn)}}
 #iris{position:absolute;width:260vmax;height:260vmax;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 260vmax #12061f;pointer-events:none;visibility:hidden;transition:width .32s ease-in,height .32s ease-in}#iris.on{visibility:visible}#iris.shut{width:0;height:0}
@@ -26,7 +28,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulat
 .spot{cursor:pointer;outline:none}.spot:focus-visible{filter:drop-shadow(0 0 5px #ffe45e) drop-shadow(0 0 3px #ffe45e)}
 @media(hover:hover){.spot:hover{filter:brightness(1.12)}}
 .busy .spot{cursor:default}
-#place{position:absolute;z-index:1;left:10px;bottom:8px;margin:0;padding:3px 10px;background:#2a1248;border-radius:6px;font-size:14px;pointer-events:none}
+#map{position:absolute;z-index:1;left:8px;bottom:8px;display:flex;gap:4px}#map button{min-height:36px;padding:2px 11px;font-size:14px;background:#2a1248;border-radius:9px;border:2px solid #1d1030}#map button.on{background:#ffe45e;color:#1d1030}#map button:disabled{opacity:.55;text-decoration:line-through;cursor:default}
 #top{position:absolute;right:8px;top:8px;display:flex;gap:6px}
 #top button{min-height:44px;padding:0 13px;background:#2a1248;border-radius:10px;font-size:14px}
 #say{position:absolute;z-index:2;margin:0;max-width:min(440px,86%);width:max-content;text-align:center;font-weight:800;font-size:clamp(17px,2.2vw,25px);line-height:1.18;pointer-events:none;text-shadow:-2px -2px 0 #1d1030,2px -2px 0 #1d1030,-2px 2px 0 #1d1030,2px 2px 0 #1d1030,0 3px 0 #1d1030,3px 0 0 #1d1030,-3px 0 0 #1d1030,0 -3px 0 #1d1030}
@@ -70,6 +72,7 @@ h1{margin:0;font:400 clamp(40px,8.4vw,104px)/.92 Chango,Impact,sans-serif;color:
 @keyframes m1{0%{opacity:1}38%,100%{opacity:0}}@keyframes m2{0%{opacity:0}38%{opacity:1}68%,100%{opacity:0}}@keyframes m3{0%{opacity:0}68%,100%{opacity:1}}
 .head{transform-box:fill-box;transform-origin:50% 100%}.talk .head{animation:he .36s infinite alternate ease-in-out}@keyframes he{from{transform:rotate(-4deg)}to{transform:rotate(4deg) translateY(-4px) scale(1.02,.98)}}
 .talk .armR{animation:ar .42s infinite alternate ease-in-out}@keyframes ar{to{transform:rotate(-46deg)}}.talk .armL{animation:al .6s infinite alternate ease-in-out}@keyframes al{to{transform:rotate(24deg)}}
+.flip[data-d="-1"] text{transform:scaleX(-1);transform-box:fill-box;transform-origin:center}.kl{transform-box:fill-box;transform-origin:50% 0}.obj,.pbody{transform-box:fill-box;transform-origin:50% 100%}.pet{cursor:pointer}.tmp{pointer-events:none}.pend{animation:pn 1s infinite alternate ease-in-out}@keyframes pn{from{transform:rotate(11deg)}to{transform:rotate(-11deg)}}
 .armL,.armR,.legL,.legR,.shinL,.shinR,.actor{transform-origin:0 0}.idle{animation:id 1.9s infinite alternate ease-in-out}@keyframes id{to{transform:scale(1.008,.982)}}
 .pup{transform:translate(var(--lx,0),var(--ly,0));transition:transform .12s}
 .eye{transform-box:fill-box;transform-origin:50% 50%;animation:bl 4.3s infinite}@keyframes bl{0%,95%,100%{transform:none}97.5%{transform:scaleY(.08)}}
@@ -84,18 +87,18 @@ h1{margin:0;font:400 clamp(40px,8.4vw,104px)/.92 Chango,Impact,sans-serif;color:
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
 <div id="stagewrap"><div id="stage">
-  <div id="world"><svg class="layer" id="far" viewBox="0 0 1280 480"></svg><svg class="layer" id="main" viewBox="0 0 1280 480"></svg><svg class="layer" id="play" viewBox="0 0 1280 480"></svg><svg class="layer" id="fog" viewBox="0 0 1280 480"></svg><svg class="layer" id="fore" viewBox="0 0 1280 480"></svg></div>
-  <canvas id="fx"></canvas><div id="rift" hidden></div><div id="mood"></div><div id="grain"></div>
-  <p id="place"></p><div id="tags"></div><p id="say" hidden></p><div id="iris"></div><div id="flash"></div><div id="toast" role="status"></div>
+  <div id="world"><div id="mains" class="strip"></div><svg id="doors" class="layer" viewBox="0 0 5120 480"></svg><div id="plays" class="strip"></div><svg class="layer" id="fog" viewBox="0 0 1280 480"></svg><div id="fores" class="strip"></div></div>
+  <canvas id="fx"></canvas><div id="rift" hidden></div><div id="mood"></div><div id="mood2"></div><div id="grain"></div>
+  <div id="map" aria-label="Street map"></div><div id="tags"></div><p id="say" hidden></p><div id="iris"></div><div id="flash"></div><div id="toast" role="status"></div>
   <div id="mash" hidden><button id="mashBtn">PULL!</button><div class="bar"><i id="mashBar"></i></div></div>
   <div id="top"><button id="spotBtn">Show spots</button><button id="sound">Sound on</button><button id="menuBtn">Goals and hints</button></div><div id="card"></div>
 </div></div>
 <div id="panel"><p id="line"></p><div id="cols"><div id="verbs"></div><div id="inv"></div><div id="heroes"></div></div><div id="choices" hidden></div></div>
 <div id="live" class="sr" aria-live="polite"></div>
 <div id="menu" class="sheet" hidden><div class="box" role="dialog" aria-label="Goals and hints"><h2 id="chap"></h2><ul id="goals"></ul><div class="bar full"><i id="prog"></i></div><p id="gagline"></p>
-  <p>Tap a thing, or pick a verb first. Drag an item onto anything: a place, another item, or a friend's picture to send it through time. Double-tap to run.</p>
+  <p>Tap a thing, or pick a verb first. Drag an item onto anything: a place, another item, or a friend's picture to send it through time. Double-tap to run, or tap a place name to run straight there.</p>
   <p id="hintText" aria-live="polite"></p><button class="big" id="hintBtn">Give me a hint</button><button class="big alt" id="menuClose">Back to game</button><button class="big alt" id="restart">Start over</button></div></div>
 <div id="end" class="sheet" hidden><div class="box"><h2>The future is saved!</h2><p id="endGags"></p><p>Moldred opened a bistro. It has four stars and one complaint about the owner's crust.</p><p>Kevin and Linda were very happy together. She never once interrupted him.</p><p>Colonel Snoremoose never found his long johns.</p><p>Brenda and Bertha Bruiser are in the Ballet Hall of Fame, four generations apart.</p><p>Dewey finished his lunch. He has already forgotten where he put his dinner.</p><button class="big" id="again">Play again</button></div></div>
 <div id="title"><svg id="poster" viewBox="0 0 1280 660" preserveAspectRatio="xMidYMax slice"></svg><div class="words"><h1>Leftovers<br>of Tomorrow</h1><div class="foot"><p>Three misfits. Three centuries. Five chapters. One very angry casserole.</p><button class="big" id="cont" hidden>Continue</button><button class="big" id="playBtn">Play</button></div></div></div>
-<script src="art.js"></script><script src="scenes.js"></script><script src="story.js"></script><script src="chapters.js"></script><script src="engine.js"></script>
+<script src="art.js"></script><script src="scenes.js"></script><script src="story.js"></script><script src="chapters.js"></script><script src="world.js"></script><script src="engine.js"></script>
 </body></html>
