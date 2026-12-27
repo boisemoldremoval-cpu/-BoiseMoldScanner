@@ -3,7 +3,7 @@ import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GUNS } from './weapons.js';
 import { meshOf } from './assets.js';
-import { patina, pores, living, shadowFor, weaveMap, tress, iris, dew } from './finish.js';
+import { feather, patina, pores, living, shadowFor, weaveMap, tress, iris, dew } from './finish.js';
 import { clamp, damp, dampAngle, lerp, wrap, box, merge } from './util.js';
 const UP = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), v4 = new T.Vector3(), v5 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion(), e1 = new T.Euler(0, 0, 0, 'YXZ');
 const UPPER = /^(spine_02|spine_03|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/, FINGER = /^(index|middle|ring|pinky|thumb)/;
@@ -35,14 +35,23 @@ export class Fighter {
   }
   tune(m) {
     if (m.name === 'leather' || m.name === 'strap') { m.map = this.A.tex.leather_d; m.normalMap = this.A.tex.leather_n; }
-    if (METAL.test(m.name)) { m.roughnessMap = m.map = patina(); m.metalness = 1; m.envMapIntensity = 1.25; return; }
+    if (METAL.test(m.name)) { m.roughnessMap = m.map = patina(); m.metalness = 1; m.envMapIntensity = 1.25; if (m.name === 'iron') m.roughness = .72; return; }
     const n = m.name; m.envMapIntensity = 1; m.metalness = 0; if (HAIR.test(n)) { m.side = T.DoubleSide; m.transparent = false; m.alphaTest = .62; m.roughness = n === 'hair' ? .5 : 1; if (n !== 'hair') { m.alphaTest = .88; m.color.set(this.who === 'a' ? 0x6a5a50 : 0x5a4a42); } if (n === 'hair') { m.color.multiply(this.who === 'a' ? new T.Color(1.15, .92, .72) : new T.Color(1, .94, .88)); m.roughness = .62; m.envMapIntensity = .6; } }
     if (n === 'whiskers') { m.roughness = .55; m.side = T.DoubleSide; } if (n === 'teeth') { m.roughness = .3; m.color.set(0xd2cabb); } if (n === 'tongue') m.roughness = .4;
     if (n === 'cornea') { m.color.set(0); m.opacity = 1; m.map = null; m.envMapIntensity = .45; m.transparent = true; m.blending = T.AdditiveBlending; m.depthWrite = false; m.roughness = .1; }
-    if (n === 'eyes') { m.roughness = 1; m.color.set(0xb9b2aa); } if (n === 'skin') { m.roughness = .7; m.bumpMap = pores(); m.bumpScale = .3; m.color.multiply(this.who === 'a' ? new T.Color(.6, .6, .6) : new T.Color(.80, .87, .89)); }
-    if (n === 'shoes' && this.who === 'a') m.color.multiply(new T.Color(.60, .80, .88)); if (n === 'dial') m.color.multiplyScalar(.7); if (n === 'ribbon' || n === 'plume') { m.color.multiply(new T.Color(.42, .22, .24)); m.envMapIntensity = .5; } if (n === 'coat' && this.who === 'b') m.color.multiply(new T.Color(.62, .55, .52));
+    if (n === 'eyes') { m.roughness = 1; m.color.set(this.who === 'a' ? 0xaea69d : 0x968d84); } if (n === 'skin') { m.roughness = .7; m.bumpMap = pores(); m.bumpScale = .3; m.color.multiply(this.who === 'a' ? new T.Color(.6, .6, .6) : new T.Color(.80, .87, .89)); }
+    if (n === 'shoes' && this.who === 'a') m.color.multiply(new T.Color(.60, .80, .88)); if (n === 'dial') m.color.multiplyScalar(.7); if (n === 'ribbon') { m.color.multiply(new T.Color(.42, .22, .24)); m.envMapIntensity = .5; } if (n === 'plume') { m.map = feather(); m.color.set(0xffffff); m.alphaTest = .35; m.roughness = .6; m.envMapIntensity = .5; } if (n === 'lens') { m.color.set(0x1d4a40); m.metalness = .55; m.roughness = .06; m.envMapIntensity = .9; } if (n === 'coat' && this.who === 'b') m.color.multiply(new T.Color(.62, .55, .52));
   }
-  loosen() { // loose gear and cloth: one spring per part, plus surface detail that needs the bind pose
+  plumage() { // the plume's round core becomes a flat, gently cupped feather on the same spine
+    this.root.traverse(o => { if (!o.isMesh || o.material.name !== 'plume') return; const g = o.geometry, p = g.attributes.position, R = 7, n = p.count / R, C = [], P = [], U = [], I = [], J = [], W = [], S = []; for (let i = 0; i < n; i++) { const c = new T.Vector3(); for (let k = 0; k < R - 1; k++) c.add(v1.fromBufferAttribute(p, i * R + k)); C.push(c.divideScalar(R - 1)); }
+      const f = new T.Vector3(.35, 0, 1).normalize(); C.forEach((c, i) => { const t = i / (n - 1), d = v1.copy(C[Math.min(n - 1, i + 1)]).sub(C[Math.max(0, i - 1)]).normalize(), s = v2.crossVectors(d, f).normalize(), u = v3.crossVectors(s, d); for (let k = 0; k < 5; k++) { const e = (k - 2) / 2; P.push(...v4.copy(c).addScaledVector(s, e * .019).addScaledVector(u, -Math.abs(e) * .005 * (1 + t)).toArray()); U.push(.5 + e * .5, 1 - t); for (let j = 0; j < 4; j++) { J.push(g.attributes.skinIndex.getComponent(i * R, j)); W.push(g.attributes.skinWeight.getComponent(i * R, j)); } S.push(g.attributes._sway.getX(i * R), g.attributes._sway.getY(i * R)); if (i < n - 1 && k < 4) { const q = i * 5 + k; I.push(q, q + 1, q + 5, q + 1, q + 6, q + 5); } } });
+      const G = new T.BufferGeometry(), F = (a, k) => new T.Float32BufferAttribute(a, k); G.setAttribute('position', F(P, 3)); G.setAttribute('uv', F(U, 2)); G.setAttribute('skinIndex', new T.Uint16BufferAttribute(J, 4)); G.setAttribute('skinWeight', F(W, 4)); G.setAttribute('_sway', F(S, 2)); G.setIndex(I); G.computeVertexNormals(); o.geometry = G; });
+  }
+  tailor() { // Nadia's waist and hips drawn in, and every layer she wears with them; hands rest far outside this band in the bind pose
+    const s = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }; this.root.traverse(o => { if (!o.isSkinnedMesh || o.geometry.userData.cut) return; const g = o.geometry, p = g.attributes.position; g.userData.cut = true; let hit = false;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i); if (y < .70 || y > 1.2 || Math.abs(x) > .4) continue; const k = s(.70, .90, y) * s(1.2, 1.06, y), w = Math.exp(-((y - 1.05) ** 2) / .006), z = p.getZ(i); p.setX(i, x * (1 - .075 * k - .055 * w)); p.setZ(i, (z + .01) * (1 - .05 * k - .03 * w) - .01); hit = true; } if (hit) p.needsUpdate = true; });
+  }
+  loosen() { this.plumage(); if (this.who === 'b') this.tailor(); // loose gear and cloth: one spring per part, plus surface detail that needs the bind pose
     const Z = () => new T.Vector3(), eye = new T.Box3(), t = new T.Box3(); this.root.traverse(o => { if (o.isMesh && o.material.name === 'eyes') { o.geometry.computeBoundingBox(); eye.union(o.geometry.boundingBox); } }); const E = eye.getCenter(Z()); E.z = eye.max.z - .012;
     this.u = { uSway: { value: Array.from({ length: 7 }, Z) }, uFlut: { value: new T.Vector2() } }; this.marks = { uEye: { value: E }, uTone: { value: this.who === 'a' ? new T.Vector4(.75, .85, 0, 0) : new T.Vector4(.6, 0, .8, 1) }, uLines: { value: Z() } };
     const J = n => this.bindP[n].clone().setX(Math.abs(this.bindP[n].x)); Object.assign(this.u, { uJoint: { value: ['upperarm_l', 'lowerarm_l', 'thigh_l', 'calf_l'].map(J) }, uFlex: { value: new T.Vector4() }, uSuit: { value: this.who === 'a' ? 1 : 0 }, uCuff: { value: this.who === 'a' ? .40 : .44 } });
@@ -72,7 +81,7 @@ export class Fighter {
   }
   gadgets() { // moving parts, placed in the bind pose and carried by the upper back
     let sk; this.root.traverse(o => { if (o.isSkinnedMesh) sk = o.skeleton; }); const g = this.pack = new T.Group(), i = sk.bones.findIndex(b => b.name === 'spine_03'); g.applyMatrix4(sk.boneInverses[i]); this.B.spine_03.add(g); this.packAt = g.position.clone(); this.wheels = [];
-    if (this.who === 'b') for (const [R, n, x, y, z, k, col] of [[.05, 16, -.028, 1.202, -.128, 1, 0xd29a48], [.032, 10, .041, 1.231, -.128, -1.6, 0xb8623a], [.026, 8, .022, 1.150, -.128, -2, 0xd29a48]]) { const m = new T.Mesh(gearGeo(R, n, .006), new T.MeshStandardMaterial({ color: col, metalness: 1, roughness: .34, map: patina() })); m.position.set(x, y, z); m.castShadow = true; m.userData.k = k; g.add(m); this.wheels.push(m); }
+    if (this.who === 'b') for (const [R, n, x, y, z, k, col] of [[.05, 16, -.028, 1.202, -.128, 1, 0xd29a48], [.032, 10, .041, 1.231, -.128, -1.6, 0xb8623a], [.026, 8, .022, 1.150, -.128, -2, 0xd29a48]]) { const m = new T.Mesh(gearGeo(R, n, .006), new T.MeshStandardMaterial({ color: col, metalness: 1, roughness: .5, map: patina() })); m.position.set(x, y, z); m.castShadow = true; m.userData.k = k; g.add(m); this.wheels.push(m); }
     this.stack = new T.Object3D(); this.stack.position.set(.055, 1.615, -.27); g.add(this.stack); this.steamT = 0;
   }
   fringe() { // hair is drawn twice: a solid core, then soft see-through tips, so hairlines and lashes have no hard edge
