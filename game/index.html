@@ -68,14 +68,34 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulat
 h1{margin:0;font:400 clamp(40px,8.4vw,104px)/.92 Chango,Impact,sans-serif;color:#ffe45e;transform:rotate(-3deg);text-shadow:0 0 0 #1d1030,-4px -4px 0 #1d1030,4px -4px 0 #1d1030,-4px 4px 0 #1d1030,4px 4px 0 #1d1030,0 9px 0 #d8274a,5px 11px 0 #1d1030}
 .foot{background:#2a1248;border:4px solid #1d1030;border-radius:18px 24px 16px 26px;padding:10px 18px 12px;max-width:620px}.foot p{margin:0 0 6px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.m1,.m2,.m3{opacity:0}.talk .m0{opacity:0}.talk .m1{animation:m1 .44s steps(1) infinite}.talk .m2{animation:m2 .44s steps(1) infinite}.talk .m3{animation:m3 .44s steps(1) infinite}
-@keyframes m1{0%{opacity:1}38%,100%{opacity:0}}@keyframes m2{0%{opacity:0}38%{opacity:1}68%,100%{opacity:0}}@keyframes m3{0%{opacity:0}68%,100%{opacity:1}}
-.head{transform-box:fill-box;transform-origin:50% 100%}.talk .head{animation:he .36s infinite alternate ease-in-out}@keyframes he{from{transform:rotate(-4deg)}to{transform:rotate(4deg) translateY(-4px) scale(1.02,.98)}}
-.talk .armR{animation:ar .42s infinite alternate ease-in-out}@keyframes ar{to{transform:rotate(-46deg)}}.talk .armL{animation:al .6s infinite alternate ease-in-out}@keyframes al{to{transform:rotate(24deg)}}
+.mth>g{display:none}.mth>.m0{display:inline}
+.actor[data-f=sad] .m0,.actor[data-f=shock] .m0,.actor[data-f=angry] .m0,.actor[data-f=happy] .m0,.actor[data-m] .mth>g{display:none}
+.actor[data-f=sad]:not([data-m]) .mS,.actor[data-f=angry]:not([data-m]) .mS,.actor[data-f=shock]:not([data-m]) .mO,.actor[data-f=happy]:not([data-m]) .mG{display:inline}
+.actor[data-m="1"] .mth>.m1,.actor[data-m="2"] .mth>.m2,.actor[data-m="3"] .mth>.m3,.actor[data-m="4"] .mth>.m4,.actor[data-m="5"] .mth>.m5{display:inline}
+.head{transform-box:fill-box;transform-origin:50% 100%;rotate:calc(var(--lag,0deg)*.42);transition:scale .09s,translate .09s}.actor[data-m="1"] .head,.actor[data-m="2"] .head{scale:.985 1.035;translate:0 -2px}.actor[data-m="4"] .head{scale:1.015 .98}
+.talk .head{animation:he .74s infinite alternate ease-in-out}@keyframes he{from{transform:rotate(-2.5deg)}to{transform:rotate(3deg) translateY(-3px)}}
+.jig{transform-box:fill-box;transform-origin:50% 100%;rotate:calc(var(--lag,0deg)*.75);scale:1 calc(1 + var(--lag,0deg)/1deg*.006)}
+.browL,.browR{transform-box:fill-box;transform-origin:50% 50%;transition:transform .16s cubic-bezier(.3,1.7,.6,1)}
+.actor[data-f=angry] .browL{transform:translate(2px,5px) rotate(15deg)}.actor[data-f=angry] .browR{transform:translate(-2px,5px) rotate(-15deg)}
+.actor[data-f=sad] .browL{transform:translateY(-3px) rotate(-19deg)}.actor[data-f=sad] .browR{transform:translateY(-3px) rotate(19deg)}
+.actor[data-f=shock] .browL{transform:translateY(-9px) rotate(-6deg)}.actor[data-f=shock] .browR{transform:translateY(-10px) rotate(6deg)}
+.actor[data-f=happy] .browL,.actor[data-f=happy] .browR{transform:translateY(-6px)}.actor[data-f=sly] .browL{transform:translateY(4px) rotate(7deg)}.actor[data-f=sly] .browR{transform:translateY(-7px) rotate(4deg)}
+.lid{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(var(--ls,0));transition:transform .14s;animation:bl 4.7s var(--bd,0s) infinite}@keyframes bl{0%,94.5%,99%{transform:scaleY(var(--ls,0))}96%,97.4%{transform:scaleY(1)}}
+.actor[data-f=angry]{--ls:.27}.actor[data-f=sly]{--ls:.4}.actor[data-f=sad]{--ls:.3}.actor[data-f=happy]{--ls:.12}
+.eye{transform-box:fill-box;transform-origin:50% 60%;transition:transform .15s cubic-bezier(.3,1.8,.6,1)}.actor[data-f=shock] .eye{transform:scale(1.14,1.2)}
+.bod{rotate:var(--bl,0deg);transition:rotate .34s cubic-bezier(.3,1.5,.6,1)}
+.armR{rotate:var(--aR,0deg)}.armL{rotate:var(--aL,0deg)}.foreR{rotate:var(--fR,0deg)}.foreL{rotate:var(--fL,0deg)}.armR,.armL,.foreR,.foreL{transition:rotate .32s cubic-bezier(.3,1.6,.6,1)}
+.armR.up{rotate:calc(var(--aR,0deg)*.16)}.armL.up{rotate:calc(var(--aL,0deg)*.16)}.up .foreR{rotate:calc(var(--fR,0deg)*.22)}.up .foreL{rotate:calc(var(--fL,0deg)*.22)}
+.sway,.sway2{transform-box:fill-box;transform-origin:50% 100%;animation:sw 3.4s infinite alternate ease-in-out}.sway2{animation-duration:2.3s}@keyframes sw{from{transform:skewX(-1.6deg)}to{transform:skewX(2.2deg)}}.sway2{animation-name:sw2}@keyframes sw2{from{transform:skewX(-6deg)}to{transform:skewX(7deg)}}
+.bird{animation:bd 40s linear infinite}@keyframes bd{from{transform:translateX(-80px)}to{transform:translateX(1380px)}}.wing{transform-box:fill-box;transform-origin:100% 100%;animation:wg .28s infinite alternate ease-in-out}.w2{transform-origin:0 100%}@keyframes wg{to{transform:scaleY(-.55)}}
+.flick{animation:fk .9s infinite alternate}.flick.slow{animation-duration:3.1s}@keyframes fk{0%{opacity:.75}22%{opacity:.5}41%{opacity:.95}68%{opacity:.62}100%{opacity:1}}.zapl{animation:zl 2.7s infinite steps(1)}@keyframes zl{0%,100%{opacity:.25}12%{opacity:.9}16%{opacity:.3}21%{opacity:1}27%{opacity:.25}70%{opacity:.7}73%{opacity:.25}}
+.puff{animation:pf 2.8s infinite linear}@keyframes pf{from{transform:translateY(30px);opacity:0}30%{opacity:.8}to{transform:translateY(-90px);opacity:0}}.disco{transform-origin:420px 92px;animation:rt 26s linear infinite}.ferris{animation:rt 44s linear infinite;transform-origin:0 0}@keyframes rt{to{transform:rotate(360deg)}}
+.drip{animation:dp 2.9s infinite cubic-bezier(.6,0,.9,.4)}@keyframes dp{0%{transform:none;opacity:0}14%{opacity:1}38%{transform:translateY(5px)}84%{transform:translateY(310px);opacity:1}85%,100%{transform:translateY(310px);opacity:0}}
 .flip[data-d="-1"] text{transform:scaleX(-1);transform-box:fill-box;transform-origin:center}.kl{transform-box:fill-box;transform-origin:50% 0}.obj,.pbody{transform-box:fill-box;transform-origin:50% 100%}.pet{cursor:pointer}.tmp{pointer-events:none}.pend{animation:pn 1s infinite alternate ease-in-out}@keyframes pn{from{transform:rotate(11deg)}to{transform:rotate(-11deg)}}
-.armL,.armR,.legL,.legR,.shinL,.shinR,.actor{transform-origin:0 0}.idle{animation:id 1.9s infinite alternate ease-in-out}@keyframes id{to{transform:scale(1.008,.982)}}
+.armL,.armR,.foreL,.foreR,.legL,.legR,.shinL,.shinR,.footL,.footR,.actor{transform-origin:0 0}
+.idle .bod{animation:id 2.1s var(--bd,0s) infinite alternate ease-in-out}@keyframes id{from{transform:translateX(-1.2px)}to{transform:translateX(1.2px) scale(1.012,.976)}}.idle:not(:has(.bod)){animation:id0 1.9s infinite alternate ease-in-out}@keyframes id0{to{transform:scale(1.01,.98)}}
+.idle .armR{animation:iR 2.1s var(--bd,0s) infinite alternate ease-in-out}.idle .armL{animation:iL 2.1s var(--bd,0s) infinite alternate ease-in-out}@keyframes iR{from{transform:rotate(1.5deg)}to{transform:rotate(-4deg)}}@keyframes iL{from{transform:rotate(-1.5deg)}to{transform:rotate(4deg)}}
 .pup{transform:translate(var(--lx,0),var(--ly,0));transition:transform .12s}
-.eye{transform-box:fill-box;transform-origin:50% 50%;animation:bl 4.3s infinite}@keyframes bl{0%,95%,100%{transform:none}97.5%{transform:scaleY(.08)}}
 .ooze{transform-origin:0 0;animation:oo 1.1s infinite alternate ease-in-out}@keyframes oo{to{transform:scale(1.035,.96)}}
 .bob,.steam,.wig{animation:bb 1.3s infinite alternate ease-in-out}@keyframes bb{to{transform:translateY(-6px)}}.bolt{animation:gl .13s infinite alternate}.drift{animation:dr 40s infinite alternate ease-in-out}@keyframes dr{to{transform:translateX(90px)}}
 .rays{transform-origin:640px 270px;animation:ry 60s linear infinite}@keyframes ry{to{transform:rotate(360deg)}}
@@ -100,5 +120,5 @@ h1{margin:0;font:400 clamp(40px,8.4vw,104px)/.92 Chango,Impact,sans-serif;color:
   <p id="hintText" aria-live="polite"></p><button class="big" id="hintBtn">Give me a hint</button><button class="big alt" id="menuClose">Back to game</button><button class="big alt" id="restart">Start over</button></div></div>
 <div id="end" class="sheet" hidden><div class="box"><h2>The future is saved!</h2><p id="endGags"></p><p>Moldred opened a bistro. It has four stars and one complaint about the owner's crust.</p><p>Kevin and Linda were very happy together. She never once interrupted him.</p><p>Colonel Snoremoose never found his long johns.</p><p>Brenda and Bertha Bruiser are in the Ballet Hall of Fame, four generations apart.</p><p>Dewey finished his lunch. He has already forgotten where he put his dinner.</p><button class="big" id="again">Play again</button></div></div>
 <div id="title"><svg id="poster" viewBox="0 0 1280 660" preserveAspectRatio="xMidYMax slice"></svg><div class="words"><h1>Leftovers<br>of Tomorrow</h1><div class="foot"><p>Three misfits. Three centuries. Five chapters. One very angry casserole.</p><button class="big" id="cont" hidden>Continue</button><button class="big" id="playBtn">Play</button></div></div></div>
-<script src="art.js"></script><script src="scenes.js"></script><script src="story.js"></script><script src="chapters.js"></script><script src="world.js"></script><script src="engine.js"></script>
+<script src="art.js"></script><script src="scenes.js"></script><script src="story.js"></script><script src="chapters.js"></script><script src="puppet.js"></script><script src="world.js"></script><script src="engine.js"></script>
 </body></html>

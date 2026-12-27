@@ -11,6 +11,7 @@ A goofy point-and-click adventure in the style of the 1990s classics, told in fi
 | `game/art.js` | The first characters, props and icons, plus the shading |
 | `game/scenes.js` | Painted rooms, light, and more characters and props |
 | `game/world.js` | The open streets: how places join, doors, critters, and the animations for characters and objects |
+| `game/puppet.js` | How characters act: joints, eyebrows, eyelids, feelings, lip sync, gestures and bounce, plus moving details in rooms |
 | `game/engine.js` | Camera, walking, verbs, inventory, speech, saves, sound |
 | `game/test.js` | Plays the game automatically (needs Node and Playwright): `node game/test.js` |
 

@@ -63,16 +63,19 @@ const MOVES = {
   flop: [kf("none", "rotate(-7deg)", "rotate(11deg)", "scale(1.12,.86)", "scale(.97,1.03)", "none"), 1000],
   drop: [kf("translateY(-520px) scale(.9,1.15)", "scale(1.3,.66)", "translateY(-50px) scale(.94,1.08)", "scale(1.12,.88)", "none"), 1000],
   rise: [kf("translateY(430px)", "translateY(300px) rotate(-3deg)", "translateY(-24px) rotate(2deg) scale(.95,1.08)", "scale(1.08,.93)", "none"), 1500],
+  take: [kf("none", "scale(1.12,.8)", "translateY(-26px) scale(.9,1.16)", "translateY(-20px) scale(.93,1.12)", "scale(1.05,.95)", "none"), 560],
+  stomp: [kf("none", "translateY(-12px) rotate(-3deg)", "scale(1.05,.93)", "translateY(-9px) rotate(3deg)", "scale(1.05,.94)", "none"), 620],
+  bounce: [kf("none", "scale(1.05,.93)", "translateY(-13px) scale(.98,1.04)", "scale(1.04,.95)", "none"), 460],
   proud: [kf("none", "scale(1.05,1.05)", "scale(1.05,1.05) rotate(-3deg)", "none"), 800],
   crouch: [kf("none", "scale(1.1,.78) rotate(9deg)", "scale(1.1,.78) rotate(9deg)", "none"), 520]
 };
 const PARTS = { // small idle gestures: part, movement, length
-  wave: [[".armR", kf("none", "rotate(-150deg)", "rotate(-122deg)", "rotate(-150deg)", "rotate(-122deg)", "none"), 1500]],
+  wave: [[".armR", kf("none", "rotate(-118deg)", "rotate(-118deg)", "rotate(-118deg)", "rotate(-118deg)", "none"), 1500], [".foreR", kf("none", "rotate(-58deg)", "rotate(4deg)", "rotate(-58deg)", "rotate(4deg)", "none"), 1500]],
   shrug: [[".armR", kf("none", "rotate(-58deg)", "rotate(-58deg)", "none"), 1100], [".armL", kf("none", "rotate(58deg)", "rotate(58deg)", "none"), 1100], [".head", kf("none", "translateY(-5px) rotate(5deg)", "translateY(-5px) rotate(5deg)", "none"), 1100]],
-  scratch: [[".armL", kf("none", "rotate(158deg)", "rotate(146deg)", "rotate(160deg)", "rotate(146deg)", "none"), 1400], [".head", kf("none", "rotate(-7deg)", "rotate(-4deg)", "rotate(-7deg)", "none"), 1400]],
+  scratch: [[".armL", kf("none", "rotate(128deg)", "rotate(128deg)", "rotate(128deg)", "rotate(128deg)", "none"), 1400], [".foreL", kf("none", "rotate(62deg)", "rotate(84deg)", "rotate(60deg)", "rotate(84deg)", "none"), 1400], [".head", kf("none", "rotate(-7deg)", "rotate(-4deg)", "rotate(-7deg)", "none"), 1400]],
   nod: [[".head", kf("none", "translateY(5px) rotate(5deg)", "none", "translateY(5px) rotate(5deg)", "none"), 900]],
   peek: [[".head", kf("none", "rotate(-10deg) translateX(-5px)", "rotate(-10deg) translateX(-5px)", "rotate(9deg) translateX(5px)", "none"), 1700]],
-  tap: [[".legR", kf("none", "rotate(-16deg)", "none", "rotate(-16deg)", "none", "rotate(-16deg)", "none"), 1200]],
+  tap: [[".footR", kf("none", "rotate(-26deg)", "none", "rotate(-26deg)", "none", "rotate(-26deg)", "none"), 1200]],
   stretch: [[".armR", kf("none", "rotate(-165deg)", "rotate(-165deg)", "none"), 1800], [".armL", kf("none", "rotate(165deg)", "rotate(165deg)", "none"), 1800], [".head", kf("none", "translateY(-7px) scale(1.04)", "translateY(-7px) scale(1.04)", "none"), 1800]]
 };
 
