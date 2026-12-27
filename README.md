@@ -26,10 +26,10 @@ Then go to http://localhost:8000. There is no build step. It needs a browser wit
 | R / E / Z | Reload / open or pick up / drop |
 | M / B / Esc | Map / dance / pause |
 
-Phones and tablets get on-screen controls. Every graphics preset uses the same scanned materials, lighting and shadows; the presets change resolution, shading passes and grass density.
+Phones and tablets get on-screen controls: left thumb moves, right thumb looks, and the gun fires when the crosshair is on the rival. Aim help, automatic firing and automatic pickup can each be turned off in Settings. Every graphics preset uses the same scanned materials, lighting and shadows; the presets change resolution, shading passes and grass density.
 
 ## Code
 
-`src/main.js` runs the match and rendering. `actor.js` holds the rules shared by the player and the rival, `bot.js` the rival's decisions, `building.js` and `physics.js` the building system and collisions, `world.js` and `terrain.js` the island. `tools/` keeps the scripts that prepared the models; they are not needed to play and expect the original downloads.
+`src/main.js` runs the match and rendering. `actor.js` holds the rules shared by the player and the rival, `bot.js` the rival's decisions, `easy.js` the help given to touch players, `building.js` and `physics.js` the building system and collisions, `world.js` and `terrain.js` the island. `tools/` keeps the scripts that prepared the models; they are not needed to play and expect the original downloads.
 
 See [CREDITS.md](CREDITS.md) for the art, sound and libraries.

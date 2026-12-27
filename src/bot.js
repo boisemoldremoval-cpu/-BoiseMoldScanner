@@ -3,6 +3,7 @@ import { height, slope, LAVA_R, SEA } from './terrain.js';
 import { GUNS, ITEMS } from './weapons.js';
 import { clamp, rand, wrap, dampAngle, damp } from './util.js';
 export const LEVELS = {
+  easy: { name: 'Easy', err: .13, react: .95, turn: 3.4, build: .1, burst: .3, sight: 42, grace: 45 },
   rookie: { name: 'Rookie', err: .075, react: .55, turn: 5, build: .25, burst: .45, sight: 55 },
   veteran: { name: 'Veteran', err: .036, react: .3, turn: 9, build: .65, burst: .7, sight: 80 },
   elite: { name: 'Elite', err: .017, react: .17, turn: 14, build: 1, burst: .95, sight: 110 },
@@ -11,7 +12,7 @@ const N = 149, OFF = 74.5; // cell centres sit on whole metres, so doorways line
 // navigation grid, one metre cells
 export class Bot {
   constructor(game, a, level) { this.g = game; this.a = a; this.L = LEVELS[level]; this.block = new Uint8Array(N * N); this.reset(); }
-  reset() { Object.assign(this, { path: null, pi: 0, goal: null, think: 0, seen: 0, lost: 99, strafe: 1, strafeT: 0, err: 0, errP: 0, errT: 0, stuck: 0, lx: 0, lz: 0, last: null, navV: -1, buildT: 0, hurtT: 9, jumpT: 1, harvest: null, repath: 0, skip: new Map(), mode: 'loot', combo: null }); }
+  reset() { Object.assign(this, { path: null, pi: 0, goal: null, think: 0, seen: 0, lost: 99, strafe: 1, strafeT: 0, err: 0, errP: 0, errT: 0, stuck: 0, lx: 0, lz: 0, last: null, navV: -1, buildT: 0, hurtT: 9, jumpT: 1, harvest: null, repath: 0, skip: new Map(), mode: 'loot', combo: null, ready: 0 }); }
   nav() { // which cells are walkable at foot height, refreshed when anything is built or destroyed
     const g = this.g, P = g.phys; if (this.navV === g.building.version) return; this.navV = g.building.version; const B = this.block; if (!this.base) { this.base = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i - OFF + .5, z = j - OFF + .5, y = height(x, z); this.base[j * N + i] = y < SEA - .7 || Math.hypot(x, z) < LAVA_R + 1.8 || slope(x, z) > 2.2 ? 1 : 0; } } B.set(this.base);
     const mark = c => { const y = height((c.b[0] + c.b[3]) / 2, (c.b[2] + c.b[5]) / 2); if (c.t === 0 && c.h[1] < .13 && c.a[1][1] > .9) return; if (c.b[1] > y + 1.7 || c.b[4] < y + .45) return; const p = c.owner?.kind === 'ramp' ? -.6 : .28; for (let i = Math.floor(c.b[0] - p + OFF); i <= Math.floor(c.b[3] + p + OFF); i++) for (let j = Math.floor(c.b[2] - p + OFF); j <= Math.floor(c.b[5] + p + OFF); j++) if (i >= 0 && j >= 0 && i < N && j < N) { const x = i - OFF + .5, z = j - OFF + .5; if (x > c.b[0] - p && x < c.b[3] + p && z > c.b[2] - p && z < c.b[5] + p) B[j * N + i] = 1; } };
@@ -44,7 +45,8 @@ export class Bot {
     if (a.state !== 'play') { const s = this.land ||= [[2, 38], [-38, 2], [40, -3], [0, -40]].sort((p, q) => Math.hypot(p[0] - a.pos.x, p[1] - a.pos.z) - Math.hypot(q[0] - a.pos.x, q[1] - a.pos.z))[Math.random() * 2 | 0]; const y = Math.atan2(-(s[0] - a.pos.x), -(s[1] - a.pos.z)); this.look(y, -.4, dt, 4); if (Math.hypot(s[0] - a.pos.x, s[1] - a.pos.z) > 3) I.z = 1; return; }
     this.hurtT += dt; if (a.lastHit === g.time - 0 || g.time - a.lastHit < dt * 1.5) { this.hurtT = 0; this.heard = g.time; }
     const vis = this.sees(); if (vis) { this.seen += dt; this.lost = 0; this.last = { x: t.pos.x, y: t.pos.y, z: t.pos.z }; } else { this.lost += dt; if (this.lost > .8) this.seen = 0; }
-    const dist = Math.hypot(t.pos.x - a.pos.x, t.pos.z - a.pos.z), armed = this.best(dist) >= 0, R = g.ring, rd = Math.hypot(a.pos.x - R.x, a.pos.z - R.z), out = rd > R.r - 2; this.fighting = armed && (vis || this.lost < 2.2) && this.last; this.buildT -= dt; a.build = null;
+    const dist = Math.hypot(t.pos.x - a.pos.x, t.pos.z - a.pos.z), armed = this.best(dist) >= 0, R = g.ring, rd = Math.hypot(a.pos.x - R.x, a.pos.z - R.z), out = rd > R.r - 2; if (t.slots.some(s => s?.gun)) this.ready = (this.ready || 0) + dt; const wait = this.L.grace && g.set.mode === 'match' && g.roundT < this.L.grace && !(this.ready > 6) && g.time - a.lastHit > 4; // the easy rival lets you find a gun first
+    this.fighting = !wait && armed && (vis || this.lost < 2.2) && this.last; this.buildT -= dt; a.build = null;
     const hurt = a.hp < 55 || a.armor < 1 && a.hp < 80, heal = a.slots.findIndex(s => s && ITEMS[s.item] && !ITEMS[s.item].frag && (ITEMS[s.item].hp ? a.hp < Math.min(ITEMS[s.item].cap, 90) - 8 : a.armor < 60));
     if (a.use) { if (vis && this.seen > .5) this.wall(); if (out) this.go(R.x, R.z, dt); else I.crouch = this.lost < 4; return; }
     if (heal >= 0 && !vis && this.lost > 1.1 && (hurt || this.lost > 6) && !out) { a.select(heal); if (a.drawT <= 0) { I.fire = true; } return; }

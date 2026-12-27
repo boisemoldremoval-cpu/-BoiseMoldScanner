@@ -34,8 +34,8 @@
   <div id="nums"></div><div id="toast"></div><div id="banner"></div>
   <div id="bigmap" hidden><canvas width="640" height="640"></canvas></div>
   <div id="pad"><div class="stick"><i></i></div>
-    <button data-a="fire" class="fire">Fire</button><button data-a="jump" class="jump">Jump</button><button data-a="crouch" class="crouch">Crouch</button><button data-a="ads" class="ads">Aim</button><button data-a="reload" class="reload">Reload</button><button data-a="use" class="use">Use</button>
-    <div class="bs"><button data-a="wall">Wall</button><button data-a="ramp">Ramp</button><button data-a="floor">Floor</button><button data-a="roof">Roof</button><button data-a="mat">Swap</button><button data-a="edit">Edit</button></div><button data-a="pause" class="pz">Pause</button>
+    <button data-a="fire" class="fire">Fire</button><button data-a="jump" class="jump">Jump</button><button data-a="crouch" class="crouch">Crouch</button><button data-a="ads" class="ads">Aim</button><button data-a="reload" class="reload">Reload</button><button data-a="use" class="use" hidden>Take</button><button data-a="heal" class="heal" hidden>Heal</button><button data-a="build" class="build">Build</button>
+    <div class="bs"><button data-a="wall" class="wall">Wall</button><button data-a="ramp" class="ramp">Ramp</button><button data-a="floor" class="floor">Floor</button><button data-a="roof" class="roof">Roof</button><button data-a="mat" class="mat">Material</button><button data-a="edit" class="edit">Window</button></div><button data-a="pause" class="pz">Pause</button><div id="coach" hidden></div>
   </div>
 </div>
 
@@ -50,6 +50,7 @@
   <p id="modetext"></p>
   <div class="row"><label>Rival</label><div class="seg" id="o_level"></div></div>
   <button type="button" id="play">Play</button>
+  <p id="turn">Turn your phone sideways for the best view</p>
   <div class="links"><button type="button" data-open="#settings">Settings</button><button type="button" data-open="#help">Controls</button></div>
 </main>
 
@@ -57,12 +58,16 @@
 <section id="settings" class="sheet" hidden><h2>Settings</h2>
   <div class="row"><label>Graphics</label><div class="seg" id="o_q"></div></div>
   <label class="line">Keep it smooth<input type="checkbox" id="c_dyn"><small>Lowers resolution when the frame rate drops</small></label>
-  <label class="line">Always run<input type="checkbox" id="c_run"></label>
+  <label class="line pc">Always run<input type="checkbox" id="c_run"></label>
+  <label class="line tc">Fire by itself<input type="checkbox" id="c_fire"><small>Shoots when the crosshair is on your rival</small></label>
+  <label class="line tc">Aim help<input type="checkbox" id="c_aim"><small>Eases the crosshair toward your rival</small></label>
+  <label class="line tc">Pick up by itself<input type="checkbox" id="c_grab"><small>Opens crates and takes what you have room for</small></label>
   <label class="line">Look speed<input type="range" id="r_sens" min=".2" max="3" step=".05"></label>
   <label class="line">Volume<input type="range" id="r_vol" min="0" max="1" step=".02"></label>
   <button type="button" data-close class="big">Done</button></section>
 <section id="help" class="sheet" hidden><h2>Controls</h2>
   <dl id="keys"><dt>W A S D</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint</dd><dt>Space</dt><dd>Jump, open canopy</dd><dt>C</dt><dd>Crouch, slide while sprinting</dd><dt>Mouse</dt><dd>Left fires, right aims</dd><dt>Shift, aiming</dt><dd>Hold your breath to steady the sights</dd><dt>Y or middle mouse</dt><dd>Look over the other shoulder</dd><dt>1 to 6</dt><dd>Hatchet and items, or scroll</dd><dt>R</dt><dd>Reload</dd><dt>E</dt><dd>Open crates, pick up</dd><dt>Q F V X</dt><dd>Wall, ramp, floor, roof. Hold fire to place</dd><dt>T</dt><dd>Change material</dd><dt>G</dt><dd>Edit a wall into a window or door</dd><dt>M</dt><dd>Map</dd><dt>B</dt><dd>Dance</dd><dt>Z</dt><dd>Drop item</dd><dt>Esc</dt><dd>Pause</dd></dl>
+  <dl class="tc"><dt>Left thumb</dt><dd>Move. Push far up to keep running</dd><dt>Right thumb</dt><dd>Look around. Your gun fires on target</dd><dt>Fire</dt><dd>Shoot, chop or throw. Drag it to aim</dd><dt>Build</dt><dd>Tap Wall, Ramp, Floor or Roof to place one</dd><dt>Heal</dt><dd>Shows up when you need it</dd><dt>Map</dt><dd>Tap it to see the whole island</dd></dl>
   <p>Swing the hatchet at trees, rocks and scrap for building materials. Steam vents launch you high enough to glide. Stay out of the ash.</p>
   <button type="button" data-close class="big">Done</button></section>
 <section id="result"><h2 id="rt"></h2><p id="rs"></p><table id="stats"></table><button type="button" id="again" class="big">Play again</button><button type="button" id="tomenu">Main menu</button></section>
