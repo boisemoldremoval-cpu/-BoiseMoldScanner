@@ -150,6 +150,7 @@ body.touch #sub{bottom:auto!important;top:42%!important}
       <button class="tb" id="tUse" style="right:34px;bottom:18px;width:64px;height:56px;border-radius:28px">USE</button>
       <button class="tb" id="tWpn" style="right:46px;bottom:196px;width:64px;height:56px;border-radius:28px">GUN</button>
       <button class="tb" id="tCrouch" style="right:140px;bottom:4px;width:58px;height:58px">DUCK</button>
+      <button class="tb" id="tMelee" style="right:228px;bottom:30px;width:56px;height:56px">KNIFE</button>
     </div>
     <button class="tb" id="tPause" style="right:calc(16px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));width:46px;height:46px">II</button>
   </div>
@@ -9156,7 +9157,7 @@ function aimDir() {
 }
 function playerFire() {
   const p = G.player; const id = p.weapon, w = WEAPONS[id];
-  if (p.fireCD > 0 || p.reload > 0 || p.switchT > 0) return;
+  if (p.fireCD > 0 || p.reload > 0 || p.switchT > 0 || (p.sprintK || 0) > .45 || (p.meleeT || 0) > 0) return;
   p.fireCD = w.rate;
   if (w.melee) {
     p.punchT = .25; sfx('punch');
@@ -9259,11 +9260,36 @@ function damageShootable(s, dmg, p, src) {
   }
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
+const modernOn = () => save.opts.modern !== false;
+function toggleCrouch() {   // crouch while sprinting starts a slide
+  const p = G.player; if (!p) return;
+  if (modernOn() && !p.crouch && p.sprintK > .6 && p.speedNow > 5) { p.slideT = .72; const f = playerForward(); p.slideDir = new V3(p.lastVx || f.x, 0, p.lastVz || f.z).normalize(); sfx('step'); }
+  p.crouch = !p.crouch;
+}
+function quickMelee() {     // gun strike, any weapon
+  const p = G.player; if (!p || p.dead || G.state !== 'play' || (p.meleeCD || 0) > 0 || p.switchT > 0) return;
+  if (WEAPONS[p.weapon].melee) { playerFire(); return; }
+  p.meleeT = .38; p.meleeCD = .7; p.sprintK = 0; sfx('punch');
+  const o = camera.position, f = aimDir(); let best = null, bd = 1e9;
+  for (const a of G.actors) { if (a.dead) continue; const v = new V3(a.pos.x - o.x, 0, a.pos.z - o.z); const d = v.length(); if (d > 2.6) continue; v.normalize(); if (v.dot(new V3(f.x, 0, f.z).normalize()) > .65 && d < bd) { bd = d; best = a; } }
+  if (best) { G.stats.shots++; setTimeout(() => { if (!best.dead) hitActor(best, 'body', 12, f, new V3(best.pos.x, 1.3, best.pos.z), 'player'); }, 120); noise(p.pos, 4); }
+}
+function aimAssistSnap() {  // raising the sights pulls the view onto a nearby enemy
+  const p = G.player; if (!p || !(save.opts.assist === true || (save.opts.assist !== false && document.body.classList.contains('touch')))) return;
+  const o = camera.position, f = playerForward(); let best = null, ba = .2;
+  for (const a of G.actors) {
+    if (a.dead || !a.hostile) continue; const t = new V3(a.pos.x, a.pos.y + 1.25, a.pos.z), d = t.clone().sub(o), dist = d.length(); if (dist > 28) continue;
+    const ang = Math.acos(clamp(d.clone().normalize().dot(new V3(Math.cos(p.pitch) * f.x, Math.sin(p.pitch), Math.cos(p.pitch) * f.z)), -1, 1));
+    if (ang < ba && hasLOS(o, t)) { ba = ang; best = { t, d, dist }; }
+  }
+  if (!best) return; const d = best.d;
+  p.yaw = Math.atan2(-d.x, -d.z); p.pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -1.25, 1.25); p.rx = p.ry = 0;
+}
 function damagePlayer(amt, from) {
   const p = G.player; if (p.dead || G.state !== 'play') return;
   if (cheatOn('invuln')) { p.flash = .1; return; }
   if (p.armor > 0) { const ab = Math.min(p.armor, amt); p.armor -= ab; amt -= ab; }
-  G.flags.damage += amt; p.health -= amt; p.hurt = .45; p.barsT = 3.5; G.shake = Math.max(G.shake, .12); sfx('phurt');
+  G.flags.damage += amt; p.health -= amt; p.hurt = .45; p.lastHitT = 0; if (from) (p.dmgDirs || (p.dmgDirs = [])).push({ x: from.x, z: from.z, t: 1.5 }); p.barsT = 3.5; G.shake = Math.max(G.shake, .12); sfx('phurt');
   if (from) { const a = Math.atan2(from.x - p.pos.x, from.z - p.pos.z); p.hitDir = a; }
   if (p.health <= 0) { p.health = 0; p.dead = true; p.deathT = 0; sfx('die'); MUS.stop(); }
 }
@@ -9675,8 +9701,9 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyE' || e.code === 'Space') useAction();
     if (e.code.startsWith('Digit')) { const n = +e.code.slice(5) - 1; if (WORDER[n]) switchWeapon(WORDER[n]); }
     if (e.code === 'KeyQ') cycleWeapon(1);
-    if (e.code === 'KeyC') G.player.crouch = !G.player.crouch;
-    if (e.code === 'KeyF') G.player.aim = !G.player.aim;
+    if (e.code === 'KeyC' || e.code === 'ControlLeft') toggleCrouch();
+    if (e.code === 'KeyV') quickMelee();
+    if (e.code === 'KeyF') { G.player.aim = !G.player.aim; if (G.player.aim) aimAssistSnap(); }
     if (e.code === 'KeyP' || e.code === 'Tab') { e.preventDefault(); pauseGame(); }
   } else if (G.state === 'paused' && (e.code === 'KeyP' || e.code === 'Tab')) { e.preventDefault(); resumeGame(); }
 });
@@ -9772,11 +9799,12 @@ function setupTouch() {
   $('#tFire').addEventListener('touchstart', e => { const t = e.changedTouches[0]; fid = t.identifier; fx.x = t.clientX; fx.y = t.clientY; }, { passive: false });
   const btn = (id, down, up) => { const b = $(id); b.addEventListener('touchstart', e => { e.preventDefault(); AU.init(); b.classList.add('on'); down(); }, { passive: false }); b.addEventListener('touchend', e => { e.preventDefault(); b.classList.remove('on'); up && up(); }, { passive: false }); };
   btn('#tFire', () => { touch.fire = true; if (G.state === 'play') playerFire(); }, () => { touch.fire = false; fid = null; });
-  btn('#tAim', () => { if (G.player) G.player.aim = !G.player.aim; });
+  btn('#tAim', () => { if (G.player) { G.player.aim = !G.player.aim; if (G.player.aim) aimAssistSnap(); } });
+  btn('#tMelee', () => G.state === 'play' && quickMelee());
   btn('#tUse', () => G.state === 'play' && useAction());
   btn('#tReload', () => G.state === 'play' && startReload());
   btn('#tWpn', () => G.state === 'play' && cycleWeapon(1));
-  btn('#tCrouch', () => { if (G.player) G.player.crouch = !G.player.crouch; });
+  btn('#tCrouch', () => toggleCrouch());
   btn('#tPause', () => G.state === 'play' ? pauseGame() : null);
   document.body.classList.add('touch');
   const sk = document.querySelector('#introCard .skip'); if (sk) sk.textContent = 'Tap to skip';
@@ -9974,6 +10002,11 @@ function updateVM3(dt) {
     if (ud.parts && ud.parts.bolt) ud.parts.bolt.position.z = back * .05;
   }
   if (p.switchT > 0) { const k = Math.pow(p.switchT / .35, 1.6); y -= k * .3; rx -= k * .9; }
+  const sk = p.sprintK || 0;
+  if (sk > .01 && !ud.fists) { const ph2 = ph * 1.0; x += sk * (.02 + Math.cos(ph2) * .018); y += sk * (-.055 - Math.abs(Math.sin(ph2)) * .02); z += sk * .03; rx -= sk * .45; ry += sk * (ud.throwable ? .2 : .75); rz += sk * (.35 + Math.cos(ph2) * .05); }
+  else if (sk > .01) { y += Math.abs(Math.sin(ph)) * .03 * sk; rx += Math.sin(ph) * .1 * sk; }
+  if (p.slideT > 0) { rz += .25; y -= .02; }
+  if ((p.meleeT || 0) > 0 && !ud.fists) { const k = 1 - p.meleeT / .38, l = k < .3 ? -k / .3 * .4 : Math.sin(Math.min(1, (k - .3) / .5) * Math.PI); z -= Math.max(0, l) * .14; x -= Math.max(0, l) * .07; y += Math.max(0, l) * .02 - Math.min(0, l) * .03; rz += l * .7; ry += l * .35; }
   if (ud.fists && p.punchT > 0) { const k = 1 - p.punchT / .25, sw = k < .3 ? -k / .3 * .3 : Math.sin((k - .3) / .7 * Math.PI); ud.punch.position.copy(ud.punchHome); ud.punch.position.z -= Math.max(0, sw) * .2; ud.punch.position.x -= Math.max(0, sw) * .06; ud.punch.position.y += Math.max(0, sw) * .03 + Math.min(0, sw) * .05; }
   if (ud.throwable && p.punchT > 0) { const k = 1 - p.punchT / .35; const wind = k < .4 ? k / .4 : Math.max(0, 1 - (k - .4) / .2); const fw = k < .4 ? 0 : Math.sin(Math.min(1, (k - .4) / .45) * Math.PI); y += wind * .1 - fw * .05; z += wind * .1 - fw * .25; rx -= wind * .8 - fw * .4; gun.visible = k < .55; }
   else gun.visible = true;
@@ -10330,6 +10363,15 @@ function drawHUD() {
   } else if (save.opts.sight && p.weapon !== 'fists') {
     hx.fillStyle = 'rgba(255,255,255,.75)'; const cx = w / 2, cy = h / 2; hx.fillRect(cx - 7, cy, 5, 1.5); hx.fillRect(cx + 3, cy, 5, 1.5); hx.fillRect(cx, cy - 7, 1.5, 5); hx.fillRect(cx, cy + 3, 1.5, 5);
   }
+  if (modernOn() && p.health < .65 && !p.dead) { const k = (.65 - p.health) / .65, g = hx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .72); g.addColorStop(0, 'rgba(140,0,0,0)'); g.addColorStop(1, `rgba(150,0,0,${.15 + k * .55})`); hx.fillStyle = g; hx.fillRect(0, 0, w, h); }
+  if (p.dmgDirs && p.dmgDirs.length) {
+    const f = playerForward(), R = Math.min(w, h) * .2;
+    for (const d of p.dmgDirs) {
+      const dx = d.x - p.pos.x, dz = d.z - p.pos.z, th = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z), ph = th - Math.PI / 2;
+      hx.strokeStyle = `rgba(230,30,20,${Math.min(1, d.t) * .85})`; hx.lineWidth = 7; hx.beginPath(); hx.arc(w / 2, h / 2, R, ph - .32, ph + .32); hx.stroke();
+      hx.fillStyle = hx.strokeStyle; hx.beginPath(); hx.moveTo(w / 2 + Math.cos(ph) * (R + 16), h / 2 + Math.sin(ph) * (R + 16)); hx.lineTo(w / 2 + Math.cos(ph - .1) * (R + 3), h / 2 + Math.sin(ph - .1) * (R + 3)); hx.lineTo(w / 2 + Math.cos(ph + .1) * (R + 3), h / 2 + Math.sin(ph + .1) * (R + 3)); hx.fill();
+    }
+  }
   // health (inner, red) and armour (outer, blue) arcs, shown after damage
   if (p.barsT > 0 || G.state === 'paused') {
     const a = Math.min(1, p.barsT || 1); const R = h * .3, ox = 46 + R, oy = h / 2;
@@ -10489,17 +10531,28 @@ function updatePlayer(dt) {
   if (keys.ArrowLeft) p.yaw += 2.4 * dt; if (keys.ArrowRight) p.yaw -= 2.4 * dt;
   let mf = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.mz;
   let ms = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.mx;
-  const crouch = p.crouch;
+  const M = modernOn();
+  // sprint: hold Shift, or push the touch stick fully forward; firing or aiming drops out of it
+  const wantSprint = M && mf > .55 && !p.aim && !p.crouch && !mouseDown && !touch.fire && (p.meleeT || 0) <= 0 && (keys.ShiftLeft || keys.ShiftRight || (touch.mz > .88 && Math.abs(touch.mx) < .45));
+  p.sprintK = lerp(p.sprintK || 0, wantSprint ? 1 : 0, Math.min(1, dt * (wantSprint ? 6 : 12)));
+  p.meleeT = Math.max(0, (p.meleeT || 0) - dt); p.meleeCD = Math.max(0, (p.meleeCD || 0) - dt);
+  if (p.slideT > 0) { p.slideT -= dt; p.crouch = true; }
+  const crouch = p.crouch && !(p.slideT > 0);
   const len = Math.hypot(mf, ms); if (len > 1) { mf /= len; ms /= len; }
-  const speed = 5.4 * (crouch ? .45 : 1) * (p.aim ? .55 : 1) * (cheatOn('turbo') ? 1.6 : 1) * (keys.ShiftLeft ? .5 : 1);
+  const speed = 5.4 * (crouch ? .45 : 1) * (p.aim ? .55 : 1) * (cheatOn('turbo') ? 1.6 : 1) * (!M && keys.ShiftLeft ? .5 : 1) * (1 + .55 * (p.sprintK || 0));
   const f = playerForward(), r = new V3(-f.z, 0, f.x);
-  const vx = (f.x * mf + r.x * ms) * speed, vz = (f.z * mf + r.z * ms) * speed;
+  let vx = (f.x * mf + r.x * ms) * speed, vz = (f.z * mf + r.z * ms) * speed;
+  if (p.slideT > 0 && p.slideDir) { const sp = 2.5 + 8 * Math.sqrt(p.slideT / .72); vx = p.slideDir.x * sp; vz = p.slideDir.z * sp; }
+  if (Math.hypot(vx, vz) > .1) { p.lastVx = vx; p.lastVz = vz; }
+  // health comes back after a few seconds out of fire
+  p.lastHitT = (p.lastHitT || 0) + dt; if (M && !p.dead && p.lastHitT > 4 && p.health < 1) p.health = Math.min(1, p.health + dt * .22);
+  if (p.dmgDirs) { p.dmgDirs.forEach(d => d.t -= dt); p.dmgDirs = p.dmgDirs.filter(d => d.t > 0); }
   const ox = p.pos.x, oz = p.pos.z;
   moveCircle(p.pos, vx * dt, vz * dt, .4, true);
   p.speedNow = Math.hypot(p.pos.x - ox, p.pos.z - oz) / dt;
   p.walkPhase += dt * p.speedNow * 1.9;
   p.stepT -= dt * p.speedNow; if (p.stepT <= 0) { p.stepT = 2.6; if (p.speedNow > .5) sfx('step'); }
-  p.eye = lerp(p.eye, crouch ? CROUCH : EYE, Math.min(1, dt * 10));
+  p.eye = lerp(p.eye, p.crouch ? CROUCH * (p.slideT > 0 ? .85 : 1) : EYE, Math.min(1, dt * (p.slideT > 0 ? 14 : 10)));
   if (!p.aim) { p.rx = lerp(p.rx, 0, Math.min(1, dt * 10)); p.ry = lerp(p.ry, 0, Math.min(1, dt * 10)); }
   for (const pk of G.pickups) { if (pk.gone) continue; if (Math.hypot(pk.x - p.pos.x, pk.z - p.pos.z) < 1.1) { if (givePickup(pk)) { pk.gone = true; scene.remove(pk.mesh); } } }
   G.pickups = G.pickups.filter(pk => !pk.gone);
@@ -10507,13 +10560,14 @@ function updatePlayer(dt) {
 }
 function cameraFromPlayer(dt) {
   const p = G.player; G.shake = Math.max(0, (G.shake || 0) - dt);
-  const bob = Math.sin(p.walkPhase * 2) * .035 * Math.min(1, p.speedNow / 5);
+  const bob = Math.sin(p.walkPhase * 2) * (.035 + .02 * (p.sprintK || 0)) * Math.min(1, p.speedNow / 5) * (p.slideT > 0 ? 0 : 1);
   camera.position.set(p.pos.x, p.eye + bob, p.pos.z);
   let roll = 0, eyeDrop = 0;
   if (p.dead) { const k = Math.min(1, p.deathT / 1.4); roll = k * .9; eyeDrop = k * (p.eye - .35); }
   camera.position.y -= eyeDrop;
+  if (p.slideT > 0) roll += Math.sin(Math.min(1, (.72 - p.slideT) / .2) * Math.PI / 2) * .07;
   camera.rotation.set(p.pitch + p.recoil * .8 + rand(-1, 1) * G.shake * .05, p.yaw + rand(-1, 1) * G.shake * .05, roll);
-  const fovT = p.aim ? 48 : 70; camera.fov = lerp(camera.fov, fovT, Math.min(1, dt * 8)); camera.updateProjectionMatrix();
+  const fovT = p.aim ? 48 : 70 + 7 * (p.sprintK || 0) + (p.slideT > 0 ? 5 : 0); camera.fov = lerp(camera.fov, fovT, Math.min(1, dt * 8)); camera.updateProjectionMatrix();
 }
 function updateMisc(dt) {
   // particles
@@ -10785,7 +10839,8 @@ function controlsScreen(back) {
       <kbd>R</kbd><span>Reload</span>
       <kbd>1–6 / Q / wheel</kbd><span>Change weapon</span>
       <kbd>C</kbd><span>Crouch. Guards notice you more slowly and hit you less often.</span>
-      <kbd>Shift</kbd><span>Walk quietly</span>
+      <kbd>Shift</kbd><span>Sprint (Modern rules; walk quietly in Classic). Press C while sprinting to slide.</span>
+      <kbd>V</kbd><span>Melee strike with any weapon</span>
       <kbd>Esc / P / Tab</kbd><span>Wristwatch pause menu: objectives, inventory, options (including Retro / Enhanced graphics)</span>
     </div>
     <p style="margin-top:16px">Field notes: headshots kill instantly, and a shot to the hat knocks it off. Guards hear unsuppressed gunfire from far away. Red barrels explode, and dead guards drop their weapons.</p>
@@ -10813,6 +10868,8 @@ function renderWatch() {
     ${((save.opts.gfx === 'enhanced') !== HQ || artOn() !== G.artApplied) ? '<div class="row"><span>Applies when the mission restarts.</span><button class="wbtn" id="wRestart">Restart now</button></div>' : ''}
     <div class="row"><label for="oQual">Detail (Enhanced)</label><select id="oQual">${['auto', 'high', 'medium', 'low'].map(q => `<option value="${q}" ${save.opts.quality === q ? 'selected' : ''}>${q[0].toUpperCase() + q.slice(1)}${q === 'auto' && save.opts.quality === 'auto' && HQ ? ' (' + ['low', 'medium', 'high'][GFX.level] + ')' : ''}</option>`).join('')}</select></div>
     <div class="row"><label for="oArt">Uploaded artwork</label><input id="oArt" type="checkbox" ${artOn() ? 'checked' : ''}></div>
+    <div class="row"><label for="oModern">Combat rules</label><select id="oModern"><option value="1" ${save.opts.modern !== false ? 'selected' : ''}>Modern (sprint, slide, health recovers)</option><option value="0" ${save.opts.modern === false ? 'selected' : ''}>Classic</option></select></div>
+    <div class="row"><label for="oAssist">Aim assist</label><select id="oAssist"><option value="auto" ${save.opts.assist == null ? 'selected' : ''}>Touch screens</option><option value="on" ${save.opts.assist === true ? 'selected' : ''}>Always</option><option value="off" ${save.opts.assist === false ? 'selected' : ''}>Off</option></select></div>
     <div class="row"><label for="oFp">Weapons in view</label><select id="oFp"><option value="3d" ${save.opts.fpStyle !== 'art' ? 'selected' : ''}>3D models</option><option value="art" ${save.opts.fpStyle === 'art' ? 'selected' : ''}>Painted art</option></select></div>
     <div class="row"><label for="oSpr">Drawn weapons</label><input id="oSpr" type="checkbox" ${save.opts.sprites !== false ? 'checked' : ''}></div>
     <div class="row"><label for="oPix">Low-res 240p (Retro)</label><input id="oPix" type="checkbox" ${save.opts.pixel ? 'checked' : ''}></div>`;
@@ -10834,6 +10891,8 @@ function renderWatch() {
   bind('oPix', el => { save.opts.pixel = el.checked; resize(); });
   bind('oArt', el => { save.opts.art = el.checked; renderWatch(); });
   bind('oSpr', el => save.opts.sprites = el.checked);
+  bind('oModern', el => save.opts.modern = el.value === '1');
+  bind('oAssist', el => save.opts.assist = el.value === 'on' ? true : el.value === 'off' ? false : null);
   bind('oFp', el => { save.opts.fpStyle = el.value; if (G.player) setViewModel(G.player.weapon); });
   bind('oGfx', el => { save.opts.gfx = el.value; renderWatch(); });
   bind('oQual', el => { save.opts.quality = el.value; if (el.value === 'auto') GFX.level = 2; applyQuality(); });
@@ -10849,7 +10908,7 @@ resize();
 titleScreen();
 requestAnimationFrame(frame);
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { spawnPickup, updateDeath, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { damagePlayer, spawnPickup, updateDeath, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
