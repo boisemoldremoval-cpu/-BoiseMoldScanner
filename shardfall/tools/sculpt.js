@@ -168,4 +168,8 @@ async function main() {
     fs.writeFileSync(path.join(out, id + '.json'), JSON.stringify(lods.map(pack))); console.log(id, lods.map(l => l.reduce((a, m) => a + m.idx.length / 3, 0)).join(' / '), 'tris from', tot / 3);
   }
 }
-if (process.argv[2] === 'join') { const d = path.join(__dirname, 'baked'), o = fs.readdirSync(d).sort().map(f => `  ${f.slice(0, -5)}: ${fs.readFileSync(path.join(d, f))}`); fs.writeFileSync(path.join(__dirname, '..', 'units.js'), '// Baked by tools/sculpt.js from tools/units.src.js. Per unit: [full, light] detail, each a list of [paint, vertices, indices, data].\nconst UNITS = {\n' + o.join(',\n') + '\n};\n'); console.log('units.js', fs.statSync(path.join(__dirname, '..', 'units.js')).size); } else main();
+if (process.argv[2] === 'join') { // units.js: light set, enough for phones. units_hi.js: the full set, added on larger screens
+  const d = path.join(__dirname, 'baked'), L = fs.readdirSync(d).sort().map(f => [f.slice(0, -5), JSON.parse(fs.readFileSync(path.join(d, f)))]), w = (f, t) => { const p = path.join(__dirname, '..', f); fs.writeFileSync(p, t); console.log(f, fs.statSync(p).size); };
+  w('units.js', '// Baked by tools/sculpt.js: light models. Per unit: [full (from units_hi.js), light], each a list of [paint, vertices, indices, data, mover].\nconst UNITS = {\n' + L.map(([k, v]) => `  ${k}: [0, ${JSON.stringify(v[1])}]`).join(',\n') + '\n};\n');
+  w('units_hi.js', '// Baked by tools/sculpt.js: full models, added to UNITS.\n' + L.map(([k, v]) => `UNITS.${k}[0] = ${JSON.stringify(v[0])};`).join('\n') + '\n');
+} else main();

@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Shardfall</title>
 <meta name="claude:search" content="Shardfall is a 3D real-time strategy game in the style of classic sci-fi RTS games such as StarCraft. Pick one of three asymmetric factions, mine shards, build a base, train an army and destroy a computer opponent on three maps. Gritty badlands and worn steel deck plating with blue crystals, riveted metal command console, unit portraits, minimap, fog of war, cloaking and detection, voiced units, adviser and music, control groups, hotkeys and touch controls.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <main id="game">
   <canvas id="gl"></canvas><canvas id="ov"></canvas>
+  <div id="art"></div>
   <div id="hud" hidden>
     <div id="top"><button id="bMenu" aria-label="Pause menu">Menu</button><div id="goal"></div><div id="res"><span class="m" title="Shards"><i></i><b id="rM">0</b></span><span class="g" title="Gas"><i></i><b id="rG">0</b></span><span class="s" title="Supply"><i></i><b id="rS">0/0</b></span><span id="clock">0:00</span></div></div>
     <div id="msg" role="status"></div><div id="hint"></div>
@@ -15,16 +16,18 @@
     <div id="tip" hidden></div>
   </div>
   <section id="drop" hidden></section>
-  <section id="menu"><div id="mbox"><h1>Shardfall</h1><p id="lead">Mine the crystals, raise an army, break the other side.</p><div id="mbody"><p id="load" role="status">Loading the battlefield</p><div id="bar"><i></i></div></div></div></section>
+  <section id="menu" class="home"><div id="mbox"><h1>Shardfall</h1><p id="lead">Mine the crystals, raise an army, break the other side.</p><div id="mbody"><p id="load" role="status">Loading</p></div></div></section>
 </main>
+<script src="data.js"></script><script src="sim.js"></script><script src="ai.js"></script><script src="audio.js"></script><script src="ui.js"></script>
 <script>
-// load the big files in order behind a progress bar; a failed file says so and offers another try
+// the menu is up by now; the big files follow in order and report to it (see ENGINE in ui.js)
 {
-  const $ = i => document.getElementById(i), F = [['data.js', 1], ['sim.js', 1], ['ai.js', 1], ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 6], ['tex.js', 71], ['units.js', 175], ['scans.js', 35], ['sky.js', 2], ['gfx.js', 1], ['view.js', 1], ['audio.js', 1], ['ui.js', 1]], all = F.reduce((a, f) => a + f[1], 0) * 1.25; let done = 0, shown = 0, dead = false;
-  window.LOADING = (p, t) => { if (dead) return; shown = Math.max(shown, p); $('bar').firstElementChild.style.transform = `scaleX(${shown})`; if (t) $('load').textContent = t; };
-  window.LOADFAIL = t => { if (dead) return; dead = true; clearInterval(tk); $('load').textContent = t; const b = document.createElement('button'); b.textContent = 'Try again'; b.className = 'go'; b.onclick = () => location.reload(); $('bar').replaceWith(b); };
-  const tk = setInterval(() => { if (done < F.length) LOADING(shown + (.76 - shown) * .012); else clearInterval(tk); }, 120);
-  let sum = 0; for (const [src, w] of F) { const e = document.createElement('script'); e.src = src; e.async = false; e.onload = () => { done++; sum += w; LOADING(sum / all, src === 'tex.js' ? 'Growing the armies' : src === 'units.js' ? 'Raising the terrain' : ''); }; e.onerror = () => LOADFAIL('Part of the game could not load. Check your connection.'); document.body.append(e); }
+  // full models only where there is room to see them: phones get the light set, unless Ultra was picked
+  let gfx = 'auto'; try { gfx = String(JSON.parse(localStorage.getItem('shardfall.opt')).gfx); } catch { }
+  const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700, hi = gfx === '3' || !phone && !'01'.includes(gfx);
+  const F = [['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 6], ['tex.js', 71], ['units.js', 47], ...hi ? [['units_hi.js', 143]] : [], ['scans.js', 35], ['sky.js', 2], ['gfx.js', 1], ['view.js', 1]], all = F.reduce((a, f) => a + f[1], 0); let done = 0, sum = 0, shown = 0;
+  const tk = setInterval(() => LOADING(shown += (.94 - shown) * .012), 150);
+  for (const [src, w] of F) { const e = document.createElement('script'); e.src = src; e.async = false; e.onload = () => { sum += w; LOADING(shown = Math.max(shown, sum / all)); if (++done === F.length) { clearInterval(tk); ENGINE(); } }; e.onerror = () => { clearInterval(tk); LOADFAIL('Part of the game could not load. Check your connection.'); }; document.body.append(e); }
 }
 </script>
 </body></html>

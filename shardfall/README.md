@@ -10,7 +10,8 @@ A 3D real-time strategy game in the browser: three asymmetric factions, three ma
 | `view.js` | three.js rendering, building models, effects, camera |
 | `gfx.js` | PBR shaders, reflections, ambient occlusion, bloom, filmic grade |
 | `tex.js` | Photo-scanned surfaces, packed as data (colour, normal, roughness) |
-| `units.js` | Baked units and buildings, full and light detail, with their moving parts. Generated, do not edit |
+| `units.js`, `units_hi.js` | Baked units and buildings with their moving parts: the light set, and the full set that larger screens add. Generated, do not edit |
+| `art/` | Title and briefing pictures of each faction, portrait and landscape, taken in the game |
 | `scans.js` | Photo-scanned rocks, crates, barrels and machines with one shared texture atlas. Generated |
 | `audio.js` | Mixer: clips, unit replies, race adviser, music, distance and echo |
 | `snd/` | The sound itself as data, loaded after the game appears. Generated |
