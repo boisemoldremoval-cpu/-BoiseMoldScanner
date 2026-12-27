@@ -1,6 +1,8 @@
 // World surfaces with real relief: bricks, boards and tiles you can see into, plus grain, grime and moss that ignore texture seams.
 import * as T from 'three';
 export const relief = { value: 14 }; // ray steps, set by the quality preset; 0 turns see-into relief off
+// Twigs and trunks between the lens and the fighter dissolve instead of blocking the view.
+export const NEAR = `{float nf=smoothstep(1.,1.7,length(vViewPosition));if(nf<1.&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>=nf)discard;}`;
 let gru;
 export function grunge() { // R broad blotches, G fine pitting, B scratches and streaks; tiles
   if (gru) return gru; const S = 256, d = new Uint8Array(S * S * 4), P = Math.PI * 2, H = {}, r2 = (i, j, n) => { i = (i % n + n) % n; j = (j % n + n) % n; return H[n * 1e6 + i * 1e3 + j] ??= Math.random(); };
@@ -58,6 +60,7 @@ export function grained(m, { size = .35, bump = .0014, dust = .3, dirt = .35, ba
   const was = m.onBeforeCompile, key = ['grain', size, bump, dust, dirt, bark, tint, grey, matte].join();
   m.onBeforeCompile = (s, r) => { was?.call(m, s, r); s.uniforms.uG = { value: grunge() }; s.vertexShader = HEAD + s.vertexShader.replace(...POS); s.fragmentShader = HEAD + 'uniform sampler2D uG;vec3 gT;\n' + s.fragmentShader.replace('void main() {', BUMP + `vec3 tri(float k){vec3 w=pow(abs(normalize(vLn)),vec3(4.));w/=w.x+w.y+w.z;return texture2D(uG,vLp.zy*k).rgb*w.x+texture2D(uG,vLp.xz*k).rgb*w.y+texture2D(uG,vLp.xy*k).rgb*w.z;}\nvoid main() {`)
     .replace('#include <map_fragment>', `#include <map_fragment>
+${bark ? NEAR : ''}
 gT=tri(${(1 / size).toFixed(3)});vec3 gW=tri(${(.22 / size).toFixed(3)});float upW=smoothstep(.45,.95,normalize(vWn).y);
 ${bark ? `float an=atan(vLp.z,vLp.x);float fis=texture2D(uG,vec2(an*.9548,vLp.y*.35+gW.r*.25)).b*.6+texture2D(uG,vec2(an*2.2282,vLp.y*.9)).r*.5;float crk=smoothstep(.30,.62,fis);diffuseColor.rgb*=mix(.34,1.08,crk)*(.72+.5*gW.r);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.058,.024)*(.6+gT.g),smoothstep(.52,.74,gW.r+.18*(1.-smoothstep(.0,1.2,vLp.y)))*.4);` : ''}
 ${grey ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1)))*vec3(1.06,1.,.93),${grey.toFixed(2)});` : ''}diffuseColor.rgb*=${tint.toFixed(2)}*(.80+.40*gW.r)*(.88+.24*gT.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.25,.18)*(.7+.6*gT.r),upW*${dust.toFixed(2)}*smoothstep(.35,.7,gW.r));diffuseColor.rgb*=1.-${dirt.toFixed(2)}*smoothstep(.3,-.7,normalize(vWn).y);`)

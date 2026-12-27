@@ -18,7 +18,7 @@ import { Fighter, NAMES } from './fighter.js';
 import { Actor } from './actor.js';
 import { Bot, LEVELS } from './bot.js';
 import { Input } from './input.js';
-import { Day, lit } from './sky.js';
+import { Day, haze, lit } from './sky.js';
 import { relief } from './surface.js';
 import { softShadows, pack } from './shadow.js';
 import { Hud } from './hud.js';
@@ -35,11 +35,11 @@ const QUALITY = {
   ultra: { name: 'Ultra', pr: 2, shadow: 4096, taps: 30, relief: 28, ao: true, bloom: true, grass: 1.7, msaa: 4, span: 48 },
 };
 const store = { get() { try { return JSON.parse(localStorage.getItem('ashfall') || '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('ashfall', JSON.stringify(v)); } catch { } } };
-const Grade = { uniforms: { tDiffuse: { value: null }, hurt: { value: 0 }, ash: { value: 0 }, t: { value: 0 }, aim: { value: 0 }, asp: { value: 1 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform sampler2D tDiffuse;uniform float hurt,ash,t,aim,asp;varying vec2 u;void main(){vec4 q=texture2D(tDiffuse,u);vec3 c=q.rgb;if(aim>.02){float e=length((u-.5)*vec2(asp,1.)),k=aim*smoothstep(.24,.72,e);if(k>.01){vec3 s=c;float w=1.;for(int i=1;i<=10;i++){float f=float(i),a=f*2.39996,r=sqrt(f/10.)*k*.0085;vec2 o=vec2(cos(a)/asp,sin(a))*r;s+=texture2D(tDiffuse,u+o).rgb;w+=1.;}c=s/w;c*=1.-k*.22;}}float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,mix(1.14,.45,max(ash,hurt*.8)));c=mix(c,c*c*(3.-2.*c),.32);c*=mix(vec3(.985,.995,1.03),vec3(1.03,1.,.955),smoothstep(.15,.75,l));vec2 p=u-.5;c*=1.-dot(p,p)*.62;c=mix(c,c*vec3(1.05,.72,.5),ash*.6);c.r+=hurt*dot(p,p)*.5;c+=(fract(sin(dot(u*vec2(1271.,911.)+t,vec2(12.9898,78.233)))*43758.5)-.5)*.018;gl_FragColor=vec4(c,1.);}` };
+const Grade = { uniforms: { tDiffuse: { value: null }, hurt: { value: 0 }, ash: { value: 0 }, t: { value: 0 }, aim: { value: 0 }, asp: { value: 1 }, px: { value: new T.Vector2(1e-3, 1e-3) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform sampler2D tDiffuse;uniform float hurt,ash,t,aim,asp;uniform vec2 px;varying vec2 u;void main(){vec4 q=texture2D(tDiffuse,u);vec3 c=q.rgb;{vec3 a=texture2D(tDiffuse,u+vec2(px.x,0.)).rgb,b=texture2D(tDiffuse,u-vec2(px.x,0.)).rgb,d=texture2D(tDiffuse,u+vec2(0.,px.y)).rgb,e=texture2D(tDiffuse,u-vec2(0.,px.y)).rgb,lo=min(c,min(min(a,b),min(d,e))),hi=max(c,max(max(a,b),max(d,e)));c=clamp(c+(c*4.-a-b-d-e)*.20,lo-.03,hi+.03);c=max(c,0.);}if(aim>.02){float e=length((u-.5)*vec2(asp,1.)),k=aim*smoothstep(.24,.72,e);if(k>.01){vec3 s=c;float w=1.;for(int i=1;i<=10;i++){float f=float(i),a=f*2.39996,r=sqrt(f/10.)*k*.0085;vec2 o=vec2(cos(a)/asp,sin(a))*r;s+=texture2D(tDiffuse,u+o).rgb;w+=1.;}c=s/w;c*=1.-k*.22;}}float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,mix(1.08,.45,max(ash,hurt*.8)));c=mix(c,c*c*(3.-2.*c),.24);c*=mix(vec3(.985,.995,1.03),vec3(1.03,1.,.955),smoothstep(.15,.75,l));vec2 p=u-.5;c*=1.-dot(p,p)*.40;c=mix(c,c*vec3(1.05,.72,.5),ash*.6);c.r+=hurt*dot(p,p)*.5;c+=(fract(sin(dot(u*vec2(1271.,911.)+t,vec2(12.9898,78.233)))*43758.5)-.5)*.018;gl_FragColor=vec4(c,1.);}` };
 
 class Game {
   async init() {
-    softShadows();
+    softShadows(); haze();
     this.set = Object.assign({ who: 'a', mode: 'match', level: 'veteran', quality: matchMedia('(pointer:coarse)').matches ? 'low' : 'medium', sens: 1, vol: .8, autorun: false, dyn: true }, store.get()); if (!QUALITY[this.set.quality]) this.set.quality = 'medium';
     const r = this.renderer = new T.WebGLRenderer({ canvas: $('#view'), antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .98; r.info.autoReset = false;
     this.rig = new Rig(); this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(68, innerWidth / innerHeight, .08, 900); this.audio = new Audio();
@@ -60,7 +60,7 @@ class Game {
     if (Q.bloom) c.addPass(new UnrealBloomPass(new T.Vector2(4, 4), .26, .55, 1.15)); c.addPass(new OutputPass()); this.grade = new ShaderPass(Grade); c.addPass(this.grade); this.smaa = new SMAAPass(4, 4); c.addPass(this.smaa);
     this.world.density = Q.grass; this.world.field.density(Q.grass); this.resize();
   }
-  resize() { const w = innerWidth, h = innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); const pr = Math.min(devicePixelRatio || 1, this.Q.pr) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); }
+  resize() { const w = innerWidth, h = innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); const pr = Math.min(devicePixelRatio || 1, this.Q.pr) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.grade.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); }
   adapt(ms) { if (!this.set.dyn || document.hidden) return; this.ms = lerp(this.ms || 16, Math.min(ms, 100), .04); this.at = (this.at || 0) + ms; if (this.at < 1600) return; this.at = 0; const o = this.scale; if (this.ms > 21) this.scale = Math.max(.55, o - .1); else if (this.ms < 13.5) this.scale = Math.min(1, o + .05); if (Math.abs(o - this.scale) > .01) this.resize(); }
   models() { // simple hand-built pieces that have no scan: armour plate and hatchet head tint
     this.show = { rifle: [1], smg: [1.1], shotgun: [1], sniper: [.95], pistol: [1.5], bandage: ['dressing', 2.4], medkit: ['medkit', 1], plate: ['plate', 1.25], frag: ['frag', 2.6], ammo: ['ammo', 1.2], axe: ['axe', 1.6] };
@@ -102,7 +102,7 @@ class Game {
   }
   nextRing() { const R = this.ring, p = R.plan[R.i]; if (!p) { R.done = true; return; } const a = Math.random() * 6.283, m = Math.max(0, Math.min(R.r - p[2], this.set.mode === 'match' ? 34 : 8)) * Math.random() * .8; let x = R.x + Math.cos(a) * m, z = R.z + Math.sin(a) * m; const l = Math.hypot(x, z); if (p[2] < 25 && l < 13) { const k = 15 / Math.max(.1, l); x = l < .1 ? 15 : x * k; z *= k; } if (Math.hypot(x, z) > 48) { const k = 48 / Math.hypot(x, z); x *= k; z *= k; } Object.assign(R, { nx: x, nz: z, nr: p[2], wait: p[0], st: p[1], sd: p[1], dmg: p[3], shrink: false, ox: R.x, oz: R.z, or: R.r }); }
   stepRing(dt) {
-    const R = this.ring; if (R.done) { } else if (!R.shrink) { if ((R.wait -= dt) <= 0) { R.shrink = true; this.hud.banner('The ash is closing', '', 1.8); this.audio.play('gong', .5, .8); } } else { R.st -= dt; const k = clamp(1 - R.st / R.sd, 0, 1); R.x = lerp(R.ox, R.nx, k); R.z = lerp(R.oz, R.nz, k); R.r = lerp(R.or, R.nr, k); if (R.st <= 0) { R.i++; this.nextRing(); } }
+    const R = this.ring; if (R.done) { if (!(R.hold > 0) && R.hold !== undefined) R.r = Math.max(-1, R.r - dt * .15); else if ((R.hold = (R.hold ?? 15) - dt) <= 0) this.hud.banner('No safe ground left', 'Finish it', 2); } else if (!R.shrink) { if ((R.wait -= dt) <= 0) { R.shrink = true; this.hud.banner('The ash is closing', '', 1.8); this.audio.play('gong', .5, .8); } } else { R.st -= dt; const k = clamp(1 - R.st / R.sd, 0, 1); R.x = lerp(R.ox, R.nx, k); R.z = lerp(R.oz, R.nz, k); R.r = lerp(R.or, R.nr, k); if (R.st <= 0) { R.i++; this.nextRing(); } }
     if ((this.outT -= dt) <= 0) { this.outT = 1; for (const a of this.actors) if (!a.dead && a.state === 'play' && Math.hypot(a.pos.x - R.x, a.pos.z - R.z) > R.r) a.hurt(R.dmg || 1, null, false, 'ash'); }
   }
   roll(good) { const r = Math.random(), rar = () => { const q = Math.random() + (good ? .28 : 0); return q > 1.08 ? 3 : q > .82 ? 2 : q > .48 ? 1 : 0; }; if (good || r < .5) return gun(pick(['rifle', 'rifle', 'shotgun', 'shotgun', 'smg', 'smg', 'pistol', 'sniper']), rar()); if (r < .66) return stack(pick(['bandage', 'medkit', 'plate', 'plate'])); if (r < .74) return stack('frag'); const a = pick(['light', 'light', 'shell', 'heavy']); return { ammo: a, n: AMMO[a].give }; }

@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { height, slope, POIS, CELL, LH, buildTerrain, buildGrass, buildField, layers } from './terrain.js';
 import { LodPool, thin, rng, pick, rand, box as rawBox, cyl, merge, boxUV } from './util.js';
-import { stone, grained } from './surface.js';
+import { NEAR, stone, grained } from './surface.js';
 import { furniture, glowMat } from './details.js';
 import { bounds, meshOf } from './assets.js';
 import { Dresser, cutStone } from './dress.js';
@@ -18,6 +18,8 @@ const KIND = {
 };
 const HOUSES = [[0, 9, 3, 2], [-3, 10, 2, 2], [1, 12, 2, 2], [-2, -12, 3, 3], [9, -2, 3, 2], [-12, 0, 2, 3], [-10, -3, 2, 2]]; // footprints in cells, kept clear of plants
 const indoors = (x, z, p = .15) => HOUSES.some(([i, j, w, d]) => x > i * CELL - p && x < (i + w) * CELL + p && z > j * CELL - p && z < (j + d) * CELL + p);
+// Far off, fine needles average into solid blobs. A steady speckle about two pixels wide, fixed to the tree, keeps the sprays feathery.
+const PINE = `{float D=length(vViewPosition),k=smoothstep(1.5,5.,D);if(k>0.){float c=exp2(floor(log2(max(D,1.)*.0034)));vec3 q=floor(vLp/c);float n=fract(sin(dot(q,vec3(12.99,78.23,37.72)))*43758.5);diffuseColor.a-=.12+k*(n*.60-.20);diffuseColor.rgb*=1.+k*(n-.5)*.5;}diffuseColor.rgb*=vec3(.86,.94,1.04);}`;
 export class World {
   constructor(scene, A, phys, building, quality) {
     Object.assign(this, { scene, A, phys, building }); this.time = { value: 0 }; this.pools = {}; this.props = []; this.chests = []; this.spots = [];
@@ -28,9 +30,10 @@ export class World {
   leafMats() { // wind in the foliage, and light passing through the leaves
     for (const k of ['oak', 'ash', 'pine', 'bush', 'fern', 'shrubA', 'shrubB']) for (const p of this.A.parts[k]) if (p.leaf) {
       const amp = ['oak', 'ash', 'pine'].includes(k) ? .05 : .03;
-      p.material.customProgramCacheKey = () => 'leaf' + amp; p.material.onBeforeCompile = s => {
+      const pine = k === 'pine'; p.material.customProgramCacheKey = () => 'leaf' + amp + pine; p.material.onBeforeCompile = s => {
         s.uniforms.t = this.time;
         s.fragmentShader = 'varying vec3 vLp;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+${NEAR}${pine ? PINE : ''}
 {float l=dot(diffuseColor.rgb,vec3(.3,.6,.1)),v=fract(sin(dot(floor(vLp.xz*2.7),vec2(12.9,78.2)))*437.5);diffuseColor.rgb*=.62+l*2.1;diffuseColor.rgb*=mix(vec3(.82,.92,.8),vec3(1.16,1.06,.78),v);}`); s.vertexShader = 'uniform float t;varying vec3 vLp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vLp=position;
 #ifdef USE_INSTANCING
@@ -44,9 +47,9 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
     }
   }
   pool(k, cap = 160, shadow = true) {
-    if (this.pools[k]) return this.pools[k]; const parts = this.A.parts[k], b = bounds(parts), tree = ['oak', 'ash', 'pine'].includes(k), size = b.getSize(new T.Vector3()).length(); let far = null;
-    if (tree || k === 'bush') far = parts.map(p => ({ geometry: thin(p.geometry, p.leaf, p.leaf ? .34 : .2), material: p.material }));
-    return this.pools[k] = new LodPool(this.scene, parts, cap, { shadow, far, near: tree ? 17 : 12, max: tree ? 400 : size > 1.6 ? 130 : shadow ? 85 : 48, r: size * .6, up: (b.max.y + b.min.y) / 2 });
+    if (this.pools[k]) return this.pools[k]; const parts = this.A.parts[k], b = bounds(parts), tree = ['oak', 'ash', 'pine'].includes(k), size = b.getSize(new T.Vector3()).length(); let far = this.A.parts[k + '_far'] || null;
+    if (tree || k === 'bush') far = parts.map(p => ({ geometry: thin(p.geometry, p.leaf, p.leaf ? tree ? .4 : .3 : .2), material: p.material }));
+    return this.pools[k] = new LodPool(this.scene, parts, cap, { shadow, far, near: tree ? 16 : 12, max: tree ? 400 : size > 1.6 ? 130 : shadow ? 85 : 48, r: size * .6, up: (b.max.y + b.min.y) / 2 });
   }
   scatterPlants(d) {
     const R = rng(77), n = 420 * Math.min(1.4, d) | 0; let i = 0, g = 0;
@@ -57,9 +60,9 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
   }
   rubble() { // loose stones on bare ground, and rock breaking out of the cliff faces
     const R = rng(311), c = new T.Color(); let n = 0, g = 0; const rk = new T.MeshStandardMaterial({ map: this.A.tex.rock_d, roughness: .92 }); grained(rk, { size: .6, bump: .01, dust: .3, dirt: .4, grey: .65, tint: 1.2 });
-    this.A.parts.pebble = [{ geometry: stone(1, 0, 11, .6), material: rk }]; this.A.parts.cragA = [{ geometry: stone(4, 0, 37, .8), material: rk }]; this.A.parts.cragB = [{ geometry: stone(4, 0, 91, .7), material: rk }]; const small = this.pool('pebble', 460, true);
+    this.A.parts.pebble = [{ geometry: stone(1, 0, 11, .6), material: rk }]; this.A.parts.cragA_far = [{ geometry: stone(2, 0, 37, .8), material: rk }]; this.A.parts.cragB_far = [{ geometry: stone(2, 0, 91, .7), material: rk }]; this.A.parts.cragA = [{ geometry: stone(4, 0, 37, .8), material: rk }]; this.A.parts.cragB = [{ geometry: stone(4, 0, 91, .7), material: rk }]; const small = this.pool('pebble', 460, true);
     while (n < 420 && g++ < 9000) { const x = (R() - .5) * 126, z = (R() - .5) * 126, y = height(x, z), l = layers(x, z); if (y < -.7 || indoors(x, z, .5) || l[0] + l[2] * .8 + l[3] < .3 + R() * .5 || slope(x, z) > .7) continue; const s = .045 + Math.pow(R(), 3) * .24; small.add(mtx(x, y - s * .12, z, R() * 6.3, s, R() * .5, R() * .5), c.setScalar(.6 + R() * .5).clone()); n++; }
-    n = g = 0; const big = this.pool('cragA', 160), mid = this.pool('cragB', 160); while (n < 150 && g++ < 20000) { const x = (R() - .5) * 128, z = (R() - .5) * 128, s = slope(x, z), y = height(x, z); if (s < 1.1 || y < -.6 || indoors(x, z, 1.5)) continue; const k = .5 + R() * .75, b = R() < .5, e = .6; const dx = height(x - e, z) - height(x + e, z), dz = height(x, z - e) - height(x, z + e), L = Math.hypot(dx, dz) || 1; (b ? big : mid).add(mtx(x - dx / L * .55 * k, y - .55 * k, z - dz / L * .55 * k, R() * 6.3, k * .95, R() * .6 - .3, R() * .6 - .3), c.setRGB(1, .92, .85).multiplyScalar(.8 + R() * .4).clone()); n++; }
+    n = g = 0; const big = this.pool('cragA', 160), mid = this.pool('cragB', 160); while (n < 300 && g++ < 30000) { const x = (R() - .5) * 128, z = (R() - .5) * 128, s = slope(x, z), y = height(x, z); if (s < 1.1 || y < -.6 || indoors(x, z, 1.5)) continue; const k = .4 + R() * R() * 1.5, b = R() < .5, e = .6; const dx = height(x - e, z) - height(x + e, z), dz = height(x, z - e) - height(x, z + e), L = Math.hypot(dx, dz) || 1; (b ? big : mid).add(mtx(x - dx / L * .55 * k, y - .55 * k, z - dz / L * .55 * k, R() * 6.3, k * .95, R() * .6 - .3, R() * .6 - .3), c.setRGB(1, .92, .85).multiplyScalar(.8 + R() * .4).clone()); n++; }
   }
   prop(k, x, z, ry = 0, s = 1, y = height(x, z), tilt = 0) {
     const def = KIND[k], P = this.phys, o = { prop: true, k, hp: def[0], max: def[0], gives: def[1], amt: def[2], x, y, z, s, ry, cols: [], shake: 0, tilt };

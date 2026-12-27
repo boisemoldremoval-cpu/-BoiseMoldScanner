@@ -1,15 +1,15 @@
 // The day: a sun that crosses the sky while you play, dusk, moonlit night and dawn. Drives sunlight, sky, clouds, fog, sea, reflections and lamps.
 import * as T from 'three';
 import { lerp, clamp, damp, smooth } from './util.js';
-export const rim = { value: 0 }; // moonlit edge on the fighters, 0 by day
+export const rim = { value: 0 }; // edge light on the fighters: faint by day so they stand out in dark rooms, strong under the moon
 export const lit = { value: 1 }; // how bright unlit effects such as smoke should be
 // sun height in degrees: overhead colour, horizon colour, sunlight, its strength, haze
 const KEYS = [
   [-16, [.016, .026, .058], [.045, .062, .105], [.4, .5, 1], 0, [.035, .046, .072]],
   [-6, [.040, .062, .150], [.200, .130, .160], [1, .30, .12], 0, [.110, .092, .120]],
-  [-1.5, [.075, .115, .240], [.520, .250, .150], [1, .42, .20], .2, [.270, .190, .180]],
-  [4, [.110, .180, .340], [.720, .420, .220], [1, .60, .34], 2.9, [.460, .350, .280]],
-  [11, [.140, .240, .420], [.700, .560, .420], [1, .70, .43], 4.1, [.580, .500, .420]],
+  [-1.5, [.075, .115, .240], [.520, .250, .150], [1, .52, .32], .2, [.270, .190, .180]],
+  [4, [.110, .180, .340], [.720, .420, .220], [1, .69, .47], 2.9, [.460, .350, .280]],
+  [11, [.140, .240, .420], [.700, .560, .420], [1, .75, .52], 4.1, [.580, .500, .420]],
   [20, [.150, .275, .480], [.630, .600, .550], [1, .845, .67], 4.7, [.630, .600, .550]],
   [38, [.120, .270, .560], [.560, .640, .720], [1, .93, .83], 5.1, [.580, .610, .640]],
 ];
@@ -27,6 +27,18 @@ if(d.y>.015){vec2 p=d.xz/(d.y+.14)*1.15+vec2(t*.006,t*.0035);float a=fb(p+fb(p*.
 vec3 shade=mix(hor,zen,.42)*.85+vec3(.012,.015,.022)*night,light=hor*.55+sunC*(.13+.16*pow(mu,5.))+vec3(.045,.056,.085)*night;vec3 cl=mix(light,shade,clamp(thick*.6+(toward-a)*2.6+.15,0.,1.));cl+=sunC*pow(mu,22.)*.28*(1.-thick);c=mix(c,cl,cov*.82);}
 if(d.y<0.)c=mix(hor,vec3(.055,.055,.035)*(hor+zen+sunC*.35)*2.,smoothstep(0.,-.22,d.y));
 gl_FragColor=vec4(c,1.);}`;
+// Haze: thickens with distance, thins with height, and glows where you look towards the sun.
+export function haze() {
+  const C = T.ShaderChunk; C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;varying float vFogY;'); C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth=length(mvPosition.xyz);vFogY=dot(mvPosition.xyz,vec3(viewMatrix[1][0],viewMatrix[1][1],viewMatrix[1][2]));');
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;varying float vFogY;');
+  C.fog_fragment = `#ifdef USE_FOG
+{float far=max(0.,vFogDepth-7.),dn=clamp(1.-(vFogY+cameraPosition.y-2.)*.045,.25,1.5),fk=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth-far*.0034*dn);vec3 fc=fogColor;
+#if defined(STANDARD) && NUM_DIR_LIGHTS > 0
+float mu=max(dot(normalize(-vViewPosition),directionalLights[0].direction),0.);fc+=directionalLights[0].color*(.035*pow(mu,3.)+.07*pow(mu,14.));
+#endif
+gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,fk);}
+#endif`;
+}
 export class Day {
   constructor(game) {
     this.g = game; const u = this.u = { zen: { value: new T.Color() }, hor: { value: new T.Color() }, sunC: { value: new T.Color() }, sun: { value: new T.Vector3(0, 1, 0) }, moon: { value: new T.Vector3(-.50, .60, -.62).normalize() }, t: { value: 0 }, night: { value: 0 }, disc: { value: 1 } };
@@ -44,7 +56,7 @@ export class Day {
     const A = KEYS[i], B = KEYS[i + 1], k = clamp((e - A[0]) / (B[0] - A[0]), 0, 1), mix = (c, n) => c.setRGB(lerp(A[n][0], B[n][0], k), lerp(A[n][1], B[n][1], k), lerp(A[n][2], B[n][2], k)); mix(u.zen.value, 1); mix(u.hor.value, 2); mix(this.fog, 5);
     const power = lerp(A[4], B[4], k), night = u.night.value = smooth(-3, -12, e), moon = smooth(-5, -11, e), L = g.sun; mix(u.sunC.value, 3).multiplyScalar(power);
     if (moon > 0) { this.dir.copy(u.moon.value); L.color.setRGB(.50, .66, 1); L.intensity = 3.4 * moon; } else { this.dir.copy(s); this.dir.y = Math.max(this.dir.y, .045); this.dir.normalize(); mix(L.color, 3); L.intensity = power; } // one light: the sun fades out below the horizon before the moon fades in
-    this.dark = smooth(9, -4, e); rim.value = smooth(4, -9, e); lit.value = lerp(1, .13, smooth(8, -9, e)); g.renderer.toneMappingExposure = lerp(.98, 1.95, smooth(6, -11, e)); g.scene.environmentIntensity = lerp(1.25, 8, smooth(4, -14, e)); this.mesh.position.copy(g.camera.position);
+    this.dark = smooth(9, -4, e); rim.value = lerp(.30, 1, smooth(4, -9, e)); lit.value = lerp(1, .13, smooth(8, -9, e)); g.renderer.toneMappingExposure = lerp(.98, 1.95, smooth(6, -11, e)); { const dusk = smooth(16, 5, e) * smooth(-9, -1, e); g.scene.environmentIntensity = lerp(1.25, 8, smooth(4, -14, e)) * (1 + .75 * dusk); g.renderer.toneMappingExposure *= 1 + .32 * dusk; } // low sun: the sky carries more of the light this.mesh.position.copy(g.camera.position);
     const W = g.world.terrain.water.uniforms; W.sun.value.copy(this.dir); W.fogC.value.copy(this.fog); W.hor.value.copy(u.hor.value); W.zen.value.copy(u.zen.value); W.sunC.value.copy(L.color).multiplyScalar(L.intensity); W.lum.value = lit.value;
     const step = g.set.quality === 'low' ? .05 : .022; if (this.last.distanceTo(s) > step || this.bakedAt < 0) this.bake(); this.lights(dt);
   }
