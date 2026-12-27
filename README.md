@@ -2,22 +2,41 @@
 
 A goofy point-and-click adventure in the style of the 1990s classics, told in five chapters. Mags (today), Dewey (1885) and Gus (2285) pass items through time to stop a tyrant casserole, a scheming roll of cling wrap, and the lunch Dewey forgot eleven months ago.
 
-**Play:** open `game/index.html` in a browser. Nothing to install. Progress saves automatically. Each era is one continuous street: click anywhere to walk there, double-click to run, or click a place name to run straight to it.
+**Play:** open `game/index.html` in a browser. Nothing to install. It needs a browser with 3D graphics (WebGL). Progress saves automatically. Each era is one continuous street: click anywhere to walk there, double-click to run, or click a place name to run straight to it.
 
 | File | What it holds |
 |---|---|
 | `game/story.js` | Chapters 1 to 3: rooms, items, dialogue, puzzles and hints |
 | `game/chapters.js` | Chapters 4 and 5, their characters and places, and the chapter scenes |
-| `game/art.js` | The first characters, props and icons, plus the shading |
-| `game/scenes.js` | Painted rooms, light, and more characters and props |
-| `game/world.js` | The open streets: how places join, doors, critters, and the animations for characters and objects |
-| `game/puppet.js` | How characters act: joints, eyebrows, eyelids, feelings, lip sync, gestures and bounce, plus moving details in rooms |
-| `game/engine.js` | Camera, walking, verbs, inventory, speech, saves, sound |
+| `game/world.js` | How places join into streets, which critters live where, and how a line's mood is read from its words |
+| `game/icons.js` | Inventory pictures |
+| `game/stage.js` | The 3D stage: light, materials, faces, poses, movements and particles |
+| `game/cast3d.js` | All 22 characters and the critters, modelled in code |
+| `game/rooms3d.js` | The 12 places, their objects, doors, and what objects do when touched |
+| `game/world3d.js` | Keeps the 3D world in step with the story: camera, clicking, critters, title scene |
+| `game/sound.js` | Voices, lip sync, effects and music |
+| `game/engine.js` | Walking, verbs, inventory, speech, cutscenes, saves, input |
+| `game/audio/` | Recorded voices (one file per stretch of story), effects and music |
+| `game/lib/` | three.js and the two fonts |
 | `game/test.js` | Plays the game automatically (needs Node and Playwright): `node game/test.js` |
+
+New or changed dialogue has no recording until one is made; the game falls back to a babble sound, and the test lists the lines.
+
+## Credits
+
+| What | From | Licence |
+|---|---|---|
+| 3D engine | [three.js](https://github.com/mrdoob/three.js) | MIT |
+| Voices | Computer-generated with the [Kokoro](https://github.com/hexgrad/kokoro) voice model | Apache-2.0 |
+| Sound effects | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2), and the RPG, creature, sci-fi and loop packs by rubberduck | CC0 |
+| Music, today | [Wacky Workings](https://opengameart.org/content/wacky-workings) by Fupi | CC0 |
+| Music, 1885 | [Miniature Saloon](https://opengameart.org/content/miniature-saloon) by Zane Little Music | CC0 |
+| Music, 2285 | [Slime Hero](https://opengameart.org/content/slime-hero) by Louswan | CC0 |
+| Fonts | Chango and Grandstander | SIL OFL 1.1 |
 
 ## Useful open-source repositories
 
-The game's code, art and sound are original; it includes nothing from these. They are the best starting points found for growing it. Check each licence before use.
+The game includes nothing from these. They are the best starting points found for growing it. Check each licence before use.
 
 | Repository | Use it for | Licence |
 |---|---|---|

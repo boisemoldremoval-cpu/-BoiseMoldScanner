@@ -1,20 +1,7 @@
 // Chapters 4 and 5: being stranded in time, and the sandwich that has been waiting since the first scene.
-// Adds to the tables in story.js and scenes.js.
+// Adds to the tables in story.js.
 "use strict";
 Object.assign(NAMES, { brenda: "Brenda Bruiser", bertha: "Bertha Bruiser", baron: "Baron von Brrr", critic: "Madame Beige", upper: "The Upper Crust", ham: "Hamlet", heel: "The Heel" });
-Object.assign(CH, {
-  brenda: { h: 250, color: "#ffb0a0", pitch: 140, draw: s => legs(22, -76, 76, "#e8a884", (q, l) => s ? P(`M-9 ${l - 14}H9L20 ${l}H-9Z`, "#ff9fd0", 3.5) : P(`M-14 ${l - 30}H11V${l - 12}H20V${l - 9}H-14Z`, INK, 3) + E(-8, l - 5, 6, 6, "#ffd23e", 3) + E(14, l - 5, 6, 6, "#ffd23e", 3), 19)
-    + (s ? P("M-74 -70Q-40 -104 0 -100Q40 -104 76 -70Q52 -74 40 -58Q20 -72 0 -56Q-20 -72 -40 -58Q-54 -74 -74 -70Z", "#ff9fd0") : "") + arm(-44, -150, "M0 0Q-34 14 -26 50", "#e8a884", 21, -26, 56, "armL", "#e8a884") + P("M-48 -158Q0 -174 48 -160L42 -72Q0 -60 -42 -72Z", s ? "#ff7ac0" : "#2b2340") + T(0, -112, 28, s ? "♥" : "13", "#fff") + (s ? "" : P("M-44 -88L44 -90L46 -72L-46 -70Z", "#ffd23e") + E(0, -80, 17, 13, "#ffe98a", 3))
-    + `<g class="head">` + P("M-36 -214Q-42 -164 0 -158Q42 -164 38 -214Z", "#e8a884") + eye(-13, -196, 10, 2, 1) + eye(16, -197, 10, 2, 1) + P(s ? "M-24 -212Q-14 -220 -4 -212M8 -213Q18 -221 28 -213" : "M-28 -214L-2 -206M6 -207L32 -217", "none", 6) + P("M2 -188Q14 -182 6 -177", "none", 3) + mouth(2, -175, 15, "#b8143c") + (s ? E(0, -232, 24, 20, "#8a3a1a") + P("M-36 -212Q0 -232 38 -212Q30 -226 0 -228Q-30 -226 -36 -212Z", "#8a3a1a") : P("M-42 -208Q-46 -252 2 -254Q48 -250 44 -208Q0 -222 -42 -208Z", "#d8274a") + F("M-6 -252l8 18 -10 4 14 12 -6 -16 10 -4Z", "#ffd23e")) + `</g>` + arm(46, -150, "M0 0Q34 16 20 50", "#e8a884", 21, 19, 56, "armR", "#e8a884") },
-  bertha: { h: 246, color: "#ffd0a0", pitch: 130, draw: s => legs(22, -64, 64, "#f0c09a", (q, l) => P(`M-12 ${l - 18}H11V${l - 9}H22V${l}H-12Z`, s ? "#ff9fd0" : "#5a2c10", 3.5), 20) + (s ? P("M-86 -62Q-46 -100 0 -96Q46 -100 88 -62Q62 -70 46 -48Q24 -66 0 -46Q-24 -66 -46 -48Q-62 -70 -86 -62Z", "#ff9fd0") : "") + arm(-50, -146, "M0 0Q-44 -8 -30 -50", "#f0c09a", 24, -29, -56, "armL", "#f0c09a")
-    + P("M-54 -156Q0 -172 54 -156Q62 -110 40 -62H-40Q-62 -110 -54 -156Z", "#c92f3c") + [-140, -116, -92].map(y => L(`M-50 ${y}Q0 ${y - 9} 50 ${y}`, "#fff6e0", 8)).join("") + `<g class="head">` + P("M-32 -210Q-38 -160 0 -156Q38 -160 34 -210Z", "#f0c09a") + eye(-12, -194, 9, 2, 1) + eye(14, -195, 9, 2, 1) + P("M-24 -209L-3 -205M5 -205L28 -210", "none", 6) + mouth(1, -166, 11) + P("M0 -178Q-18 -186 -34 -172Q-16 -168 0 -173Q16 -168 36 -172Q18 -186 0 -178Z", "#6a2c14", 3) + P("M-34 -206Q-36 -240 0 -238Q38 -240 36 -206Q0 -224 -34 -206Z", "#6a2c14") + J(E(0, -242, 18, 14, "#6a2c14")) + `</g>` + arm(50, -146, "M0 0Q44 -8 30 -50", "#f0c09a", 24, 30, -56, "armR", "#f0c09a") },
-  baron: { h: 254, color: "#bfe9ff", pitch: 90, draw: s => P("M-52 -160Q0 -184 54 -160L70 -4Q0 12 -68 -4Z", "#5a7ac0") + P("M-14 -166L-18 0H18L16 -166Z", "#f4f8ff") + P("M-58 -164Q0 -140 60 -164Q56 -186 0 -180Q-56 -186 -58 -164Z", "#f4f8ff") + `<g class="head">` + P("M-28 -222Q-32 -174 2 -168Q36 -174 32 -222Z", "#cfe4f8") + eye(-10, -204, 9, 2, 1) + eye(16, -205, 9, 2, 1) + P("M-22 -219L-2 -214M6 -214L28 -221", "none", 5) + P("M2 -200L14 -186L2 -186", "#9fc0e8", 3) + mouth(3, -178, 10) + P("M2 -184Q-24 -196 -46 -180L-38 -158L-32 -174L-24 -156L-18 -174L2 -178L22 -174L28 -156L36 -174L42 -158L50 -180Q28 -196 2 -184Z", "#d8f4ff", 3) + J(P("M-36 -218Q0 -236 40 -218L36 -262Q0 -276 -30 -262Z", "#f4f8ff") + E(2, -240, 11, 11, "#49b8f0", 3)) + `</g>` + arm(-46, -148, "M0 0Q-28 30 10 48", "#5a7ac0", 17, 18, 48, "armL", "#f4f8ff") + arm(50, -148, "M0 0Q30 24 18 54", "#5a7ac0", 17, 18, 60, "armR", "#f4f8ff") },
-  critic: { h: 250, color: "#ffe6c0", pitch: 360, draw: () => P("M-10 -170Q-30 -80 -48 0H48Q28 -80 14 -170Z", "#d8c0a0") + L("M-8 -150Q-20 -80 -28 -8M6 -150Q14 -80 20 -8", "#a98a6a", 3) + arm(-14, -156, "M0 0Q-36 20 -22 56", "#d8c0a0", 10, -21, 62, "armL", "#ecd4bc") + `<g class="head">` + P("M-6 -164V-190H8V-164Z", "#ecd4bc") + P("M-20 -238Q-28 -190 2 -182Q30 -190 24 -240Z", "#ecd4bc") + P("M-19 -214Q-9 -206 -1 -214M6 -214Q15 -206 23 -215", "none", 5) + L("M-20 -220l20 -2M6 -222l20 2", "#8a6ab0", 5) + P("M2 -216L22 -198L4 -199", "#ecd4bc", 3) + mouth(3, -192, 8) + J(P("M-26 -232Q-40 -262 2 -264Q44 -262 30 -232Q2 -248 -26 -232Z", "#b8a080") + P("M-34 -240Q0 -262 40 -244L32 -256Q0 -276 -30 -254Z", "#8a6a4a", 3)) + `</g>` + arm(14, -156, "M0 0Q38 6 32 -30", "#d8c0a0", 10, 32, -36, "armR", "#ecd4bc") + P("M34 -198L52 -206L58 -186L40 -180Z", "#fffdf0", 2.5) },
-  upper: { h: 190, color: "#ffe0a0", pitch: 300, draw: () => legs(26, -36, 36, "#c98544", (q, l) => P(`M-8 ${l - 9}H9Q20 ${l - 6} 20 ${l}H-8Z`, INK, 3), 9) + P("M-92 -44Q-104 -110 -96 -132Q-116 -178 -56 -184Q-20 -196 0 -182Q26 -196 62 -184Q116 -176 96 -130Q104 -100 92 -44Q0 -30 -92 -44Z", "#c07a34") + P("M-80 -54Q-88 -110 -80 -130Q-92 -166 -50 -170Q-20 -180 0 -168Q24 -180 56 -170Q92 -164 80 -128Q88 -100 80 -54Q0 -42 -80 -54Z", "#f7dba0", 2.5) + `<g class="head">` + eye(-24, -122, 14, 2, 2) + eye(22, -123, 14, 2, 2) + F("M-40 -142H-8V-124Q-24 -118 -40 -124ZM6 -143H38V-125Q22 -119 6 -125Z", "#e8bf80") + P("M-40 -124Q-24 -118 -8 -124M6 -125Q22 -119 38 -125", "none", 3) + E(22, -123, 21, 21, "none", 4) + P("M42 -112Q56 -80 44 -56", "none", 2.5) + mouth(0, -88, 18) + P("M-30 -94Q-14 -106 0 -96Q14 -106 30 -94L0 -92Z", "#8a5420", 2.5) + `</g>` },
-  ham: { h: 178, color: "#ffc0c8", pitch: 200, draw: () => legs(22, -34, 34, "#ff9aa8", (q, l) => P(`M-8 ${l - 9}H9Q20 ${l - 6} 20 ${l}H-8Z`, "#7a2fb5", 3), 9) + P("M-104 -44Q-112 -66 -84 -66Q-60 -82 -30 -66Q0 -82 30 -66Q62 -82 86 -66Q112 -64 102 -44Q60 -24 30 -42Q0 -22 -30 -42Q-62 -22 -104 -44Z", "#5fc04a") + P("M-88 -62Q-104 -150 -40 -166Q10 -182 60 -164Q106 -144 88 -62Q0 -44 -88 -62Z", "#ff9aa8") + P("M-80 -150L84 -158L98 -128L66 -120L58 -134L-60 -126Z", "#ffd23e") + `<g class="head">` + eye(-24, -108, 15, 3, -2) + eye(24, -109, 15, 3, -2) + P("M-46 -134Q-28 -132 -10 -122M10 -122Q28 -132 46 -136", "none", 6) + mouth(0, -84, 20) + `</g>` + arm(-84, -96, "M0 0Q-30 -10 -26 -44", "#ff9aa8", 11, -26, -50, "armL", "#ff9aa8") + arm(84, -96, "M0 0Q26 20 -14 30", "#ff9aa8", 11, -22, 30, "armR", "#ff9aa8") },
-  heel: { h: 176, color: "#e8b070", pitch: 62, draw: () => legs(34, -40, 40, "#8a5420", (q, l) => P(`M-12 ${l - 16}H12V${l - 9}H24V${l}H-12Z`, INK, 3), 15) + arm(-92, -110, "M0 0Q-34 26 -14 54", "#9a5c22", 21, -13, 60, "armL", "#c07a34") + P("M-98 -46Q-112 -112 -98 -140Q-96 -172 -40 -172Q0 -180 44 -172Q98 -172 98 -138Q112 -106 98 -46Q0 -30 -98 -46Z", "#9a5c22") + L("M-80 -150l20 -8M-20 -164h26M50 -160l22 8M-88 -80l4 20M84 -90l2 24", "#d99a4e", 5) + `<g class="head">` + eye(-26, -118, 12, 2, 2) + eye(24, -119, 12, 2, 2) + P("M-50 -140L-8 -124M8 -125L48 -142", "none", 10) + mouth(0, -84, 24) + P("M-36 -68l5 -8M-20 -62l4 -8M20 -62l-4 -8M36 -68l-5 -8", "none", 3) + L("M40 -104l18 14M56 -108l-14 20", "#5a2c10", 4) + `</g>` + arm(92, -110, "M0 0Q34 26 14 54", "#9a5c22", 21, 13, 60, "armR", "#c07a34") }
-});
-for (const k of ["brenda", "bertha", "baron", "critic", "upper", "ham", "heel"]) CH[k].draw = withMode("c", CH[k].draw);
 
 Object.assign(ITEM, {
   key: ["tiny key", "It opens my drawer of worries. I wear it near my heart, where the worries live."],
@@ -38,80 +25,39 @@ Object.assign(ITEM, {
   stack: ["wobbly sandwich", "All the layers! It'll fall apart unless something holds it together."],
   sandwich: ["Dewey's lunch", "Whole again. It smells like the first scene of this whole mess. Dewey should USE it on himself."]
 });
-Object.assign(ICON, {
-  key: E(20, 22, 12, 12, "#ffd23e") + E(20, 22, 4, 4, INK, 0) + P("M28 30L52 54M44 46l7 -6M50 52l6 -5", "none", 8) + L("M28 30L52 54M44 46l7 -6M50 52l6 -5", "#ffd23e", 3.5),
-  journal: P("M12 8H50V56H12Z", "#22594a") + P("M18 14H44V28H18Z", "#fff6e0", 2.5) + T(31, 25, 9, "EEK") + P("M50 28H57V38H50", "#ffd23e", 2.5),
-  cube: P("M10 22L32 10L54 20L52 46L32 56L12 46Z", "#a9e8ff") + L("M10 22L32 32L54 20M32 32V56", "#fff", 3) + L("M18 28v10M40 40l6 -8", "#fff", 3),
-  wrap: P("M8 50Q4 30 20 28Q18 10 36 16Q52 10 50 30Q62 40 54 54Q30 60 8 50Z", "#c8f0ff") + L("M16 46Q20 34 32 38M28 24Q38 20 44 28M36 48Q46 48 48 38", "#fff", 3),
-  jello: P("M12 48Q14 18 32 18Q50 18 52 48Z", "#ff6fb0") + P("M26 40l12 -10", "none", 9) + L("M26 40l12 -10", "#d86a3a", 5) + P("M6 48H58V54H6Z", "#fff", 3) + L("M20 30Q24 22 30 22", "#fff", 3),
-  tutu: P("M22 22H42V32H22Z", "#ff4f9a", 3) + P("M4 46Q14 30 32 30Q50 30 60 46Q52 44 46 54Q38 46 32 56Q24 46 18 54Q12 44 4 46Z", "#ff9fd0"),
-  belt: P("M4 24H60V42H4Z", "#2b2340") + E(32, 33, 17, 15, "#ffd23e") + T(32, 38, 13, "#1") + E(9, 33, 4, 5, "#ffd23e", 2) + E(55, 33, 4, 5, "#ffd23e", 2),
-  helmet: P("M8 42Q6 12 34 12Q58 14 56 42Q32 32 8 42Z", "#19a5a0") + L("M16 30Q20 18 32 18", "#fff", 4) + P("M14 42Q30 60 50 42", "none", 3),
-  helmsoup: P("M8 26Q8 56 32 56Q56 56 56 26Z", "#19a5a0") + E(32, 26, 24, 8, "#ffb52e") + E(26, 25, 4, 3, "#d8274a", 2) + E(40, 27, 4, 3, "#3fa35a", 2) + L("M24 14q-4 -5 0 -9M38 14q-4 -5 0 -9", "#fff", 3),
-  pickle: P("M16 50Q4 36 18 22Q32 4 48 12Q60 22 46 38Q32 58 16 50Z", "#7ae04a") + E(26, 34, 3, 3, "#2f7a3c", 0) + E(38, 22, 3, 3, "#2f7a3c", 0) + E(24, 46, 2, 2, "#2f7a3c", 0) + L("M8 14l5 4M54 52l-5 -4M10 60l4 -5", "#eaff9a", 3),
-  bulb: E(32, 24, 19, 19, "#ffe98a") + P("M24 40H40L38 56H26Z", "#8d95b5", 3) + L("M26 30l3 -8 3 6 3 -6 3 8", "#d87a1a", 3) + L("M25 46h14M26 51h12", INK, 2),
-  crown: P("M10 50L6 18L20 32L32 10L44 32L58 18L54 50Z", "#ffd23e") + E(32, 40, 5, 5, "#d8274a", 2.5),
-  review: P("M12 6H52V58H12Z", "#fffdf0") + T(32, 24, 12, "★★★") + T(32, 38, 12, "★★") + L("M18 46h28M18 52h18", "#8d95b5", 2.5),
-  toothpick: L("M12 56L46 18", INK, 9) + L("M12 56L46 18", "#c98544", 4) + P("M36 14L46 26M36 14l8 -9M46 26l11 -7M41 20l12 -12", "none", 5),
-  top: G(32, 62, .27, CH.upper.draw()), ham: G(32, 58, .27, CH.ham.draw()), heel: G(32, 58, .27, CH.heel.draw()),
-  half: P("M6 34Q4 8 32 10Q60 8 58 34Z", "#c98544") + P("M4 36Q18 30 32 38Q46 30 60 36L56 48Q32 42 8 48Z", "#ff9aa8", 3),
-  stack: P("M10 28Q6 6 34 8Q60 8 56 28Z", "#c98544") + P("M4 30Q18 24 32 32Q46 24 60 30L58 40Q32 34 6 40Z", "#ff9aa8", 3) + P("M8 42H58L54 56H12Z", "#9a5c22") + L("M2 20l-2 6M62 44l2 6", "#fff", 3),
-  sandwich: L("M33 2V20", "#c98544", 5) + E(33, 6, 5, 5, "#5fc04a", 2.5) + P("M8 30Q6 12 32 12Q60 12 56 30Z", "#c98544") + P("M4 32Q12 26 22 34Q32 26 42 34Q52 26 60 32L58 40H6Z", "#5fc04a", 3) + P("M6 39H58V45H6Z", "#ff9aa8", 3) + P("M8 45H56L54 57H10Z", "#c98544")
-});
 // Moldred trades his crown for a chef's hat once he runs a bistro.
-const moldredDraw = CH.moldred.draw;
-CH.moldred.draw = withMode("c", a => { const s = moldredDraw(a); return a === "chef" ? s + P("M-36 -190Q-66 -236 -30 -244Q-22 -276 4 -260Q32 -278 42 -244Q76 -236 44 -190Z", "#ffffff") + P("M-38 -204H46V-186H-38Z", "#f0ecff", 3) : s; });
 
-ART.trophy = withMode("s", s => SH(640, 374, 70) + P("M576 372L582 306H698L704 372Z", "#7a2fb5") + (s.f.helmet ? "" : G(596, 246, 1.35, ICON.helmet)) + T(640, 346, 13, "LOST+FOUND", "#ffd23e"));
-ART.booth = withMode("s", () => SH(940, 374, 130) + P("M820 372V240H1060V372Z", "#d8f0ff") + N(6, i => P(`M${820 + i * 40} 240V150H${860 + i * 40}V240Q${840 + i * 40} 262 ${820 + i * 40} 240Z`, i % 2 ? "#fff" : "#49a8e8", 3)) + P("M806 300H1074V318H806Z", "#a9652e") + T(940, 206, 23, "ICE! ICE! BARON", "#d8274a") + L("M826 252v22M866 254v14M906 252v26M986 252v18M1030 252v26", "#e9fbff", 7));
-ART.strong = withMode("s", () => SH(500, 374, 60) + P("M476 372V120H520V372Z", "#c92f3c") + N(6, i => L(`M480 ${340 - i * 38}H516`, "#fff6e0", 4)) + E(498, 108, 25, 22, "#ffd23e") + T(498, 115, 15, "DING") + P("M462 372H536V352H462Z", "#7a4a26"));
-ART.lampB = withMode("s", s => L("M640 0V128", INK, 6) + P("M600 158Q604 126 640 124Q676 126 680 158Z", "#d8274a") + (s.f.bulb ? "" : E(640, 166, 15, 15, "#fff2a0", 3, 'class="glow"')));
-ART.heap = withMode("s", () => SH(1030, 424, 80) + G(960, 340, 2.2, ICON.wrap));
 
-const signDoor = (x, c, t) => doorArt(x, c, t);
-ROOM.kitchen.spots.push({ id: "rink", name: "Skate-O-Rama door", o: 1080, x: 90, y: 392, box: [30, 66, 116, 300], v: "use", art: () => signDoor(88, "#7a2fb5", "RINK") });
-ROOM.cellar.spots.push({ id: "fair", name: "tunnel to the fair", o: 1080, x: 90, y: 392, box: [30, 66, 116, 300], v: "use", art: () => signDoor(88, "#3f8f5a", "FAIR") });
-ROOM.museum.spots.push({ id: "bistro", name: "bistro door", o: 1112, x: 80, y: 392, box: [30, 66, 116, 300], v: "use", art: () => signDoor(88, "#d8274a", "BISTRO") });
+ROOM.kitchen.spots.push({ id: "rink", name: "Skate-O-Rama door", o: 1080, x: 90, y: 392, box: [30, 66, 116, 300], v: "use" });
+ROOM.cellar.spots.push({ id: "fair", name: "tunnel to the fair", o: 1080, x: 90, y: 392, box: [30, 66, 116, 300], v: "use" });
+ROOM.museum.spots.push({ id: "bistro", name: "bistro door", o: 1112, x: 80, y: 392, box: [30, 66, 116, 300], v: "use" });
 const once = (r, id, f) => { const p = ROOM[r].spots.find(q => q.id === id), old = p.if; p.if = s => f(s) && (!old || old(s)); };
 once("throne", "moldred", s => !s.f.free); once("throne", "cling", s => !s.f.free); once("pantry", "guard", s => !s.f.free);
 ROOM.throne.spots.push(
-  { id: "wrap", name: "heap of cling wrap", x: 930, y: 440, z: 420, box: [960, 336, 150, 88], if: s => s.f.free && !s.f.wrap, v: "take", art: () => ART.heap() },
+  { id: "wrap", name: "heap of cling wrap", x: 930, y: 440, z: 420, box: [960, 336, 150, 88], if: s => s.f.free && !s.f.wrap, v: "take" },
   { id: "upper", name: NAMES.upper, x: 740, y: 440, if: s => s.f.fixed && !s.f.top, v: "talk", actor: ["upper", 890, 420, 1.25] });
 ROOM.lobby.spots.push({ id: "ham", name: "Hamlet, the filling", x: 760, y: 448, if: s => s.f.fixed && !s.f.ham, v: "talk", actor: ["ham", 930, 446, 1.1] });
 ROOM.parlor.spots.push({ id: "heel", name: NAMES.heel, x: 620, y: 446, if: s => s.f.fixed && !s.f.heel, v: "talk", actor: ["heel", 450, 442, 1.15] });
 Object.assign(ROOM, {
   rink: { era: "Today", name: "Skate-O-Rama", spots: [
-    { id: "back", name: "kitchen door", o: 10, x: 90, y: 392, box: [30, 66, 116, 300], v: "use", art: () => signDoor(88, "#7a2fb5", "EATS") },
+    { id: "back", name: "kitchen door", o: 10, x: 90, y: 392, box: [30, 66, 116, 300], v: "use" },
     { id: "ball", name: "disco ball", x: 420, y: 400, box: [370, 40, 100, 110], v: "look" },
-    { id: "helmet", name: "lost and found", x: 640, y: 410, box: [576, 246, 128, 126], v: "take", art: s => ART.trophy(s) },
+    { id: "helmet", name: "lost and found", x: 640, y: 410, box: [576, 246, 128, 126], v: "take" },
     { id: "brenda", name: NAMES.brenda, x: 800, y: 436, v: "talk", actor: s => ["brenda", 930, 420, 1.1, s.f.ballet] }] },
   fair: { era: "1885", name: "Territorial Fair", spots: [
-    { id: "back", name: "tunnel home", o: 10, x: 90, y: 392, box: [30, 66, 116, 300], v: "use", art: () => signDoor(88, "#3f8f5a", "HOME") },
-    { id: "strong", name: "strength tester", x: 440, y: 410, box: [462, 84, 74, 288], v: "use", art: () => ART.strong() },
+    { id: "back", name: "tunnel home", o: 10, x: 90, y: 392, box: [30, 66, 116, 300], v: "use" },
+    { id: "strong", name: "strength tester", x: 440, y: 410, box: [462, 84, 74, 288], v: "use" },
     { id: "bertha", name: NAMES.bertha, x: 500, y: 440, v: "talk", actor: s => ["bertha", 640, 416, 1.08, s.f.ballet] },
-    { id: "booth", name: "ice booth", x: 860, y: 424, box: [806, 150, 268, 222], v: "look", art: () => ART.booth() },
+    { id: "booth", name: "ice booth", x: 860, y: 424, box: [806, 150, 268, 222], v: "look" },
     { id: "baron", name: NAMES.baron, x: 860, y: 440, v: "talk", actor: s => ["baron", 1000, 420, 1.08, s.f.cube] }] },
   bistro: { era: "2285", name: "Chez Moldred", spots: [
-    { id: "back", name: "museum door", o: 10, x: 90, y: 392, box: [30, 66, 116, 300], v: "use", art: () => signDoor(88, "#d8274a", "OUT") },
-    { id: "bulb", name: "everlasting bulb", x: 560, y: 400, box: [596, 110, 90, 76], v: "look", art: s => ART.lampB(s) },
+    { id: "back", name: "museum door", o: 10, x: 90, y: 392, box: [30, 66, 116, 300], v: "use" },
+    { id: "bulb", name: "everlasting bulb", x: 560, y: 400, box: [596, 110, 90, 76], v: "look" },
     { id: "guard", name: "crouton waiter", x: 400, y: 430, v: "talk", actor: ["guard", 300, 408, 1] },
     { id: "critic", name: NAMES.critic, x: 640, y: 440, v: "talk", actor: ["critic", 776, 412, 1.02] },
     { id: "moldred", name: "Chef Moldred", x: 800, y: 446, z: 392, v: "talk", actor: s => ["moldred", 1010, 402, .95, s.f.crown ? "chef" : "dry"] }] }
 });
 
-const newBG = {
-  rink: () => ["", interior("rnk", "#5a2a9a", "#e08a5a", "#19a5a0", `<path d="M10 10L30 24L12 40ZM52 50L70 60L54 76Z" fill="#ff4f9a"/><circle cx="54" cy="20" r="8" fill="none" stroke="#ffe45e" stroke-width="4"/><path d="M6 66q8 -12 16 0t16 0" fill="none" stroke="#7dffea" stroke-width="4"/>`)
-    + E(640, 424, 560, 48, "#ffcf9a", 5) + E(640, 424, 380, 26, "#e08a5a", 4) + L("M420 0V44", INK, 4) + E(420, 92, 48, 48, "#cfd8f5", 4) + N(5, i => L(`M${375 + 4 * Math.abs(i - 2)} ${64 + i * 14}Q420 ${76 + i * 14} ${465 - 4 * Math.abs(i - 2)} ${64 + i * 14}`, "#5a6a9a", 2.5)) + N(5, i => L(`M${392 + i * 14} 50Q${376 + i * 22} 92 ${392 + i * 14} 134`, "#5a6a9a", 2.5))
-    + N(16, i => pool(rnd(i) * W, 60 + rnd(i + 30) * 400, 22, 13, ["#ff7ac0", "#7dffea", "#ffe45e"][i % 3], .75)) + P("M760 70L1160 58L1164 136L758 142Z", INK) + T(960, 112, 34, "SKATE-O-RAMA", "#ff7ac0") + pool(960, 100, 260, 70, "#ff4f9a", .35) + frame(580, 110, 110, 74, "#ffd23e", T(46, 26, 13, "CHAMP:") + T(46, 48, 13, "BRENDA", "#d8274a")), F("M0 480V420Q300 446 640 446Q980 446 1280 420V480Z", "#19105a")],
-  fair: () => [`<rect width="${W}" height="480" fill="${grad("skf", [[0, "#2a1a6a"], [.5, "#b04a9a"], [1, "#ffb05a"]])}"/>` + N(40, i => `<circle cx="${rnd(i) * W}" cy="${rnd(i + 60) * 200}" r="${1 + rnd(i + 9) * 1.6}" fill="#fff"/>`) + G(300, 200, 1, E(0, 0, 118, 118, "none", 8) + `<g class="ferris">` + N(12, i => { const a = i * Math.PI / 6, x = 118 * Math.cos(a), y = 118 * Math.sin(a); return L(`M0 0L${x} ${y}`, "#3a1a5a", 4) + E(x, y + 9, 12, 11, ["#d8274a", "#ffd23e", "#19a5a0"][i % 3], 3) + pool(x, y, 20, 20, "#ffe98a", .7); }) + "</g>" + P("M0 0L-60 190M0 0L60 190", "none", 9)) + F("M0 350Q400 290 760 336Q1050 300 1280 346V480H0Z", "#5a2a5a"),
-    [[330, "#d8274a", 1], [760, "#19a5a0", .85], [1190, "#ffb52e", 1.1]].map(([x, c, k]) => G(x, 366, k, SH(0, 2, 120) + P("M-100 0V-84Q-50 -70 0 -186Q50 -70 100 -84V0Z", c) + F("M-60 0V-86Q-20 -96 0 -186Q-6 -80 -20 0ZM60 0V-86Q20 -96 0 -186Q6 -80 20 0Z", "#fff6e0") + P("M-26 0Q-14 -40 0 -70Q14 -40 26 0Z", INK, 3) + P("M0 -186V-214L26 -204L0 -196", "#ffd23e", 3))).join("") + ground("f", "#a8703a") + L("M0 70Q220 150 420 90T860 90T1280 60", INK, 3) + N(26, i => { const x = 24 + i * 48, y = 100 + Math.sin(i * .72 + 5.4) * 22; return pool(x, y, 24, 24, "#ffe98a", .85) + E(x, y, 6, 7, "#fff2a0", 2); }), N(20, i => tuft(i * 105 - 320, 496, 1.6, "#2a1030"))],
-  bistro: s => ["", interior("bis", "#b84a5a", "#e8d0a8", "#5a2a4a", `<path d="M37 14q14 0 14 14t-14 24q-14 -10 -14 -24t14 -14M37 8v8M30 28h14" fill="none" stroke="#ffc0a0" stroke-width="3"/>`, false)
-    + windowArt(220, "#7ad0ff", "#6ac04a") + windowArt(780, "#7ad0ff", "#6ac04a") + beam(240, 90, "#fff6c8", .36) + beam(800, 90, "#fff6c8", .36) + P("M420 60L590 54L594 122L418 128Z", INK) + T(505, 88, 20, "CHEZ", "#ffd23e") + T(505, 112, 20, "MOLDRED", "#ffd23e") + pool(640, 180, 220, 160, "#fff0a0", s.f.bulb ? .1 : .7)
-    + SH(480, 380, 60) + P("M474 320H488V378H474Z", "#5a2a4a") + E(481, 318, 60, 15, "#fff") + P("M422 320Q430 356 440 330Q460 362 480 334Q504 362 520 330Q534 354 541 320Z", "#fff", 3) + E(480, 308, 16, 6, "#ffd23e", 2.5) + P("M480 304V276", "none", 8) + F("M480 276q-7 -9 0 -20q7 11 0 20Z", "#ff9a3c", 'class="flame2"'), ""]
-};
-for (const k in newBG) BG[k] = withMode("s", newBG[k]);
-Object.assign(MOOD, { rink: ["#ff7ac0", "#14063a"], fair: ["#ffd070", "#1a0830"], bistro: ["#fff0b0", "#2a0a1c"] });
-Object.assign(AIR, { rink: ["dust", "#ffb0f0", 30], fair: ["fly", "#ffe98a", 30], bistro: ["dust", "#fff0c0", 20] });
 
 const swap = (key, test, fn) => { const old = DO[key]; DO[key] = (h, s) => test(h, s) ? fn(h, s) : old(h, s); };
 Object.assign(DO, {
