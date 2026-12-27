@@ -47,6 +47,8 @@ const AI = ((D, M) => {
       for (let k = 0; k < Math.min(L.prod, r === 1 ? 6 : 5); k++) { const o = Object.keys(mix).filter(u => { const d = T[u]; return (!d.req || M.has(S, p, d.req)) && mine.some(b => b.t === d.from && b.pr === 1 && (r === 1 ? b.lv > 0 : b.q.length < 2)); }).map(u => [u, (have[u] || 0) / (mix[u] * (airFoe > 2 && T[u].w.air ? 2.5 : 1))]).sort((a, b) => a[1] - b[1]); if (!o.length) break; let ok = false; for (const [u] of o) { const d = T[u]; if (saving && (P.m - rs.m < d.m + 110)) continue; if (!can(d)) { if (d.g > P.g && d.m < P.m - rs.m) continue; break; } if (go({ c: 'train', u, ids: mine.filter(b => b.t === d.from).map(b => b.id) }) === null) { have[u] = (have[u] || 0) + d.sup * d.n; ok = true; break; } } if (!ok) break; }
     }
     if (L.ups && done('lab').length && sup > 14) for (const u of ['atk', 'arm']) if (P.up[u] < (A.diff === 'normal' ? 2 : 3)) go({ c: 'upgrade', u, ids: done('lab').map(b => b.id) });
+    // --- spare shards go into building up what already stands
+    if (!saving && sup > 24 && P.m - rs.m > 420 && !mine.some(b => b.imp > 0 && b.imp < 1)) for (const x of ['t1', 't2', 'hq', 't3', 'lab', 'ref', 'tur']) { const b = done(x).find(M.canImp), k = D.imp[x]; if (b && P.m - rs.m > k.m + 250 && P.g - rs.g > k.g + (k.g ? 60 : 0)) { go({ c: 'improve', ids: [b.id] }); break; } }
     // --- fight
     const threat = foes.filter(e => T[e.t].w && (T[e.t].role !== 'wrk') && M.isU(e) && mine.some(b => M.isB(b) && hyp(b.x - e.x, b.y - e.y) < 13)); A.danger = threat.length > 1;
     const enemy = S.p[1 - p].start, ids = army.map(u => u.id); if (S.e.length && !A.rally) { const n = M.bases(S.map).slice(p * M.bases(S.map).length / 2)[1]; A.rally = [n[0] + (48 - n[0]) * .22, n[1] + (48 - n[1]) * .22]; }

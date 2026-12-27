@@ -267,10 +267,10 @@ c+=texture2D(b,u).rgb*k;c=aces(c*exp*1.55);c=pow(c,vec3(1./2.2));float l1=dot(c,
 vec2 v=(u0-.5)*vec2(min(asp,1.5),1.);c*=1.-dot(v,v)*.5;c+=(fract(sin(dot(gl_FragCoord.xy+tm,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;gl_FragColor=vec4(c,1.);}`);
       this.ao.extensions = { derivatives: true };
     }
-    size(w, h, q) {
+    size(w, h, q, ao = q > 2) {
       [this.main, this.dr, this.ar, ...this.b].forEach(r => r && r.dispose()); const o = { type: R3.HalfFloatType, minFilter: R3.LinearFilter, magFilter: R3.LinearFilter, format: R3.RGBAFormat }; w = Math.max(8, w | 0); h = Math.max(8, h | 0); this.w = w; this.h = h;
       this.main = q >= 2 ? new R3.WebGLMultisampleRenderTarget(w, h, o) : new R3.WebGLRenderTarget(w, h, o); if (q >= 2) this.main.samples = 4; this.b = []; for (let i = 1; i < 7; i++) this.b.push(new R3.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false }));
-      this.dr = this.ar = null; if (q >= 3) { const W = w >> 1, H = h >> 1; this.dr = new R3.WebGLRenderTarget(W, H, { minFilter: R3.NearestFilter, magFilter: R3.NearestFilter }); this.ar = new R3.WebGLRenderTarget(W, H, { minFilter: R3.LinearFilter, magFilter: R3.LinearFilter, depthBuffer: false }); }
+      this.dr = this.ar = null; if (ao) { const W = w >> 1, H = h >> 1; this.dr = new R3.WebGLRenderTarget(W, H, { minFilter: R3.NearestFilter, magFilter: R3.NearestFilter }); this.ar = new R3.WebGLRenderTarget(W, H, { minFilter: R3.LinearFilter, magFilter: R3.LinearFilter, depthBuffer: false }); }
     }
     pass(m, to, clear = true) { this.q.material = m; this.ren.setRenderTarget(to); this.ren.autoClear = clear; this.ren.render(this.sc, this.cam); this.ren.autoClear = true; }
     render(scene, cam, hide, time, waves = []) {

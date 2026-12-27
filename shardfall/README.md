@@ -32,6 +32,9 @@ To rebuild the sound: `python3 tools/speak.py <kokoro model> <say folder> 0 1`, 
 
 ## Rules worth knowing
 
+- Every finished building can be built up once: 25% more life, and a bonus by role (`imp` in `data.js`).
+- Auto graphics moves along a ladder (`LV` in `view.js`) of quality, resolution and corner shading. Phones start with the light models and swap in `units_hi.js` once it arrives.
+
 - Mycel units hatch from larvae, one every `LARVA` seconds for each headquarters, up to three.
 - Cloaked and burrowed units can be hit only near a detector or inside a headquarters scan.
 - Casters and headquarters spend energy, which refills over time.

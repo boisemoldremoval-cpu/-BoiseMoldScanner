@@ -46,6 +46,8 @@ const DATA = (() => {
   });
   T.min = { id: 'min', kind: 'r', name: 'Shard field', size: 1 }; T.rich = { id: 'rich', kind: 'r', name: 'Fallen shards', size: 1, rich: 1 }; T.gas = { id: 'gas', kind: 'r', name: 'Gas vent', size: 2 };
   const up = [{ m: 100, g: 100, t: 50 }, { m: 150, g: 150, t: 65 }, { m: 200, g: 200, t: 80 }];
+  // building up a finished building: cost, seconds, and what it gives (IMPX: supply, work speed, gas a trip, turret damage and range)
+  const imp = { hq: { m: 150, g: 75, t: 35, text: '+6 supply. Trains 30% faster.' }, sup: { m: 50, g: 0, t: 15, text: '+6 supply.' }, ref: { m: 75, g: 0, t: 18, text: 'Workers carry 25% more gas.' }, t1: { m: 100, g: 50, t: 25 }, t2: { m: 125, g: 75, t: 28 }, t3: { m: 125, g: 100, t: 30 }, lab: { m: 100, g: 75, t: 25, text: 'Research runs 30% faster.' }, tur: { m: 75, g: 25, t: 16, text: '25% more damage and 1 more range.' } };
   // Half of each map; the other half is the same turned 180 degrees. bases: [x, y, angle to minerals in degrees]
   const maps = [
     { name: 'Twin Mesas', text: 'High mains, one ramp each, a fortress hill in the middle.', high: [['r', -4, -4, 29, 27]], ramps: [[22, 26, 22, 33, 4]], center: 9, cramps: [[48, 37, 48, 43, 3]], rocks: [[36, 26, 3], [34, 60, 4], [58, 26, 3.4], [8, 62, 4]], bases: [[13, 12, 225], [19, 44, 180], [48, 10, 270], [10, 80, 135]], fall: [[34, 48], [48, 48], [70, 28]] },
@@ -54,6 +56,6 @@ const DATA = (() => {
   ];
   races.forEach((r, i) => r.sweep = ['Radar sweep', 'Scent bloom', 'Far sight'][i]);
   // ENR: energy a second. LARVA: seconds per larva. SWEEP: energy for the headquarters scan
-  return { N: 96, TPS: 20, CAP: 100, ENR: 1.4, LARVA: 5, SWEEP: 50, races, T, up, maps };
+  return { N: 96, TPS: 20, CAP: 100, ENR: 1.4, LARVA: 5, SWEEP: 50, races, T, up, imp, maps };
 })();
 if (typeof module !== 'undefined') module.exports = DATA;

@@ -77,7 +77,7 @@ const SIM = ((D) => {
     const d = T[b.t]; if (d.size) { const s = d.size / 2; return hyp(Math.max(0, Math.abs(a.x - b.x) - s), Math.max(0, Math.abs(a.y - b.y) - s)) - rad(a); }
     return hyp(a.x - b.x, a.y - b.y) - rad(a) - rad(b);
   }
-  function counts(S) { for (const [p, P] of S.p.entries()) { let u = 0, c = 0; for (const e of S.e) if (e.p === p) { const d = T[e.t]; if (d.kind === 'u') u += e.life ? 0 : d.sup; else { if (e.pr === 1) c += d.food || 0; for (const q of e.q) if (q.go) u += (T[q.u]?.sup || 0) * (T[q.u]?.n || 1); } } P.used = u; P.cap = Math.min(D.CAP, c); } }
+  function counts(S) { for (const [p, P] of S.p.entries()) { let u = 0, c = 0; for (const e of S.e) if (e.p === p) { const d = T[e.t]; if (d.kind === 'u') u += e.life ? 0 : d.sup; else { if (e.pr === 1) c += (d.food || 0) + (d.food && e.imp === 1 ? 6 : 0); for (const q of e.q) if (q.go) u += (T[q.u]?.sup || 0) * (T[q.u]?.n || 1); } } P.used = u; P.cap = Math.min(D.CAP, c); } }
   function rehash(S) { const h = S.rt.hash; h.clear(); for (const e of S.e) { if (isR(e)) continue; const k = (e.y >> 2) * 32 + (e.x >> 2); let a = h.get(k); if (!a) h.set(k, a = []); a.push(e); } }
   function near(S, x, y, r, fn) { const h = S.rt.hash; for (let b = Math.max(0, (y - r) >> 2); b <= (y + r) >> 2; b++) for (let a = Math.max(0, (x - r) >> 2); a <= (x + r) >> 2; a++) { const l = h.get(b * 32 + a); if (l) for (const e of l) fn(e); } }
   function growth(S) { const g = S.rt.grow; g.fill(0); for (const e of S.e) if (isB(e) && T[e.t].race === 1 && e.pr === 1) disc(e.x, e.y, T[e.t].role === 'hq' ? 12 : T[e.t].role === 'sup' ? 9 : 7, i => { if (S.rt.map.ht[i] < .5 === S.rt.map.ht[C(e.x, e.y)] < .5 || S.rt.map.rampC[i]) g[i] = e.p + 1; }); }
@@ -131,7 +131,7 @@ const SIM = ((D) => {
   const mining = u => u.o && u.o.t === 'gather';
 
   // ---------- combat ----------
-  function weapon(u) { const d = T[u.t]; if (u.dep) return { d: 38, cd: 2.4, rg: 12, spl: 1.6, pr: 26, air: 0, gnd: 1, bh: 26, min: 2.5 }; return d.w; }
+  function weapon(u) { const d = T[u.t]; if (u.dep) return { d: 38, cd: 2.4, rg: 12, spl: 1.6, pr: 26, air: 0, gnd: 1, bh: 26, min: 2.5 }; if (d.w && u.imp === 1) return u.wi ??= { ...d.w, d: d.w.d * 1.25, rg: d.w.rg + 1 }; return d.w; }
   const canHit = (w, e) => w && (flies(e) ? w.air : w.gnd);
   function acquire(S, u, r) {
     const w = weapon(u); if (!w) return null; let b = null, bs = 1e9;
@@ -144,7 +144,7 @@ const SIM = ((D) => {
     if (from && from.hp > 0 && isU(e) && !e.o && T[e.t].role !== 'wrk' && !e.dep && !e.dig && canHit(weapon(e), from) && !e.tg) { e.tg = from.id; }
     if (e.hp <= 0) { if (p >= 0 && p !== e.p) S.p[p].st.killed++; if (from && from.p !== e.p && isU(from) && isU(e)) { from.k = (from.k || 0) + 1; if (from.k === 4 || from.k === 10) { from.rk = (from.rk || 0) + 1; from.hp += T[from.t].hp * .25; S.rt.ev.push({ k: 'rank', x: from.x, y: from.y, id: from.id }); } } }
   }
-  const maxHp = e => T[e.t].hp * (1 + (e.rk || 0) * .15);
+  const maxHp = e => T[e.t].hp * (1 + (e.rk || 0) * .15) * (e.imp === 1 ? 1.25 : 1);
   function blast(S, x, y, r, dmg, p, from, air, gnd, skip, ff) { near(S, x, y, r + 2.2, e => { if (e.p === p && !ff || e === skip) return; if (flies(e) ? !air : !gnd) return; const g = Math.max(0, hyp(e.x - x, e.y - y) - rad(e)); if (g <= r) hurt(S, e, dmg * (g > r * .6 ? .6 : 1), from, p); }); }
   function land(S, sh, t) {
     const from = get(S, sh.by); let d = sh.d; if (t) { if (T[t.t].heavy) d += sh.bh; if (t.sh > 0 && T[sh.t].strip) d *= T[sh.t].strip; if (sh.low && !flies(t) && S.rt.map.ht[C(t.x, t.y)] > sh.low - 1 + .5) d *= .7; hurt(S, t, d, from, sh.p); }
@@ -179,7 +179,7 @@ const SIM = ((D) => {
     if (!r || !(r.amt > 0) || (isB(r) && r.pr < 1)) { r = nearestRes(S, u, o.k || 'm', o.x ?? u.x, o.y ?? u.y) || nearestRes(S, u, 'm', u.x, u.y, 200); if (!r) return next(S, u); o.id = r.id; o.w = 0; }
     o.x = r.x; o.y = r.y; o.k = isB(r) ? 'g' : 'm';
     if (!go(S, u, r.x, r.y, r, .25)) return; u.f = Math.atan2(r.x - u.x, r.y - u.y);
-    if (o.w) { r.busy = S.tick + 1; r.bu = u.id; if (S.tick >= o.w) { const n = Math.min(r.amt, r.t === 'rich' ? 9 : o.k === 'g' ? 4 : 5); r.amt -= n; u.car = { k: o.k, n }; o.w = 0; r.busy = 0; if (r.amt <= 0 && isR(r)) { r.hp = 0; } } return; }
+    if (o.w) { r.busy = S.tick + 1; r.bu = u.id; if (S.tick >= o.w) { const n = Math.min(r.amt, r.t === 'rich' ? 9 : o.k === 'g' ? r.imp === 1 ? 5 : 4 : 5); r.amt -= n; u.car = { k: o.k, n }; o.w = 0; r.busy = 0; if (r.amt <= 0 && isR(r)) { r.hp = 0; } } return; }
     if (r.busy >= S.tick && r.bu !== u.id) { if (o.k === 'm' && r.t !== 'rich' && S.tick % 10 === u.id % 10) { const alt = nearestRes(S, u, 'm', r.x, r.y, 10); if (alt && !(alt.busy >= S.tick)) o.id = alt.id; } return; }
     o.w = S.tick + sec(o.k === 'g' ? 1.3 : 1.9); r.busy = S.tick + 1; r.bu = u.id;
   }
@@ -211,13 +211,13 @@ const SIM = ((D) => {
     if (d.race === 0) u.o = { t: 'fix', id: e.id }; else if (d.race === 1) { u.hp = 0; u.gone = 1; } else { next(S, u); if (!u.o) u.o = { t: 'gather' }; }
   }
   function fix(S, u) {
-    const b = get(S, u.o.id); if (!b || b.hp <= 0 || (b.pr === 1 && b.hp >= T[b.t].hp)) { next(S, u); if (!u.o) u.o = { t: 'gather', k: b && b.pr === 1 && T[b.t].role === 'ref' ? 'g' : 'm', id: b && T[b.t].role === 'ref' ? b.id : 0 }; return; }
+    const b = get(S, u.o.id); if (!b || b.hp <= 0 || (b.pr === 1 && b.hp >= maxHp(b))) { next(S, u); if (!u.o) u.o = { t: 'gather', k: b && b.pr === 1 && T[b.t].role === 'ref' ? 'g' : 'm', id: b && T[b.t].role === 'ref' ? b.id : 0 }; return; }
     if (b.pr < 1 ? gap(u, b) > 1.1 && !go(S, u, b.x, b.y, b, .3) : !go(S, u, b.x, b.y, b, .3)) return; u.f = Math.atan2(b.x - u.x, b.y - u.y); u.mv = 0;
     if (b.pr < 1 && (S.tick + u.id * 7) % 64 < 24) { // work around the site: walk a little way along the wall, then weld
       const h = T[b.t].size / 2 + .5, a = u.id * 1.7 + ((S.tick + u.id * 7) / 64 | 0) * .85, k = h / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), X = b.x + Math.cos(a) * k - u.x, Y = b.y + Math.sin(a) * k - u.y, L = hyp(X, Y), st = Math.min(L, T[u.t].sp * .7 * DT), x0 = u.x, y0 = u.y;
       if (L > .2) { slide(S, u, X / L * st, Y / L * st); if (hyp(u.x - x0, u.y - y0) > .01) { u.f = Math.atan2(u.x - x0, u.y - y0); u.mv = 1; } }
     } if (S.tick % 8 === 0 && !u.mv) S.rt.ev.push({ k: 'weld', x: u.x + Math.sin(u.f) * .5, y: u.y + Math.cos(u.f) * .5 });
-    if (b.pr < 1) { if (b.bt !== S.tick) { b.bt = S.tick; prog(S, b); } } else b.hp = Math.min(T[b.t].hp, b.hp + 12 * DT);
+    if (b.pr < 1) { if (b.bt !== S.tick) { b.bt = S.tick; prog(S, b); } } else b.hp = Math.min(maxHp(b), b.hp + 12 * DT);
   }
   function prog(S, b) { const d = T[b.t], k = DT / d.t; b.pr += k; b.hp = Math.min(d.hp, b.hp + d.hp * .9 * k); b.sh = Math.min(d.sh, b.sh + d.sh * k); if (b.pr >= 1) { b.pr = 1; S.rt.ev.push({ k: 'done', p: b.p, t: b.t, x: b.x, y: b.y }); counts(S); if (d.race === 1) growth(S); } }
   function unit(S, u) {
@@ -258,20 +258,23 @@ const SIM = ((D) => {
     if (a.id === 'storm') S.zones.push({ k: 'storm', x, y, r: 2.6, p: u.p, by: u.id, end: t + sec(4) }); if (a.id === 'barrage') S.zones.push({ k: 'barrage', x, y, r: 2.3, p: u.p, by: u.id, end: t + sec(.9) });
     u.ac = t + sec(a.cd); S.rt.ev.push({ k: 'cast', a: a.id, x: u.x, y: u.y, id: u.id, p: u.p }); return true;
   }
+  // a built-up building works 30% faster. Units hatched from larvae look to the building that unlocks them
+  const pace = (S, b, t) => (t && t.req && T[b.t].larva ? S.e.some(e => e.p === b.p && e.t === t.req && e.imp === 1) : b.imp === 1) ? 1.3 : 1;
   function building(S, b) {
     const d = T[b.t], P = S.p[b.p]; if (b.pr < 1) { if (d.race !== 0) prog(S, b); return; }
-    if (d.en) b.en = Math.min(d.en, b.en + .7 * DT); if (d.larva && b.lv < d.larva && (b.lt += DT) >= D.LARVA) { b.lv++; b.lt = 0; }
+    if (d.en) b.en = Math.min(d.en, b.en + .7 * DT); if (d.larva && b.lv < d.larva && (b.lt += DT * (b.imp === 1 ? 1.3 : 1)) >= D.LARVA) { b.lv++; b.lt = 0; }
     if (d.race === 0 && b.hp < d.hp / 3 && S.tick % 20 === 0) b.hp -= 1.5; // burning wrecks fall apart unless repaired
     if (b.up) return flight(S, b);
-    if (b.w > 0) b.w--; if (d.sh && S.tick - (b.hit || -999) > sec(8) && b.sh < d.sh) b.sh = Math.min(d.sh, b.sh + 12 * DT); if (d.race === 1 && b.hp < d.hp) b.hp = Math.min(d.hp, b.hp + 2 * DT);
-    if (d.w) { let t = b.tg && get(S, b.tg); if (!t || t.hp <= 0 || gap2(b, t) > d.w.rg || !visible(S, b.p, t)) { t = null; if ((S.tick + b.id) % 5 === 0) { let bd = d.w.rg; near(S, b.x, b.y, d.w.rg + 2, e => { if (e.p !== b.p && e.hp > 0 && visible(S, b.p, e)) { const g = gap2(b, e); if (g < bd) { bd = g; t = e; } } }); } b.tg = t ? t.id : 0; } if (t && b.w <= 0) fire(S, b, t); }
+    if (b.w > 0) b.w--; if (d.sh && S.tick - (b.hit || -999) > sec(8) && b.sh < d.sh) b.sh = Math.min(d.sh, b.sh + 12 * DT); if (d.race === 1 && b.hp < maxHp(b)) b.hp = Math.min(maxHp(b), b.hp + 2 * DT);
+    if (b.imp > 0 && b.imp < 1 && (b.imp += DT / D.imp[d.role].t) >= 1) { b.imp = 1; b.hp += d.hp * .25; counts(S); S.rt.ev.push({ k: 'done', imp: 1, p: b.p, t: b.t, x: b.x, y: b.y }); }
+    if (d.w) { const rg = weapon(b).rg; let t = b.tg && get(S, b.tg); if (!t || t.hp <= 0 || gap2(b, t) > rg || !visible(S, b.p, t)) { t = null; if ((S.tick + b.id) % 5 === 0) { let bd = rg; near(S, b.x, b.y, rg + 2, e => { if (e.p !== b.p && e.hp > 0 && visible(S, b.p, e)) { const g = gap2(b, e); if (g < bd) { bd = g; t = e; } } }); } b.tg = t ? t.id : 0; } if (t && b.w <= 0) fire(S, b, t); }
     for (let k = 0; k < Math.min(d.par || 1, b.q.length); k++) {
-      const q = b.q[k], t = T[q.u]; if (!q.go) { if (t) { if (P.used + t.sup * t.n > P.cap) { if (S.tick % 100 === 0) note(S, b.p, 'Supply blocked', b.x, b.y); continue; } P.used += t.sup * t.n; } q.go = 1; } q.t += DT; if (q.t < q.T) continue; b.q.splice(k--, 1);
+      const q = b.q[k], t = T[q.u]; if (!q.go) { if (t) { if (P.used + t.sup * t.n > P.cap) { if (S.tick % 100 === 0) note(S, b.p, 'Supply blocked', b.x, b.y); continue; } P.used += t.sup * t.n; } q.go = 1; } q.t += DT * pace(S, b, t); if (q.t < q.T) continue; b.q.splice(k--, 1);
       if (q.up) { P.up[q.up]++; S.rt.ev.push({ k: 'upg', p: b.p, u: q.up, n: P.up[q.up] }); continue; }
       for (let i = 0; i < t.n; i++) { const r = b.rl, a = r ? Math.atan2(r.y - b.y, r.x - b.x) : Math.PI / 2; const [x, y] = t.air ? [b.x, b.y] : freeNear(S, b.x + Math.cos(a) * (d.size / 2 + .6) + i * .3, b.y + Math.sin(a) * (d.size / 2 + .6)); const u = add(S, q.u, b.p, x, y); u.f = Math.PI / 2 - a; P.st.made++; if (r) { const e = get(S, r.id); if (e && t.role === 'wrk' && (isR(e) || T[e.t].role === 'ref')) u.o = { t: 'gather', id: e.id, k: isR(e) ? 'm' : 'g' }; else u.o = { t: 'amove', x: r.x, y: r.y }; } else if (t.role === 'wrk') u.o = { t: 'gather' }; } S.rt.ev.push({ k: 'born', p: b.p, t: q.u, x: b.x, y: b.y });
     }
   }
-  const LIFT = ['hq', 't1', 't2', 't3'], canLift = b => T[b.t].race === 0 && LIFT.includes(T[b.t].role) && b.pr === 1;
+  const LIFT = ['hq', 't1', 't2', 't3'], canImp = b => isB(b) && b.pr === 1 && !b.up && !b.imp, canLift = b => T[b.t].race === 0 && LIFT.includes(T[b.t].role) && b.pr === 1;
   function flight(S, b) { // a lifted Vanguard building drifts to b.to, and sets down there if b.to.cx is set
     const o = b.to; if (!o) return; const L = hyp(o.x - b.x, o.y - b.y), v = 1.5 * DT; if (L > v) { b.x += (o.x - b.x) / L * v; b.y += (o.y - b.y) / L * v; return; } b.x = o.x; b.y = o.y; b.to = null; if (o.cx === undefined) return;
     const er = placeErr(S, b.p, b.t, o.cx, o.cy); if (er) return note(S, b.p, er, b.x, b.y); b.up = 0; occupy(S, b, 1); shove(S, b.x, b.y, T[b.t].size); S.rt.ev.push({ k: 'land', x: b.x, y: b.y, p: b.p });
@@ -307,7 +310,7 @@ const SIM = ((D) => {
       case 'move': spread(units, c.x, c.y, (u, x, y) => give(u, { t: 'move', x, y })); break;
       case 'amove': spread(units, c.x, c.y, (u, x, y) => { if (u.dep) return; give(u, { t: 'amove', x, y }); }); break;
       case 'patrol': spread(units, c.x, c.y, (u, x, y) => { if (!u.dep) give(u, { t: 'patrol', x, y, X: u.x, Y: u.y }); }); break;
-      case 'lift': { const L = us.filter(b => isB(b) && canLift(b) && !b.up); if (!L.length) return null; if (L.some(b => b.q.length)) return 'Finish or cancel the queue first'; L.forEach(b => { occupy(S, b, 0); b.up = 1; b.to = null; b.rl = null; S.rt.ev.push({ k: 'lift', x: b.x, y: b.y, p }); }); return null; }
+      case 'lift': { const L = us.filter(b => isB(b) && canLift(b) && !b.up); if (!L.length) return null; if (L.some(b => b.q.length || b.imp < 1)) return 'Finish or cancel the work first'; L.forEach(b => { occupy(S, b, 0); b.up = 1; b.to = null; b.rl = null; S.rt.ev.push({ k: 'lift', x: b.x, y: b.y, p }); }); return null; }
       case 'land': { const b = us.find(q => q.up); if (!b) return null; const e = placeErr(S, p, b.t, c.cx, c.cy); if (e) return e; const s = T[b.t].size / 2; b.to = { x: c.cx + s, y: c.cy + s, cx: c.cx, cy: c.cy }; return null; }
       case 'sweep': { const b = us.filter(q => T[q.t].role === 'hq' && q.pr === 1).sort((a, q) => q.en - a.en)[0]; if (!b || b.en < D.SWEEP) return 'Not enough energy'; b.en -= D.SWEEP; S.zones.push({ k: 'scan', x: c.x, y: c.y, r: 7, p, end: S.tick + sec(9) }); S.rt.ev.push({ k: 'scan', x: c.x, y: c.y, p }); return null; }
       case 'stop': units.forEach(u => { u.q = []; next(S, u); }); break;
@@ -318,7 +321,7 @@ const SIM = ((D) => {
         const t = get(S, c.id), bs = us.filter(isB); if (bs.length && !units.length) { if (bs.every(b => b.up)) { bs.forEach((b, i) => b.to = { x: cl(c.x + i * 4, 3, N - 3), y: cl(c.y, 3, N - 3) }); return 'move'; } bs.forEach(b => b.rl = { x: c.x, y: c.y, id: c.id || 0 }); return 'rally'; }
         if (t && t.p === foe(p)) { cmd(S, p, { ...c, c: 'attack' }); return 'attack'; }
         if (t && (isR(t) && t.t !== 'gas' || t.p === p && isB(t) && T[t.t].role === 'ref' && t.pr === 1) && units.some(u => T[u.t].role === 'wrk')) { cmd(S, p, { ...c, c: 'gather' }); return 'gather'; }
-        if (t && t.p === p && isB(t) && (t.pr < 1 || t.hp < T[t.t].hp) && T[t.t].race === 0) { const w = units.filter(u => T[u.t].role === 'wrk'); if (w.length) { w.forEach(u => give(u, { t: 'fix', id: t.id })); return 'fix'; } }
+        if (t && t.p === p && isB(t) && (t.pr < 1 || t.hp < maxHp(t)) && T[t.t].race === 0) { const w = units.filter(u => T[u.t].role === 'wrk'); if (w.length) { w.forEach(u => give(u, { t: 'fix', id: t.id })); return 'fix'; } }
         if (t && t.p === p && isB(t) && T[t.t].role === 'hq') { const w = units.filter(u => u.car); if (w.length) { w.forEach(u => give(u, { t: 'gather', k: u.car.k })); return 'gather'; } }
         if (t && t.p === p && isU(t) && !c.ids.includes(t.id)) { units.forEach(u => give(u, { t: 'follow', id: t.id })); return 'move'; }
         cmd(S, p, { ...c, c: 'move' }); return 'move';
@@ -326,12 +329,13 @@ const SIM = ((D) => {
       case 'build': { const e = err(S, p, c.b) || placeErr(S, p, c.b, c.cx, c.cy); if (e) return e; const d = T[c.b]; if (plans(S, p).some(q => !(units.includes(q.u) && !c.q) && c.cx < q.cx + T[q.b].size && q.cx < c.cx + d.size && c.cy < q.cy + T[q.b].size && q.cy < c.cy + d.size)) return 'Already planned there'; const x = c.cx + d.size / 2, y = c.cy + d.size / 2; const w = units.filter(u => T[u.t].role === 'wrk').sort((a, b) => (a.o && a.o.t === 'build' ? 99 : 0) + hyp(a.x - x, a.y - y) - (b.o && b.o.t === 'build' ? 99 : 0) - hyp(b.x - x, b.y - y))[0]; if (!w) return 'No worker'; give(w, { t: 'build', b: c.b, cx: c.cx, cy: c.cy }); return null; }
       case 'train': { const d = T[c.u], e = err(S, p, c.u); if (e) return e; if (P.used + d.sup * d.n > P.cap) return P.cap >= D.CAP ? 'Army at maximum size' : 'Build more supply'; const fr = us.filter(q => q.t === d.from), b = fr.filter(canTrain).sort((a, b) => (b.lv || 0) - (a.lv || 0) || a.q.length - b.q.length)[0]; if (!b) return fr[0] && fr[0].up ? 'Land it first' : T[d.from].larva ? 'No larvae left' : 'Queue is full'; if (b.lv) b.lv--; P.m -= d.m; P.g -= d.g; b.q.push({ u: c.u, t: 0, T: d.t }); return null; }
       case 'upgrade': { const b = us.find(q => T[q.t].role === 'lab' && q.pr === 1), l = P.up[c.u]; if (!b || l >= 3) return 'Complete'; if (S.e.some(q => q.p === p && q.q && q.q.some(z => z.up === c.u))) return 'Already in progress'; const k = D.up[l]; if (P.m < k.m) return 'Not enough shards'; if (P.g < k.g) return 'Not enough gas'; if (b.q.length > 4) return 'Queue is full'; P.m -= k.m; P.g -= k.g; b.q.push({ up: c.u, t: 0, T: k.t }); return null; }
-      case 'cancel': { const b = us[0]; if (!b) return; if (b.pr < 1) { const d = T[b.t]; P.m += Math.round(d.m * .75); P.g += Math.round(d.g * .75); b.hp = 0; return null; } const q = b.q[c.i ?? b.q.length - 1]; if (!q) return; const d = q.up ? D.up[P.up[q.up]] : T[q.u]; if (T[b.t].larva) b.lv = Math.min(3, b.lv + 1); P.m += d.m; P.g += d.g; b.q.splice(b.q.indexOf(q), 1); return null; }
+      case 'improve': { const L = us.filter(canImp), b = L[0]; if (!b) return 'Already built up'; const k = D.imp[T[b.t].role]; if (P.m < k.m) return 'Not enough shards'; if (P.g < k.g) return 'Not enough gas'; P.m -= k.m; P.g -= k.g; b.imp = 1e-6; return null; }
+      case 'cancel': { const b = us[0]; if (!b) return; if (b.imp > 0 && b.imp < 1 && b.pr === 1 && !b.q.length) { const k = D.imp[T[b.t].role]; P.m += k.m; P.g += k.g; b.imp = 0; return null; } if (b.pr < 1) { const d = T[b.t]; P.m += Math.round(d.m * .75); P.g += Math.round(d.g * .75); b.hp = 0; return null; } const q = b.q[c.i ?? b.q.length - 1]; if (!q) return; const d = q.up ? D.up[P.up[q.up]] : T[q.u]; if (T[b.t].larva) b.lv = Math.min(3, b.lv + 1); P.m += d.m; P.g += d.g; b.q.splice(b.q.indexOf(q), 1); return null; }
       case 'ability': { const A = units.filter(u => T[u.t].ab && T[u.t].ab.id === c.a && (u.ac || 0) <= S.tick && !(u.trans > S.tick)), L = A.filter(u => u.clk || !(T[u.t].ab.cost > u.en)); if (!L.length) return A.length ? 'Not enough energy' : 'Not ready yet'; const a = T[L[0].t].ab; if (a.kind === 'self') { if (a.id === 'siege') { const to = L.some(u => !u.dep); L.filter(u => !u.dep === to).forEach(u => { u.o = null; u.q = []; cast(S, u); }); } else if (a.id === 'dig') { const to = L.some(u => !u.dig); L.filter(u => !u.dig === to).forEach(u => { cast(S, u); }); } else if (a.id === 'cloak') { const to = L.some(u => !u.clk); L.filter(u => !u.clk === to).forEach(u => cast(S, u)); } else if (a.id === 'veil') cast(S, L[0]); else L.forEach(u => cast(S, u)); } else if (a.id === 'blink') spread(L, c.x, c.y, (u, x, y) => { cast(S, u, x, y); if (u.o && u.o.t !== 'amove') next(S, u); }); else { const u = L.sort((A, B) => hyp(A.x - c.x, A.y - c.y) - hyp(B.x - c.x, B.y - c.y))[0]; give(u, { t: 'cast', x: c.x, y: c.y }); } return null; }
       case 'power': { if (!has(S, p, ROLE(P.race, 'lab'))) return 'Needs ' + T[ROLE(P.race, 'lab')].name; if (P.pw > S.tick) return 'Power is recharging'; if (S.fog && !S.rt.vis[p][C(c.x, c.y)]) return 'You need vision there'; P.pw = S.tick + sec(110); if (P.race === 0) S.zones.push({ k: 'lance', x: c.x, y: c.y, r: 3, p, end: S.tick + sec(2) }); if (P.race === 2) S.zones.push({ k: 'still', x: c.x, y: c.y, r: 5, p, end: S.tick + sec(6) }); if (P.race === 1) { for (let i = 0; i < 8; i++) { const [x, y] = freeNear(S, c.x + Math.cos(i * .8) * 1.3, c.y + Math.sin(i * .8) * 1.3); const u = add(S, 'm_inf', p, x, y, { life: S.tick + sec(20) }); u.o = { t: 'amove', x: c.x, y: c.y }; } S.rt.ev.push({ k: 'boom', x: c.x, y: c.y, r: 1, big: 1 }); } S.rt.ev.push({ k: 'power', p, r: P.race, x: c.x, y: c.y }); return null; }
     }
     return null;
   }
-  return { placeCells, plans, newGame, step, cmd, save, load, get, has, err, placeErr, blocked, visible, hAt, gap, near, bases, maxHp, noise, isB, isU, isR, foe, ROLE, C, flies, hidden, canTrain, canLift, sec, rad, freeNear, rnd, weapon };
+  return { placeCells, plans, newGame, step, cmd, save, load, get, has, err, placeErr, blocked, visible, hAt, gap, near, bases, maxHp, noise, isB, isU, isR, foe, ROLE, C, flies, hidden, canTrain, canLift, canImp, sec, rad, freeNear, rnd, weapon };
 })(typeof DATA !== 'undefined' ? DATA : require('./data.js'));
 if (typeof module !== 'undefined') module.exports = SIM;
