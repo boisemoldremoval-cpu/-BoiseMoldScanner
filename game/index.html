@@ -26,6 +26,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulat
 #map{position:absolute;z-index:1;left:8px;bottom:8px;display:flex;gap:4px}#map button{min-height:36px;padding:2px 11px;font-size:14px;background:#2a1248;border-radius:9px;border:2px solid #1d1030}#map button.on{background:#ffe45e;color:#1d1030}#map button:disabled{opacity:.55;text-decoration:line-through;cursor:default}
 #top{position:absolute;right:8px;top:8px;display:flex;gap:6px}
 #top button{min-height:44px;padding:0 13px;background:#2a1248;border-radius:10px;font-size:14px}
+#top #sound.ask{background:#ffe45e;color:#1d1030}
 #say{position:absolute;z-index:2;margin:0;padding:3px 14px 5px;border-radius:16px;background:#1d10308c;max-width:min(440px,86%);width:max-content;text-align:center;font-weight:800;font-size:clamp(17px,2.2vw,25px);line-height:1.18;pointer-events:none;text-shadow:-2px -2px 0 #1d1030,2px -2px 0 #1d1030,-2px 2px 0 #1d1030,2px 2px 0 #1d1030,0 3px 0 #1d1030,3px 0 0 #1d1030,-3px 0 0 #1d1030,0 -3px 0 #1d1030}
 #card{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;background:#d8274a;color:#ffe45e;font:400 clamp(26px,5vw,52px)/1.1 Chango,Impact,sans-serif;clip-path:circle(0 at 50% 50%);transition:clip-path .35s;pointer-events:none}
 #card{z-index:4;align-content:center;gap:12px}#card small{font-size:.5em;color:#fff6e0}#card b{font-weight:400}
@@ -72,7 +73,7 @@ h1{margin:0;font:400 clamp(40px,8.4vw,104px)/.92 Chango,Impact,sans-serif;color:
   <canvas id="gl"></canvas><p id="nogl" hidden>This game is drawn in 3D, and this browser has 3D graphics (WebGL) switched off. Try another browser, or turn on hardware acceleration in its settings.</p><div id="hot"></div><div id="rift" hidden></div>
   <div id="map" aria-label="Street map"></div><div id="tags"></div><p id="say" hidden></p><div id="iris"></div><div id="flash"></div><div id="toast" role="status"></div>
   <div id="mash" hidden><button id="mashBtn">PULL!</button><div class="bar"><i id="mashBar"></i></div></div>
-  <div id="top"><button id="spotBtn">Show spots</button><button id="sound">Sound on</button><button id="menuBtn">Goals and hints</button></div><div id="card"></div>
+  <div id="top"><button id="spotBtn">Show spots</button><button id="sound">Mute</button><button id="menuBtn">Goals and hints</button></div><div id="card"></div>
 </div></div>
 <div id="panel"><p id="line"></p><div id="cols"><div id="verbs"></div><div id="inv"></div><div id="heroes"></div></div><div id="choices" hidden></div></div>
 <div id="live" class="sr" aria-live="polite"></div>

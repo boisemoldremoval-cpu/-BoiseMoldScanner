@@ -157,7 +157,7 @@ addEventListener("keydown", e => {
   if (e.key === " " && skip) { e.preventDefault(); skip(); } if (e.key === "h" && !e.metaKey && !e.ctrlKey) reveal();
   if (/^[1-3]$/.test(e.key) && playing && !busy && $("menu").hidden) document.querySelectorAll("#heroes button")[e.key - 1].click();
 });
-$("spotBtn").onclick = reveal; $("sound").onclick = () => { setMute(!muted); $("sound").textContent = muted ? "Sound off" : "Sound on"; audio(); };
+$("spotBtn").onclick = reveal; $("sound").onclick = () => { if (!muted && ac?.state !== "running") audio(); else setMute(!muted); soundLabel(); };
 $("menuBtn").onclick = () => { $("chap").textContent = `Chapter ${S.chap}: ${CHAPTER[S.chap]}`; $("goals").innerHTML = GOAL[S.chap].map(([t, ok]) => `<li class="${ok(S) ? "done" : ""}">${t}</li>`).join(""); const d = STEP.filter(q => q.ok(S)).length; $("prog").style.width = d / STEP.length * 100 + "%"; $("gagline").textContent = `Silly things found: ${Object.keys(S.gags).length} of ${Object.keys(GAGS).length}`; $("hintText").textContent = ""; $("restart").textContent = "Start over"; $("menu").hidden = false; $("menuClose").focus(); };
 $("menuClose").onclick = () => { $("menu").hidden = true; if (!skip) hush(); }; $("hintBtn").onclick = () => { const t = hintBox(); $("hintText").textContent = t; tell("prof", t); };
 $("restart").onclick = () => { if ($("restart").textContent !== "Really start over?") { $("restart").textContent = "Really start over?"; return; } if (busy) { $("restart").textContent = "Finish the scene first"; return; } $("menu").hidden = true; begin(true); };
