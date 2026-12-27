@@ -130,6 +130,18 @@ else if(org>.5){float mo=smoothstep(.36,.66,b1+(brk-.5)*.25);diffuseColor.rgb=mi
 else if(mt>.5){diffuseColor.rgb*=mix(.58,1.16,b1)*mix(.78,1.22,c1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.095,.045,.020)*(.6+.8*brk),smoothstep(.52,.74,low*.35+(1.-b1)*.62)*.55);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.42,.41),smoothstep(.55,.9,edg+brk*.2-.1)*.5);}
 else if(org>.5){diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.55,.42,.46),vec3(1.18,1.02,.92),b1),1.-bone*.6);}`}
 diffuseColor.rgb*=mix(1.,.62,low*(1.-fly));}
+else{ // buildings: the same idea in larger strokes. Whole plates replaced or stripped, rust and soot run down the walls, roofs bleach and gather dust
+float c1=h21(pc2(ou)+11.),c3=h21(pc2(ou)+23.),b1=fb(ou*1.15+vO.y*.9+3.),b2=fb(ou*2.7+vO.y+9.),low=1.-smoothstep(.10,1.5,vO.y+(b1-.5)*.8),wall=1.-smoothstep(.35,.75,an.y);
+float run=smoothstep(.50,.80,vn(vec2(ou.x*4.6+c3*7.,ou.y*.55+c1*5.))+.12*(b2-.5))*wall;
+${kind === 'team' ? `if(mt>.5){float L=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColor.rgb=max(mix(vec3(L),diffuseColor.rgb,1.14)*mix(.54,.98,b1*1.1)*mix(.78,1.12,c3),vec3(.004));
+float bare=smoothstep(.73,.75,c1);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.105,.108,.112),vec3(.19,.165,.135),step(.88,c1))*(.5+.9*b2),bare*.92);dn.w+=.08*b1;
+float flake=smoothstep(.56,.62,b2*.72+edg*.42+(brk-.5)*.22);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.115,.085)*(.6+.8*brk),flake*.75);dn.w+=flake*.2;
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.042,.022),run*.62);float soot=smoothstep(.48,.85,low*.60+b1*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.036,.030),soot*.62);dn.w+=soot*.2+run*.15;}
+else if(org>.5){float mo=smoothstep(.38,.64,b2+(brk-.5)*.25);diffuseColor.rgb=mix(diffuseColor.rgb*1.05,vec3(.095,.020,.024)*(.6+.8*brk),(1.-mo)*.46+cre*.25);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+vec3(.03,.02,.03),edg*.5);}` : `if(gold>.5){diffuseColor.rgb*=mix(.44,1.06,smoothstep(.26,.66,b1))*mix(.66,1.10,c1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.056,.024),smoothstep(.48,.88,low*.38+cre*.6+(1.-b2)*.34)*.66);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.040,.085,.066),smoothstep(.52,.78,run*.45+cre*.5+(b2-.3)*.4)*.55);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.72,.40),smoothstep(.55,.95,edg+brk*.25-.1)*.5);dn.w+=(.62-b1)*.40+cre*.25+run*.2;}
+else if(mt>.5){diffuseColor.rgb*=mix(.55,1.12,b1)*mix(.72,1.20,c1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.120,.055,.024)*(.6+.8*brk),clamp(run*.55+smoothstep(.52,.74,low*.32+(1.-b2)*.62)*.55,0.,.8));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.42,.41),smoothstep(.55,.9,edg+brk*.2-.1)*.45);dn.w+=run*.2;}
+else if(org>.5){diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.50,.38,.42),vec3(1.22,1.02,.90),b1)*mix(.75,1.15,b2),1.-bone*.55);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.10,.06)*(.6+.7*brk),bone*smoothstep(.45,.75,1.-b2)*.55);}
+else if(stone>.5){diffuseColor.rgb*=mix(.58,1.12,b1);}`}
+diffuseColor.rgb*=mix(1.,.66,low);}
 { // weather: sun-faded paint, hairline scratches, uneven polish, and local soil caked low down and settled on flat tops
 float up=clamp(vON.y,0.,1.),n1=fb(ou*1.9+7.),n2=vn(mat2(.8,.6,-.6,.8)*ou*7.3+n1*5.)*.55+vn(mat2(.3,.95,-.95,.3)*ou*19.+n1*9.)*.45,hh=vO.y/mix(1.15,.62,sc);
 ${kind === 'team' ? 'float fl=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColor.rgb=mix(diffuseColor.rgb,(vec3(fl)*1.2+vec3(.016))*vec3(.80,1.04,1.14),mt*(1.-.75*sc)*(.04+.24*smoothstep(.3,.7,n1)*(.35+.65*up)));' : ''}
@@ -199,12 +211,12 @@ totalEmissiveRadiance+=vec3(1.,.36,.09)*gle*.16*pm;{float br=.62+.38*sin(time*.9
 vec3 gN=normalize(oX*vON.x+oY*vON.y+cross(oX,oY)*vON.z);float fc0=clamp(gN.z,0.,1.),fr=.5+.5*dot(normalize(vON),normalize(vec3(-.4,.8,.45)));
 vec3 ve=-normalize((viewMatrix*vec4(vW,1.)).xyz),oZ=cross(oX,oY),vo=vec3(dot(ve,oX),dot(ve,oY),dot(ve,oZ));
 float sw=vn(vO.xy*5.+vO.z*4.+time*.22),vein=1.-smoothstep(.0,.16,abs(vn(vO.xz*4.3+vO.y*3.-time*.15)-.5));vec3 deep=diffuseColor.rgb*diffuseColor.rgb*.35;
-diffuseColor.rgb=mix(deep,diffuseColor.rgb*(1.05+.2*sin(time*2.2+vW.x*1.7+vW.z)),clamp(fc0*fc0*(.35+.75*sw)+vein*.35*fc0,0.,1.))*mix(.7,1.7,fr*fr);
+diffuseColor.rgb=mix(deep*.7,diffuseColor.rgb*mix(.62,1.14,fb(vO.xz*1.9+vO.y*1.6-time*.07))*(1.05+.2*sin(time*2.2+vW.x*1.7+vW.z)),clamp(fc0*fc0*(.35+.75*sw)+vein*.35*fc0,0.,1.))*mix(.7,1.7,fr*fr);
 #ifndef LITE
 {vec3 base=vColor*vColor;float s1=1.-abs(vn((vO.xz-vo.xz*.10)*7.+vO.y*5.+time*.3)*2.-1.),s2=1.-abs(vn((vO.xy-vo.xy*.22)*10.-time*.24+vO.z*3.)*2.-1.),s3=vn((vO.xz-vo.xz*.05)*31.+vO.y*17.);
 diffuseColor.rgb*=.74+.4*s1;diffuseColor.rgb+=vColor*(pow(s1,7.)*.9+pow(s2,10.)*1.5)*(.25+fc0)+vec3(1.)*pow(s2*s1,12.)*1.4+vec3(1.)*smoothstep(.93,.99,s3)*(.4+.6*sin(time*3.+vO.x*40.))*.8;}
 #endif
-diffuseColor.rgb+=vec3(1.,.93,.8)*(pow(clamp(dot(gN,normalize(vec3(-.42,.62,.66))),0.,1.),70.)*1.6+pow(1.-fc0,4.)*.12);if(vMR.x>.5)diffuseColor.rgb*=vMR.x<1.5?.25+3.2*pow(.5+.5*sin(time*4.2+vO.x*5.+vO.z*3.),12.):.72+.6*pow(.5+.5*sin(time*2.4-vO.y*1.8+vO.x),3.);`);
+diffuseColor.rgb*=mix(.42,.92,smoothstep(.15,.95,fc0));diffuseColor.rgb+=vec3(1.,.93,.8)*(pow(clamp(dot(gN,normalize(vec3(-.42,.62,.66))),0.,1.),70.)*1.6+pow(1.-fc0,4.)*.12);if(vMR.x>.5)diffuseColor.rgb*=vMR.x<1.5?.25+3.2*pow(.5+.5*sin(time*4.2+vO.x*5.+vO.z*3.),12.):.72+.6*pow(.5+.5*sin(time*2.4-vO.y*1.8+vO.x),3.);`);
       // fine bumps smaller than a pixel become roughness instead of glitter
       if (kind !== 'glow') f = f.replace('#include <emissivemap_fragment>', '{vec3 ax=dFdx(normal),ay=dFdy(normal);roughnessFactor=sqrt(sqrt(min(1.,pow(roughnessFactor,4.)+min(.36,.9*(dot(ax,ax)+dot(ay,ay))))));}\n#include <emissivemap_fragment>');
       if (kind !== 'ground') f = f.replace('#include <tonemapping_fragment>', `{float au=step(1000.,vCut),hc=mod(vCut,1000.);if(hc<900.){float n=vn(vO.xz*7.),cap=smoothstep(hc-.02,hc+.03,vO.y),e=smoothstep(hc-.09,hc-.01,vO.y)*(1.-cap);vec2 gq=abs(fract(vO.xz*3.5)-.5);float bm=smoothstep(.34,.42,max(gq.x,gq.y));vec3 st=mix(vec3(.022,.024,.028),vec3(.20,.17,.14),bm)*(.7+.6*n);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(st,vec3(.10,.42,.85)*(.35+.65*vn(vO.xz*9.+time*3.)),au),cap*mix(.96,.8,au));gl_FragColor.rgb+=mix(vec3(1.5,.55,.12),vec3(.35,1.15,2.2),au)*e*(.35+.65*vn(vO.xz*9.+time*3.));}}
