@@ -479,7 +479,7 @@ function hostTick() {
   }
 }
 const SEATS_WIDE = [[50, 97], [24, 90], [6, 64], [8, 28], [31, 4], [69, 4], [92, 28], [94, 64], [76, 90]];
-const SEATS_PHONE = [[50, 97], [18, 86], [15, 61], [15, 35], [30, 7], [70, 7], [85, 35], [85, 61], [82, 86]];
+const SEATS_PHONE = [[50, 97], [15, 86], [11, 61], [11, 35], [29, 7], [71, 7], [89, 35], [89, 61], [85, 86]];
 /* private tables: the code carries the stakes (first character) so anyone with it opens the same table */
 const PRIV_STAKES = ["natchez", "main", "memphis", "orleans"], CODE_CH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function privCfg(code) {
@@ -1051,15 +1051,64 @@ async function switchTable(id) {
 }
 
 /* ---------- rendering helpers ---------- */
-// nudge the dealer button toward the middle until it clears every seat and your cards (done once per fresh button)
-function clearDealer() {
-  const d = document.querySelector("#seats .dealer"); if (!d || d.dataset.ok) return; d.dataset.ok = "1";
-  const others = [...document.querySelectorAll("#seats .seat:not(.empty) .pod, #seats .seat.me .hole, #board")];
-  let x = parseFloat(d.style.left), y = parseFloat(d.style.top);
-  for (let k = 0; k < 10; k++) {
-    const r = d.getBoundingClientRect();
-    if (!others.some(p => { const q = p.getBoundingClientRect(); return q.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; })) return;
-    x += (50 - x) * 0.18; y += (50 - y) * 0.18; d.style.left = x.toFixed(2) + "%"; d.style.top = y.toFixed(2) + "%";
+// After each render: size the board so no seat covers it, then move bet chips and the dealer button
+// to the nearest free spot so nothing sits on a seat, a card, the pot or the table message.
+const fitKey = {k: ""};
+function fitBoard(tbl) {
+  const b = $("board"); if (!b) return;
+  const pods = [...document.querySelectorAll("#seats .seat:not(.empty) .pod")];
+  const key = tbl.clientWidth + "x" + tbl.clientHeight + ":" + pods.map(p => p.closest(".seat").style.left + p.closest(".seat").style.top).join("|");
+  if (fitKey.k === key) return; fitKey.k = key;
+  delete b.dataset.fit; b.style.removeProperty("--bcw");
+  const probe = b.querySelector(".card, .slot"); if (!probe) { fitKey.k = ""; return; }
+  const cw0 = parseFloat(getComputedStyle(probe).width) || 46, gap = parseFloat(getComputedStyle(b).columnGap) || 7;
+  const br = b.getBoundingClientRect(), cx = br.left + br.width / 2, top = br.top, rects = pods.map(p => p.getBoundingClientRect());
+  for (let cw = cw0; cw >= 28; cw -= 1) {
+    const w = 5 * cw + 4 * gap, L = cx - w / 2 - 3, R = cx + w / 2 + 3, B = top + cw * 1.4;
+    if (!rects.some(q => L < q.right && R > q.left && top < q.bottom && B > q.top)) {
+      if (cw < cw0) { b.dataset.fit = "1"; b.style.setProperty("--bcw", cw + "px"); }
+      return;
+    }
+  }
+  b.dataset.fit = "1"; b.style.setProperty("--bcw", "28px");
+}
+function keepClear(tbl) {
+  fitBoard(tbl);
+  // when the message, board or pot changes, settle everything again from its own spot
+  const msgE = $("msg"), sig = (msgE ? msgE.textContent : "") + "|" + $("board").children.length + "|" + $("potrow").textContent + "|" + $("seats").textContent + "|" + tbl.clientWidth + "x" + tbl.clientHeight;
+  if (keepClear.sig !== sig) { keepClear.sig = sig;
+    // cards fly in for a moment, so look again once they've landed
+    clearTimeout(keepClear.later); keepClear.later = setTimeout(() => { keepClear.sig = ""; keepClear(tbl); }, 750);
+    document.querySelectorAll("#seats .bet[data-ok], #seats .dealer[data-ok]").forEach(e => { if (e.dataset.l0) { e.style.left = e.dataset.l0; e.style.top = e.dataset.t0; } delete e.dataset.ok; }); }
+  const movers = [...document.querySelectorAll("#seats .bet, #seats .dealer")].filter(e => !e.dataset.ok);
+  if (!movers.length) return;
+  const tr = tbl.getBoundingClientRect(), box = r => ({l: r.left, t: r.top, r: r.right, b: r.bottom});
+  const solid = [...document.querySelectorAll("#seats .seat:not(.empty) .pod, #seats .seat .hole .card, #board > *, #potrow > *")].map(e => e.getBoundingClientRect()).filter(r => r.width).map(box);
+  const msg = $("msg"); if (msg && msg.textContent.trim()) { const rg = document.createRange(); rg.selectNodeContents(msg); const r = rg.getBoundingClientRect(); if (r.width) solid.push(box(r)); }
+  // bets and buttons that are already settled count as obstacles too
+  document.querySelectorAll("#seats .bet[data-ok], #seats .dealer[data-ok]").forEach(e => solid.push(box(e.getBoundingClientRect())));
+  const hit = (a) => solid.some(q => a.l < q.r && a.r > q.l && a.t < q.b && a.b > q.t);
+  const steps = []; for (let d = 6; d <= 96; d += 6) for (let a = 0; a < 16; a++) steps.push([d * Math.cos(a * Math.PI / 8), d * Math.sin(a * Math.PI / 8)]);
+  for (const e of movers) {
+    e.dataset.ok = "1";
+    const r = e.getBoundingClientRect(), w = r.width, h = r.height, x0 = r.left + w / 2, y0 = r.top + h / 2;
+    const at = (x, y) => ({l: x - w / 2 - 2, t: y - h / 2 - 2, r: x + w / 2 + 2, b: y + h / 2 + 2});
+    const inside = a => a.l >= tr.left && a.r <= tr.right && a.t >= tr.top && a.b <= tr.bottom;
+    if (!hit(at(x0, y0))) { solid.push(at(x0, y0)); continue; }
+    // prefer spots toward the middle of the table
+    const mx = tr.left + tr.width / 2 - x0, my = tr.top + tr.height / 2 - y0, ml = Math.hypot(mx, my) || 1;
+    const cands = steps.map(([dx, dy]) => [dx, dy, Math.hypot(dx, dy) - 0.35 * (dx * mx + dy * my) / ml]).sort((a, b) => a[2] - b[2]);
+    let c = cands.find(([dx, dy]) => { const a = at(x0 + dx, y0 + dy); return inside(a) && !hit(a); });
+    if (!c) {   // nowhere fully clear: take the spot that covers the least
+      const cover = a => solid.reduce((t, q) => t + Math.max(0, Math.min(a.r, q.r) - Math.max(a.l, q.l)) * Math.max(0, Math.min(a.b, q.b) - Math.max(a.t, q.t)), 0);
+      let best = null, bv = cover(at(x0, y0));
+      for (const cd of cands) { const a = at(x0 + cd[0], y0 + cd[1]); if (!inside(a)) continue; const v = cover(a) + cd[2] * 0.5; if (v < bv) { bv = v; best = cd; } }
+      if (!best) { solid.push(at(x0, y0)); continue; } c = best;
+    }
+    const nx = x0 + c[0], ny = y0 + c[1];
+    if (!e.dataset.l0) { e.dataset.l0 = e.style.left; e.dataset.t0 = e.style.top; }
+    e.style.left = ((nx - tr.left) / tr.width * 100).toFixed(2) + "%"; e.style.top = ((ny - tr.top) / tr.height * 100).toFixed(2) + "%";
+    solid.push(at(nx, ny));
   }
 }
 const cardText = c => (RANKS[rk(c)] === "T" ? "10" : RANKS[rk(c)]) + SYM[SUITS[st(c)]];
@@ -1546,7 +1595,7 @@ function render() {
     const k = T.max === 5 && SEAT5.includes(i) && SEAT5.includes(base) ? SEAT5[(SEAT5.indexOf(i) - SEAT5.indexOf(base) + 5) % 5] : (i - base + N) % N;
     // nine fixed spots around the rail, like the big poker apps; you're always bottom centre
     if (N === 9) { const [x, y] = (tall ? SEATS_PHONE : SEATS_WIDE)[k], ang = Math.atan2(y - 50, x - 50);
-      pos[i] = {x, y, bx: 50 + (x - 50) * (tall ? 0.58 : 0.66), by: 50 + (y - 50) * (tall ? 0.62 : 0.56), ang}; continue; }
+      pos[i] = {x, y, bx: 50 + (x - 50) * (tall ? 0.5 : 0.66), by: 50 + (y - 50) * (tall ? 0.7 : 0.56), ang}; continue; }
     const ang = (90 + k * 360 / N) * Math.PI / 180, cx = Math.cos(ang), cy = Math.sin(ang);
     pos[i] = {x: 50 + rx * cx, y: 50 + 45 * cy + (W < 720 && Math.abs(cx) > 0.9 ? 14 : 0), bx: 50 + rx * 0.64 * cx, by: 50 + 28 * cy, ang};
   }
@@ -1592,7 +1641,7 @@ function render() {
     const xp = s.bot ? null : s.pid === ctx.me ? ctx.bank && ctx.bank.xp : ctx.banks[s.pid] && ctx.banks[s.pid].xp;
     const lvl = s.bot ? 2 + Math.floor(rng(s.bot)() * 30) : xp != null ? levelOf(xp) : null;
     const nm = nameOf(s.pid);
-    html += '<div class="seat' + (isMe ? " me" : "") + (turn ? " turn" : "") + (s.folded && s.inHand ? " folded" : "") + (!s.inHand && T.phase !== "waiting" ? " out" : "") + (w ? " win" : "") +
+    html += '<div class="seat' + (isMe ? " me" : "") + (turn ? " turn" : "") + (s.folded && s.inHand ? " folded" : "") + (!s.inHand && T.phase !== "waiting" ? " out" : "") + (w ? " win" : "") + (y < 20 ? " toprow" : "") +
       '" style="left:' + x + "%;top:" + y + "%;--fx:" + fx + ";--fy:" + fy + '">' +
       '<div class="hole">' + cards + "</div>" +
       '<div class="pod" data-prof="' + esc(s.pid) + '" role="button" tabindex="0" title="See ' + esc(nm) + '\'s profile">' + (s.bot && canBot ? '<button class="kick" data-kick="' + i + '" aria-label="Remove ' + esc(s.bot) + '">×</button>' : "") +
@@ -1623,7 +1672,7 @@ function render() {
   { const box = $("seats"); marks.push(html.length);
     if (box.children.length !== N || box.dataset.n !== String(N)) { box.innerHTML = '<div class="sw"></div>'.repeat(N); box.dataset.n = String(N); }
     for (let i = 0; i < N; i++) { const part = html.slice(marks[i], marks[i + 1]), w = box.children[i]; if (w.dataset.h !== part) { w.innerHTML = part; w.dataset.h = part; } } }
-  clearDealer();
+  keepClear(tbl);
   if (charDirty) applyAvatars();
   const spot = $("spot"), ta = BETTING.includes(T.phase) && T.toAct >= 0 ? pos[T.toAct] : null;
   if (ta) { spot.style.left = ta.x + "%"; spot.style.top = (50 + (ta.y - 50) * 0.72) + "%"; spot.style.opacity = "1"; } else spot.style.opacity = "0";
