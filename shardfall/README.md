@@ -33,7 +33,7 @@ To rebuild the sound: `python3 tools/speak.py <kokoro model> <say folder> 0 1`, 
 
 ## How units move
 
-`GAIT` in `view.js` gives each unit a way of walking, and `MV` in `gfx.js` carries it out on the graphics card: jointed legs, body weight, tank tracks. Steps follow the ground actually covered, so feet do not slide. `CYC` must match the step length and ground time (`L`, `D`) in `MV`. `TRACK` repeats the track sizes from `tools/units.src.js`.
+`GAIT` in `view.js` gives each unit a way of walking, and `MV` in `gfx.js` carries it out on the graphics card: jointed legs, body weight, tank tracks. Steps follow the ground actually covered, so feet do not slide. `cyc` must match the step length and ground time (`L`, `D`) in `MV`. `TRACK` repeats the track sizes from `tools/units.src.js`.
 
 ## Rules worth knowing
 

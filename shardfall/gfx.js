@@ -27,7 +27,7 @@ if(t!=0.)TR(p,n,A,B,c,a,t);p+=o;}
 // how it walks. 1 runs, 2 strides, 3 crawls and bites, 4 runs and slashes, 5 crawls and shoots, 6 floats. iP.x: 2 pi per full step, iP.y: how much it is moving
 float gl=abs(lg.x),g=gl>.5?gl:lg.z<-.5?-lg.z:0.;
 if(g>.5){float h=abs(lg.y),m=iP.y,W=6.2831853,u=iP.x/W;bool cr=g>2.5&&g<3.5||g>4.5&&g<5.5,wk=g>1.5&&g<2.5,fl=g>5.5,ml=g>2.5&&g<4.5;
-float L=h*(cr?.55:wk?.42:.52),D=cr?.5:wk?.56:.42,c2=cos(2.*W*(u-D*.5)),md=cos(W*(u-D*.5));
+float L=h*(cr?mix(.95,.55,clamp((h-.3)/.6,0.,1.)):wk?.42:.52),D=cr?.5:wk?.56:.42,c2=cos(2.*W*(u-D*.5)),md=cos(W*(u-D*.5));
 vec3 bo=fl?vec3(0.):m*h*(cr?vec3(0.,.035*c2,0.):wk?vec3(.07*md,.035*c2-.06,0.):vec3(.025*md,-.045*c2-.075,0.));
 if(gl>.5){float ph=fract(u+(lg.x>0.?0.:.5)),s=max(0.,(ph-D)/(1.-D)),e=s*s*(3.-2.*s),f=ph<D?L*(1.-2.*ph/D):L*(2.*e-1.),l=ph<D?0.:sin(3.14159*pow(s,.8));
 if(cr){float w=clamp((h-p.y)/h,0.,1.);p.z+=f*m*w;p.y+=l*m*w*h*.34;p.x+=sign(p.x)*l*m*w*h*.08;p+=bo*(1.-w);}
