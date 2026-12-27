@@ -140,7 +140,9 @@ $("snd").addEventListener("click", () => { SND.on = !SND.on; try { localStorage.
 renderSnd();
 
 /* ---------- features borrowed from the big poker apps ---------- */
-const PHRASES = ["Nice hand", "Good game", "Well played", "Unlucky", "Wow", "Thanks", "Good luck", "Thinking…", "Your move", "nh", "lol", "Ship it!", "All in!", "gl"];
+const PHRASES = ["Nice hand", "Good game", "Well played", "Unlucky", "Wow", "Thanks", "Good luck", "Thinking…", "Your move", "nh", "lol", "Ship it!", "All in!", "gl",
+  "Hi all", "Ugh", "Sick river", "Let's go!", "Hmm…", "brb", "Back", "gg, I'm out"];
+const SAY = {nice: 0, gg: 1, wp: 2, unlucky: 3, wow: 4, thanks: 5, goodluck: 6, thinking: 7, nh: 9, lol: 10, ship: 11, allin: 12, gl: 13, hi: 14, ugh: 15, sick: 16, letsgo: 17, hmm: 18, brb: 19, back: 20, out: 21};
 const TB_SECS = 20;
 const DAILY = [1000, 1500, 2000, 2500, 3000, 4000, 5000];
 // things you can toss at another player from their profile
@@ -301,6 +303,7 @@ function handleAction(pid, a) {
       if (i < 0) { credit(T, pid, amt); break; }
       const midGame = !T.tourney && T.handNo > 0 && eligible(T).length >= 2;
       T.seats[i] = freshSeat(pid, {pub: a.pub || null, stack: amt, waitBB: midGame}); log(T, pid, "sits down with " + fmt(amt));
+      { const bs = T.seats.filter(z => z && z.bot); if (bs.length) botSay(T, bs[Math.floor(Math.random() * bs.length)], [SAY.hi, SAY.gl, SAY.goodluck], 0.5); }
       break;
     }
     case "addon": {
@@ -369,42 +372,79 @@ function say(T, pid, k) {
   for (const [p, v] of Object.entries(T.says)) if (now - v.at > 60000) delete T.says[p];
   T.says[pid] = {k, at: now}; return true;
 }
+// each bot has its own manner: how much it talks and how quickly it plays (fixed per name, so regulars feel familiar)
+const PERSONAS = new Map();
+function persona(name) {
+  if (PERSONAS.has(name)) return PERSONAS.get(name);
+  let h = 11; for (const c of String(name)) h = (h * 33 + c.charCodeAt(0)) >>> 0;
+  const st = styleOf(name).name;
+  const p = {talk: [0.3, 0.6, 1, 1, 1.4, 1.8][h % 6],                    // quiet … chatty
+    pace: st === "Rock" ? 1.3 : st === "Shark" ? 1.1 : st === "Maniac" || st === "Shover" ? 0.72 : 1,   // careful players take longer
+    brash: st === "Maniac" || st === "Shover"};
+  PERSONAS.set(name, p); return p;
+}
+// a bot says one of these, sometimes: chattier bots more often; the table hears at most two bot lines a hand, a few seconds apart
+function botSay(T, s, ks, p) {
+  if (!s || !s.bot || Math.random() >= p * persona(s.bot).talk) return false;
+  const now = Date.now(); if (!T.chatCap || T.chatCap.h !== T.handNo) T.chatCap = {h: T.handNo, n: 0, at: 0};
+  if (T.chatCap.n >= 2 || now - T.chatCap.at < 3500) return false;
+  if (!say(T, s.pid, ks[Math.floor(Math.random() * ks.length)])) return false;
+  T.chatCap.n++; T.chatCap.at = now; return true;
+}
 function tourneyBlinds(T) {
   const lvl = Math.max(0, Math.min(SPIN_LEVELS.length - 1, Math.floor((Date.now() - T.tourney.start) / (T.tourney.levelMs || SPIN_LEVEL_MS))));
   const [sb, bb] = SPIN_LEVELS[lvl];
   if (lvl !== T.tourney.level || T.bb !== bb) { T.tourney.level = lvl; T.sb = sb; T.bb = bb; if (lvl > 0) log(T, null, "Blinds go up to " + fmt(sb) + "/" + fmt(bb) + "."); }
 }
-// bots say something after a showdown now and then
+// after each hand the bots react like people: a word to the winner, a groan after a bad beat, a goodbye before leaving
 function botBanter(T) {
   if (!T.result || T.result.chat) return false;
   T.result.chat = true;
   const wins = new Set(T.result.winners.map(w => w.s)); let said = false;
+  const pick = a => a[Math.floor(Math.random() * a.length)], top = T.result.winners[0] && T.seats[T.result.winners[0].s];
+  const pot = T.result.winners.reduce((t, w) => t + (w.amt || w.won || 0), 0) || T.seats.reduce((t, z) => t + (z ? Math.max(0, (z.startStack || 0) - z.stack) : 0), 0);
   // now and then a bot that took the pot without a showdown shows what it had (a bluff, or the goods)
   for (const w of T.result.winners) { const s = T.seats[w.s]; if (s && s.bot && !w.hand && !s.shown && ctx.P && ctx.P.holes[w.s] && Math.random() < 0.18) { s.shown = ctx.P.holes[w.s]; log(T, s.pid, "shows " + s.shown.map(cardText).join(" ")); said = true; } }
-  const pick = a => a[Math.floor(Math.random() * a.length)], top = T.result.winners[0] && T.seats[T.result.winners[0].s];
-  T.seats.forEach((s, i) => {
-    if (!s || !s.bot || !s.inHand) return;
-    const lost = (s.startStack || 0) - s.stack;
+  const order = T.seats.map((s, i) => i).sort(() => Math.random() - 0.5);
+  for (const i of order) {
+    const s = T.seats[i]; if (!s || !s.bot || !s.inHand) continue;
+    const lost = (s.startStack || 0) - s.stack, won = s.stack - (s.startStack || 0);
     // a big loss puts a bot on tilt for a few hands
-    if (!wins.has(i) && lost >= Math.max(20 * T.bb, (s.startStack || 0) * 0.45)) { s.tilt = 3 + Math.floor(Math.random() * 4); if (Math.random() < 0.5) said = say(T, s.pid, pick([3, 4, 9])) || said; return; }
-    if (wins.has(i) && Math.random() < 0.3) said = say(T, s.pid, pick([11, 5, 10, 1])) || said;
-    else if (!wins.has(i) && s.shown && Math.random() < 0.35) said = say(T, s.pid, pick([9, 0, 3, 4])) || said;
-  });
+    if (!wins.has(i) && lost >= Math.max(20 * T.bb, (s.startStack || 0) * 0.45)) {
+      s.tilt = 3 + Math.floor(Math.random() * 4);
+      said = botSay(T, s, T.board.length === 5 && s.shown ? [SAY.sick, SAY.ugh, SAY.unlucky] : [SAY.ugh, SAY.wow, SAY.unlucky], 0.6) || said; continue;
+    }
+    if (wins.has(i)) {
+      said = botSay(T, s, won >= 25 * T.bb ? (persona(s.bot).brash ? [SAY.ship, SAY.letsgo, SAY.lol] : [SAY.letsgo, SAY.ship, SAY.thanks]) : [SAY.thanks, SAY.ship, SAY.gg], won >= 25 * T.bb ? 0.45 : 0.18) || said;
+      // up a lot: sometimes takes the money and runs
+      if (!T.tourney && T.autoBots !== false && s.stack >= botBuy(T) * 2.2 && Math.random() < 0.3) { s.goNext = true; botSay(T, s, [SAY.out, SAY.gg], 3) || said; }
+    } else if (s.shown) said = botSay(T, s, [SAY.nh, SAY.nice, SAY.wp], 0.3) || said;
+  }
+  // a person who wins a big pot gets a word from the table
+  if (top && !top.bot && pot >= 15 * T.bb) {
+    const pool = T.seats.filter(o => o && o.bot && o.inHand); if (pool.length) said = botSay(T, pick(pool), [SAY.nh, SAY.nice, SAY.wp, SAY.wow], 0.55) || said;
+  }
   // now and then someone tosses something at the winner: a beer or a rose, or a tomato from a sore loser
   if (top && Math.random() < 0.14) {
     const pool = T.seats.filter(o => o && o.bot && o !== top), who = pool.length && pick(pool);
     if (who) { const sore = who.inHand && !wins.has(T.seats.indexOf(who)); T.throws = T.throws || {}; T.throws[who.pid] = {to: top.pid, k: sore ? 2 : pick([0, 1, 4]), at: Date.now()}; said = true; }
   }
+  // cash tables: someone may decide this was their last hand and say goodbye (they leave before the next deal)
+  if (!T.tourney && T.autoBots !== false && !T.seats.some(z => z && z.goNext)) {
+    const filled = T.seats.filter(Boolean), over = filled.length > (T.botTarget || 5);
+    const leaver = filled.length > 2 && T.seats.find(z => z && z.bot && !z.away && Math.random() < (over ? 0.3 : 0.05));
+    if (leaver) { leaver.goNext = true; said = botSay(T, leaver, [SAY.out, SAY.gg, SAY.thanks], 2.5) || said; }
+  }
   return said;
 }
 
-/* bots drift in and out between hands so tables feel lived in */
 function addBot(T, i) {
   const used = new Set(T.seats.filter(x => x && x.bot).map(x => x.bot));
   const pool = BOTS.filter(n => !used.has(n)); const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : "Bot";
   const midGame = !T.tourney && T.handNo > 0 && eligible(T).length >= 2;
   T.seats[i] = freshSeat("bot:" + name + ":" + Date.now().toString(36), {bot: name, stack: botBuy(T), waitBB: midGame});
   log(T, T.seats[i].pid, "joins the table");
+  botSay(T, T.seats[i], [SAY.hi, SAY.gl, SAY.goodluck], 0.4);
 }
 function autoBots(T, needCompany) {
   if (T.autoBots === false) return false;
@@ -416,9 +456,14 @@ function autoBots(T, needCompany) {
     addBot(T, free[Math.floor(Math.random() * free.length)]); return true;
   }
   let changed = false;
-  // at most one departure and one arrival per hand
-  const over = filled.length > T.botTarget;
-  const leaver = bots.find(() => Math.random() < (over ? 0.35 : 0.06));
+  // short breaks: a bot steps away for a few hands ("brb"), then comes back and waits for the big blind like anyone else
+  for (const b of bots) if (b.away > 0 && --b.away === 0) { b.sitOut = false; b.waitBB = true; botSay(T, b, [SAY.back], 1.5); log(T, b.pid, "is back"); changed = true; }
+  if (!T.tourney && eligible(T).length >= 4 && Math.random() < 0.035) {
+    const b = bots.find(z => !z.away && !z.goNext && !z.inHand && z.stack > 0) || bots.find(z => !z.away && !z.goNext && z.stack > 0);
+    if (b) { b.sitOut = true; b.away = 2 + Math.floor(Math.random() * 3); botSay(T, b, [SAY.brb], 2); log(T, b.pid, "sits out for a moment"); changed = true; }
+  }
+  // at most one departure and one arrival per hand (whoever said goodbye goes first)
+  const leaver = bots.find(z => z.goNext);
   if (leaver && filled.length > 2) {
     const i = T.seats.indexOf(leaver); T.seats[i] = null; log(T, leaver.pid, "cashes out and leaves"); changed = true;
   } else if (filled.length < T.botTarget && free.length > 2 && Math.random() < 0.55) {
@@ -459,9 +504,14 @@ function hostTick() {
       const hard = plan[0] === "allin" || (plan[0] === "call" && toCall >= s.stack * 0.3) || (plan[0] === "raise" && plan[1] - s.bet >= s.stack * 0.4) || (plan[0] === "fold" && toCall >= s.stack * 0.3);
       const easy = !hard && (plan[0] === "check" || (plan[0] === "fold" && toCall <= T.bb * 2));
       let wait = peopleIn ? (hard ? 1000 + r * 1700 : easy ? 280 + r * 450 : 450 + r * 700) + (fresh ? 250 : 0) : 140 + Math.random() * 180;
+      if (peopleIn) {
+        const pe = persona(s.bot); wait *= pe.pace * ((s.tilt || 0) > 0 ? 0.7 : 1);     // careful players take longer; tilted ones speed up
+        if (!hard && Math.random() < 0.12) wait = 180 + Math.random() * 160;            // a snap check or fold, like someone acting in advance
+        if (hard && wait > 1500) botSay(T, s, [SAY.hmm, SAY.thinking], 0.15);           // talks it over in a big spot
+      }
       // a tough spot sometimes gets the time bank, like a real player thinking it over
       if (peopleIn && hard && Math.random() < 0.05 && (s.tb ?? 3) > 0 && turnMs(T) > 10000) { s.tb = (s.tb ?? 3) - 1; T.turnStart += TB_SECS * 1000; log(T, s.pid, "uses the time bank (+" + TB_SECS + "s)"); wait += 2000 + r * 2500; pushT(); }
-      if (plan[0] === "allin" && peopleIn && Math.random() < 0.15) say(T, s.pid, 12);
+      if (plan[0] === "allin" && peopleIn) botSay(T, s, persona(s.bot).brash ? [SAY.allin, SAY.ship, SAY.lol] : [SAY.allin], 0.18);
       ctx.botKey = key; ctx.botPlan = plan; ctx.botDue = now + Math.max(150, Math.min(wait, T.turnStart + turnMs(T) - now - 1200)); return;
     }
     if (now < ctx.botDue) return;
