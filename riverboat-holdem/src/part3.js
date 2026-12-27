@@ -271,6 +271,7 @@ async function startHand() {
   log(T, null, "#Hand " + T.handNo);
   put(T.seats[sbI], T.sb); log(T, T.seats[sbI].pid, "posts small blind " + fmt(T.seats[sbI].bet));
   put(T.seats[bbI], T.bb); log(T, T.seats[bbI].pid, "posts big blind " + fmt(T.seats[bbI].bet)); T.lastBB = bbI; T.lastBBpid = T.seats[bbI].pid;
+  T.blinds = {h: T.handNo, sb: sbI, bb: bbI};   // shown as SB / BB tags on those seats
   for (const i of el) { const z = T.seats[i];
     if (z.postNow && i !== sbI && i !== bbI) { put(z, T.bb); log(T, z.pid, "posts the big blind to play now"); }
     else if (z.postNow && i === sbI && T.bb > T.sb) { put(z, T.bb - T.sb); log(T, z.pid, "posts the rest of the big blind to play now"); }
@@ -503,6 +504,7 @@ function sanT(T) {
   if (!T || typeof T !== "object") return T; const n = v => Number.isFinite(+v) ? +v : 0;
   for (const k of ["handNo", "max"]) if (k in T) T[k] = n(T[k]);
   if (Array.isArray(T.eq)) T.eq = T.eq.map(v => v == null ? v : n(v));
+  if (T.blinds && typeof T.blinds === "object") T.blinds = {h: n(T.blinds.h), sb: n(T.blinds.sb), bb: n(T.blinds.bb)}; else delete T.blinds;
   if (Array.isArray(T.seats)) T.seats.forEach(s => { if (s && typeof s === "object") for (const k of ["stack", "bet", "contrib"]) if (k in s) s[k] = n(s[k]); });
   const t = T.tourney; if (t && typeof t === "object") { for (const k of ["mult", "size", "level", "buyIn", "prize", "start", "levelMs"]) if (k in t) t[k] = n(t[k]); if (Array.isArray(t.pays)) t.pays = t.pays.map(n); }
   return T;
@@ -1051,6 +1053,11 @@ async function switchTable(id) {
 }
 
 /* ---------- rendering helpers ---------- */
+// SB / BB tag on the seats that posted this hand's blinds
+function blindTag(T, i) {
+  const b = T.blinds; if (!b || b.h !== T.handNo || T.phase === "waiting") return "";
+  return b.sb === i ? '<span class="blind sb" title="Small blind">SB</span>' : b.bb === i ? '<span class="blind bb" title="Big blind">BB</span>' : "";
+}
 // After each render: size the board so no seat covers it, then move bet chips and the dealer button
 // to the nearest free spot so nothing sits on a seat, a card, the pot or the table message.
 const fitKey = {k: ""};
@@ -1644,7 +1651,7 @@ function render() {
     html += '<div class="seat' + (isMe ? " me" : "") + (turn ? " turn" : "") + (s.folded && s.inHand ? " folded" : "") + (!s.inHand && T.phase !== "waiting" ? " out" : "") + (w ? " win" : "") + (y < 20 ? " toprow" : "") +
       '" style="left:' + x + "%;top:" + y + "%;--fx:" + fx + ";--fy:" + fy + '">' +
       '<div class="hole">' + cards + "</div>" +
-      '<div class="pod" data-prof="' + esc(s.pid) + '" role="button" tabindex="0" title="See ' + esc(nm) + '\'s profile">' + (s.bot && canBot ? '<button class="kick" data-kick="' + i + '" aria-label="Remove ' + esc(s.bot) + '">×</button>' : "") +
+      '<div class="pod" data-prof="' + esc(s.pid) + '" role="button" tabindex="0" title="See ' + esc(nm) + '\'s profile">' + blindTag(T, i) + (s.bot && canBot ? '<button class="kick" data-kick="' + i + '" aria-label="Remove ' + esc(s.bot) + '">×</button>' : "") +
       (ensureChar(s.pid), "") + '<div class="av pic' + (isMe && canPicture() ? " mine" : "") + '" data-av="' + avKey(s.pid) + '" style="--h:' + hueOf(s.pid) + '"' + (turn ? " data-timer" : "") +
         (isMe && canPicture() ? ' role="button" tabindex="0" title="Change your picture"' : "") + ">" + esc((nm[0] || "?").toUpperCase()) + "</div>" +
       '<div class="pinfo"><div class="who">' + esc(nm) + (s.bot ? '<span class="tag">BOT</span>' : "") + "</div>" +

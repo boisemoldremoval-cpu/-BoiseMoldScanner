@@ -720,6 +720,12 @@ body.at-table .lower{display:none}
   #table.crowd .center .card,#table.crowd .center .slot{--cw:62px}
 }
 .dealer{z-index:4}
+/* small blind / big blind tags, hung on the bottom edge of the player's seat */
+.pod .blind{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);z-index:3;font-family:var(--f-ui);font-weight:800;font-size:10.5px;letter-spacing:.08em;line-height:1;
+  padding:3px 7px 2px;border-radius:999px;pointer-events:none;box-shadow:0 2px 4px #000a, inset 0 1px 0 #ffffff55}
+.pod .blind.sb{background:linear-gradient(180deg,#e9eef5,#9aa7b8);color:#1d2430;border:1px solid #f4f7fb}
+.pod .blind.bb{background:linear-gradient(180deg,#f3d27a,#c08a2e);color:#2a1a05;border:1px solid #ffe7a6}
+.seat.me .pod .blind{bottom:auto;top:-9px;left:auto;right:18px;transform:none}
 #seats .bet{z-index:3}
 /* top-row players: action label over their face-down cards so it never covers the table info line */
 .seat.toprow .bubble{bottom:auto;top:2px;z-index:4}
