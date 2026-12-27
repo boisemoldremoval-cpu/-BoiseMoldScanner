@@ -7858,10 +7858,10 @@ const STYLES = {
 // =====================================================================
 const WEAPONS = {
   fists: { name: 'Unarmed', melee: true, rate: .42, dmg: .8, range: 2.3 },
-  pk9: { name: 'PK-9 Silenced', mag: 7, ammo: '9mm', rate: .2, dmg: 1, spread: .004, silenced: true, sound: 'silenced', reload: 1.1, kick: .05 },
-  rattler: { name: 'Rattler SMG', mag: 32, ammo: '9mm', rate: .072, dmg: .55, spread: .03, auto: true, sound: 'smg', reload: 1.3, kick: .03 },
-  ks7: { name: 'KS-7 Rifle', mag: 30, ammo: 'rifle', rate: .11, dmg: 1, spread: .012, auto: true, sound: 'rifle', reload: 1.5, kick: .045 },
-  krait: { name: 'Krait .50', mag: 6, ammo: 'magnum', rate: .48, dmg: 4, spread: .002, sound: 'magnum', reload: 1.6, kick: .16 },
+  pk9: { name: 'PK-9 Silenced', mag: 7, ammo: '9mm', rate: .2, dmg: 1, spread: .004, silenced: true, sound: 'silenced', reload: 1.1, kick: .05, falloff: 22 },
+  rattler: { name: 'Rattler SMG', mag: 32, ammo: '9mm', rate: .072, dmg: .55, spread: .03, auto: true, sound: 'smg', reload: 1.3, kick: .03, falloff: 18 },
+  ks7: { name: 'KS-7 Rifle', mag: 30, ammo: 'rifle', rate: .11, dmg: 1, spread: .012, auto: true, sound: 'rifle', reload: 1.5, kick: .045, falloff: 45 },
+  krait: { name: 'Krait .50', mag: 6, ammo: 'magnum', rate: .48, dmg: 4, spread: .002, sound: 'magnum', reload: 1.6, kick: .16, falloff: 32 },
   grenade: { name: 'Frag Grenades', thrown: true, ammo: 'grenade', rate: .9 },
 };
 const WORDER = ['fists', 'pk9', 'rattler', 'ks7', 'krait', 'grenade'];
@@ -8679,7 +8679,7 @@ function buildRig(st, v) {
   const B = BODY(slim);
   const mil = st.hat === 'mil', MP = mil ? milPal(st) : null;
   let skin = lam(AR.skinCol != null ? AR.skinCol : st.skin, null, { rough: .75 }), shirt = lam(AR.shirtCol != null ? AR.shirtCol : st.shirt), pants = lam(AR.pantsCol != null ? AR.pantsCol : st.pants), boots = lam(st.boots, null, { rough: .45 });
-  if (mil) { shirt = pants = MP.camo; boots = lam(MP.boots, null, { rough: .6 }); }
+  if (mil) { shirt = pants = MP.camo; boots = milMat(MP.boots, 'polymer', .6); }
   const N = AR.n, wm = (key, segs, W, H) => lam(0xffffff, wrapTex(key, segs, W, H), { bump: 0, rough: .88, nrm: .55 });
   const armImg = !mil && N && artImg(N.p + 'arm'), legImg = !mil && N && artImg(N.p + 'leg');
   const ARMY = { upper: [0, .5], fore: [.5, .95] }, LEGY = { thigh: [0, .45], shin: [.45, .87], boot: [.86, 1], hip: [0, .2] };
@@ -8745,7 +8745,7 @@ function buildRig(st, v) {
   const shX = slim ? .168 : .188;
   const armL = new THREE.Group(); armL.position.set(-shX, .45, 0); upper.add(armL);
   const armR = new THREE.Group(); armR.position.set(shX, .45, 0); upper.add(armR);
-  const fores = [], handM = mil ? lam(MP.glove, null, { rough: .8 }) : skin;
+  const fores = [], handM = mil ? milMat(MP.glove, 'glove', .8) : skin;
   [armL, armR].forEach((a, i) => {
     mk(B.upperArm, armM('upper'), a, 0, -.14, 0, 'limb');
     { const el = mk(new THREE.SphereGeometry(.05, HQ ? 12 : 8, HQ ? 8 : 6), armM('upper'), a, 0, -.29, 0, 'limb'); el.scale.set(slim ? .9 : 1, 1, 1); }
@@ -9143,16 +9143,17 @@ function cycleWeapon(dir) {
 }
 function startReload() {
   const p = G.player, w = WEAPONS[p.weapon]; if (!w.mag || p.reload > 0) return;
-  if (p.mag[p.weapon] >= w.mag || p.ammo[w.ammo] <= 0) return;
-  p.reload = w.reload; p.reloadDur = w.reload; sfx('reload');
+  if (p.mag[p.weapon] >= w.mag + (modernOn() && p.mag[p.weapon] > 0 ? 1 : 0) || p.ammo[w.ammo] <= 0) return;
+  const tac = modernOn() && p.mag[p.weapon] > 0; p.tacReload = tac;
+  p.reload = p.reloadDur = w.reload * (modernOn() ? (tac ? .85 : 1.15) : 1); sfx('reload');
 }
 function finishReload() {
-  const p = G.player, w = WEAPONS[p.weapon]; const need = w.mag - p.mag[p.weapon]; const n = Math.min(need, p.ammo[w.ammo]);
+  const p = G.player, w = WEAPONS[p.weapon]; const need = w.mag + (p.tacReload ? 1 : 0) - p.mag[p.weapon]; const n = Math.min(need, p.ammo[w.ammo]);
   p.mag[p.weapon] += n; p.ammo[w.ammo] -= n;
 }
 function aimDir() {
   const p = G.player;
-  if (p.aim) { raycaster.setFromCamera({ x: p.rx, y: p.ry }, camera); return raycaster.ray.direction.clone(); }
+  if (p.aim) { raycaster.setFromCamera({ x: p.rx + (p.swX || 0), y: p.ry + (p.swY || 0) }, camera); return raycaster.ray.direction.clone(); }
   return new V3(0, 0, -1).applyQuaternion(camera.quaternion);
 }
 function playerFire() {
@@ -9232,7 +9233,7 @@ function shoot(o, d, dmg, src, pierce, tracerFrom) {
   let consumed = false;
   for (const h of hits) {
     const ud = h.object.userData;
-    if (ud.actor) { if (ud.actor.dead) continue; hitActor(ud.actor, ud.zone, dmg, d, h.point, src); consumed = !pierce; }
+    if (ud.actor) { if (ud.actor.dead) continue; const fr = src === 'player' && modernOn() && G.player && WEAPONS[G.player.weapon].falloff; hitActor(ud.actor, ud.zone, fr ? dmg * clamp(1 - (h.distance - fr) / (fr * 2), .6, 1) : dmg, d, h.point, src); consumed = !pierce; }
     else if (ud.shoot) { damageShootable(ud.shoot, dmg, h.point, src); burst(h.point, 0xffd070, 4, 4, 9, .3); flip(h.point, 'fx_sparks_0', 3, .8, .25, true); consumed = true; }
     if (consumed) return true;
   }
@@ -9826,31 +9827,31 @@ if (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window) setupTo
 // =====================================================================
 //  3D first-person weapons: Quaternius "Ultimate Gun Pack" models (CC0) held in modelled hands
 // =====================================================================
-const GUNCOL = { Black: [0x161719, .2, .5], Metal: [0x34363a, .85, .34], LightMetal: [0x6e7278, .9, .28], DarkMetal: [0x222325, .8, .4], Grey: [0x2e3134, .6, .48], Wood: [0x4f493e, 0, .8], DarkWood: [0x3d3830, 0, .82] };
-const GUNCOL_OVR = { krait: { LightMetal: [0xa4a9b0, .7, .3], Metal: [0x7d8288, .7, .34] } };
+const GUNCOL = { Black: [0x161719, .2, .5], Metal: [0x34363a, .85, .5], LightMetal: [0x55595e, .9, .46], DarkMetal: [0x222325, .8, .4], Grey: [0x2e3134, .6, .48], Wood: [0x4f493e, 0, .8], DarkWood: [0x3d3830, 0, .82] };
+const GUNCOL_OVR = { krait: { LightMetal: [0x8c9096, .6, .32], Metal: [0x6c7076, .6, .36] } };
 const FP_SKIN = 0x8d6352, FP_GLOVE = 0x2f2c28, FP_KNUCKLE = 0x1d1c1a, FP_CUFF = 0x26241f;
-const fpCamo = () => { const t = camoTex('camo_player', MILP.player.cols); return HQ ? new THREE.MeshStandardMaterial({ map: t, roughness: .95, metalness: 0, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }); };
+const fpCamo = () => { const t = camoTex('camo_player', MILP.player.cols); return HQ ? addDetail(new THREE.MeshStandardMaterial({ map: t, roughness: .95, metalness: 0, side: THREE.DoubleSide }), 'fabric') : new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }); };
 const fp3dOn = () => !!(ART.guns && save.opts.fpStyle !== 'art');
 function gunGeo(d) {
   const bin = s => { const r = atob(s), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u.buffer; };
   const pi = new Int16Array(bin(d.p)), ni = new Int8Array(bin(d.n)), P = new Float32Array(pi.length), N = new Float32Array(ni.length);
   for (let i = 0; i < pi.length; i++) P[i] = pi[i] / 20000;
   for (let i = 0; i < ni.length; i++) N[i] = ni[i] / 127;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return creaseNormals(g);
 }
 function gunMat(id, name) {
   const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5];
   const m = HQ ? new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough }) : new THREE.MeshLambertMaterial({ color: c });
-  m.userData.metal = metal; return m;
+  m.userData.metal = metal; if (HQ) addDetail(m, name === 'Black' || /Wood/.test(name) ? 'polymer' : 'metal'); return m;
 }
-function fpMat(c, rough) {
+function fpMat(c, rough, kind) {
   if (!HQ) return new THREE.MeshLambertMaterial({ color: c });
-  return new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0 });
+  return addDetail(new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0 }), kind || 'fabric');
 }
 // A hand: wrist at the origin, fingers along +y, index finger on the -x side.
 // ps = palm side: the palm faces -z for ps = 1 and +z for ps = -1; fingers curl towards the palm.
 function fpHand(ps) {
-  const h = new THREE.Group(), skin = fpMat(FP_GLOVE, .78), sg = HQ ? 12 : 6;
+  const h = new THREE.Group(), skin = fpMat(FP_GLOVE, .78, 'glove'), sg = HQ ? 12 : 6;
   const palm = new THREE.Mesh(HQ ? rbox(.08, .094, .028, .011, 3) : new THREE.BoxGeometry(.08, .094, .028), skin); palm.position.set(0, .05, 0); h.add(palm);
   const heel = new THREE.Mesh(new THREE.SphereGeometry(.03, sg, sg / 2), skin); heel.scale.set(1.25, .9, .6); heel.position.set(.004, .02, -ps * .004); h.add(heel);
   const F = [[-.0285, [.044, .026, .021], .0094], [-.0095, [.048, .029, .022], .0097], [.0095, [.045, .027, .021], .0092], [.0275, [.036, .021, .018], .0082]];
@@ -9874,7 +9875,7 @@ function fpHand(ps) {
   h.userData.thumb = [t0, t1, t2]; h.userData.ps = ps;
   // forearm, shirt cuff and jacket sleeve run back from the wrist (aimed per weapon)
   const fa = new THREE.Group(); h.add(fa); h.userData.fa = fa;
-  const kp = new THREE.Mesh(milBox(.078, .024, .014), fpMat(FP_KNUCKLE, .6)); kp.position.set(0, .084, ps * .018); h.add(kp);   // knuckle guard
+  const kp = new THREE.Mesh(milBox(.078, .024, .014), fpMat(FP_KNUCKLE, .6, 'polymer')); kp.position.set(0, .084, ps * .018); h.add(kp);   // knuckle guard
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(.024, .034, .2, sg), fpCamo()); arm.position.y = -.09; arm.scale.set(1.22, 1, .86); fa.add(arm);
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(.036, .037, .05, sg, 1, true), fpMat(FP_CUFF, .8)); cuff.position.y = -.075; cuff.material.side = THREE.DoubleSide; fa.add(cuff);
   const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.043, .056, .55, sg, 1, true), fpCamo()); sleeve.position.y = -.37; sleeve.material.side = THREE.DoubleSide; fa.add(sleeve);
@@ -9952,7 +9953,7 @@ function buildVM3(id) {
 function vmEnv(root) {
   if (!HQ) return;
   root.traverse(o => { if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material.userData.metal == null) return; const m = o.material, mt = m.userData.metal;
-    if (G.envMap) { m.envMap = G.envMap; m.envMapIntensity = .55; if (mt != null) m.metalness = mt; }
+    if (G.envMap && G.mission && G.mission.theme !== 'lab') { m.envMap = G.envMap; m.envMapIntensity = Math.min(.55, (G.envK || .2) * 2); if (mt != null) m.metalness = mt; }
     else { m.envMap = null; if (mt != null) m.metalness = Math.min(mt, .35); }
     m.needsUpdate = true; });
 }
@@ -9974,7 +9975,7 @@ function updateVM3(dt) {
   const mv = Math.min(1, p.speedNow / 5) * (1 - s.aimK * .75), ph = p.walkPhase || 0, br = Math.sin(performance.now() / 1000 * 1.6) * .0025 * (1 - s.aimK * .8);
   // hip and aimed positions; aimed puts the sights on the free-aim reticle
   const tf = Math.tan(vCam.fov * Math.PI / 360), az = ud.adsZ || -.27;
-  const ax = p.rx * -az * tf * vCam.aspect, ay = p.ry * -az * tf - (ud.sightY || 0);
+  const ax = (p.rx + (p.swX || 0)) * -az * tf * vCam.aspect, ay = (p.ry + (p.swY || 0)) * -az * tf - (ud.sightY || 0);
   let x = lerp(ud.hip[0], ax, s.aimK), y = lerp(ud.hip[1], ay, s.aimK), z = lerp(ud.hip[2], az, s.aimK);
   x += Math.cos(ph) * .011 * mv + s.sx + s.x * .02; y += -Math.abs(Math.sin(ph)) * .012 * mv + br + s.sy;
   z += s.z * .03;
@@ -10016,6 +10017,76 @@ function updateVM3(dt) {
 }
 
 // =====================================================================
+//  Surface detail for Enhanced mode: scratches and edge wear on metal,
+//  stippling on polymer, weave on fabric (object-space noise, no UVs needed)
+// =====================================================================
+const DETAIL = { metal: [0, 1.0], polymer: [1, 1.0], fabric: [2, 1.0], glove: [3, 1.0] };
+function addDetail(m, kind, amt = 1) {
+  if (!HQ || !m || !m.isMeshStandardMaterial || m.userData.detail) return m; m.userData.detail = kind;
+  const dk = DETAIL[kind][0];
+  m.onBeforeCompile = sh => {
+    sh.uniforms.dKind = { value: dk }; sh.uniforms.dAmt = { value: amt };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vOP; uniform int dKind; uniform float dAmt;
+float dh3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float dvn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(dh3(i), dh3(i + vec3(1, 0, 0)), f.x), mix(dh3(i + vec3(0, 1, 0)), dh3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(dh3(i + vec3(0, 0, 1)), dh3(i + vec3(1, 0, 1)), f.x), mix(dh3(i + vec3(0, 1, 1)), dh3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+vec3 dBumpN(vec3 sp, vec3 n, float h, float s) {
+#if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
+  vec3 sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1);
+  vec2 dh = vec2(dFdx(h), dFdy(h)) * s; return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
+#else
+  return n;
+#endif
+}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+  float dH = 0., dR = 0., dA = 0.;
+  if (dKind == 0) {          // metal: fine directional scratches + worn patches
+    float sc = dvn(vOP * vec3(900., 60., 60.)) * dvn(vOP * vec3(60., 900., 60.) + 7.);
+    float scr = smoothstep(.55, .8, sc), wear = smoothstep(.55, .75, dvn(vOP * 34.)), blot = dvn(vOP * 90.);
+    dH = blot * .3 + scr * .4; dR = (blot - .5) * .22 - scr * .25 - wear * .12; dA = scr * .22 + wear * .08 + (blot - .5) * .06;
+  } else if (dKind == 1) {   // polymer: stippled grip texture
+    float st = dvn(vOP * 900.), b = dvn(vOP * 120.);
+    dH = st; dR = (st - .5) * .12 + (b - .5) * .08; dA = (b - .5) * .06 - st * .02;
+  } else {                   // fabric / glove: woven threads
+    float f = dKind == 3 ? 1400. : 900.;
+    float wv = abs(sin(vOP.x * f + sin(vOP.y * f * .5) * .6)) * abs(sin(vOP.y * f + vOP.z * f * .7));
+    float nz = dvn(vOP * 160.);
+    dH = wv * .6 + nz * .4; dR = (nz - .5) * .1; dA = (wv - .5) * .04 + (nz - .5) * .1;
+  }
+  diffuseColor.rgb *= 1. + dA * dAmt;`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + dR * dAmt, .05, 1.);')
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = dBumpN(-vViewPosition, normal, dH, (dKind == 0 ? .00004 : dKind == 1 ? .00006 : dKind == 3 ? .00007 : .0001) * dAmt);');
+  };
+  m.customProgramCacheKey = () => 'detail';
+  m.needsUpdate = true; return m;
+}
+// a material of our own (never the shared lam() cache) so the detail shader stays on what it's meant for
+const MILM = {};
+function milMat(c, kind, rough = .9, map = null, metal = 0) {
+  const k = (HQ ? 'h' : 'l') + c + kind + rough + (map ? map.uuid : '') + metal;
+  if (MILM[k]) return MILM[k];
+  const m = HQ ? addDetail(new THREE.MeshStandardMaterial({ color: c, map, roughness: rough, metalness: metal }), kind) : lam(c, map, { rough, metal });
+  return MILM[k] = m;
+}
+// smooth shading across shallow angles, sharp across real edges (non-indexed triangle soup)
+function creaseNormals(g, deg = 38) {
+  const P = g.attributes.position.array, n = P.length / 9, fn = new Float32Array(n * 3), cos = Math.cos(deg * Math.PI / 180);
+  const a = new V3(), b = new V3(), c = new V3();
+  for (let i = 0; i < n; i++) { a.fromArray(P, i * 9); b.fromArray(P, i * 9 + 3); c.fromArray(P, i * 9 + 6); const nn = b.sub(a).cross(c.sub(a)); const l = nn.length() || 1; fn[i * 3] = nn.x / l; fn[i * 3 + 1] = nn.y / l; fn[i * 3 + 2] = nn.z / l; }
+  const map = new Map(), key = j => Math.round(P[j] * 5000) + ',' + Math.round(P[j + 1] * 5000) + ',' + Math.round(P[j + 2] * 5000);
+  for (let v = 0; v < n * 3; v++) { const k = key(v * 3); let l = map.get(k); if (!l) map.set(k, l = []); l.push(v); }
+  const N = new Float32Array(P.length);
+  for (const l of map.values()) for (const v of l) {
+    const f = (v / 3) | 0; let x = 0, y = 0, z = 0;
+    for (const u of l) { const g2 = (u / 3) | 0; const d = fn[f * 3] * fn[g2 * 3] + fn[f * 3 + 1] * fn[g2 * 3 + 1] + fn[f * 3 + 2] * fn[g2 * 3 + 2]; if (d >= cos) { x += fn[g2 * 3]; y += fn[g2 * 3 + 1]; z += fn[g2 * 3 + 2]; } }
+    const L = Math.hypot(x, y, z) || 1; N[v * 3] = x / L; N[v * 3 + 1] = y / L; N[v * 3 + 2] = z / L;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return g;
+}
+// =====================================================================
 //  Modern military look: camo, plate carriers, helmets, gloves, optics
 // =====================================================================
 const MILP = {
@@ -10045,12 +10116,12 @@ function camoTex(key, cols) {
 }
 function milPal(st) {
   const k = st && st.id === 'trooper' ? 'ops' : !st ? 'player' : G.theme === THEMES.lab ? 'lab' : G.theme === THEMES.bunker ? 'bunker' : 'dam';
-  const P = MILP[k]; return Object.assign({ key: k, camo: lam(0xffffff, camoTex('camo_' + k, P.cols), { rough: .93 }) }, P);
+  const P = MILP[k]; return Object.assign({ key: k, camo: milMat(0xffffff, 'fabric', .93, camoTex('camo_' + k, P.cols)) }, P);
 }
 const milBox = (W, H, D) => HQ ? rbox(W, H, D, Math.min(W, H, D) * .3, 2) : new THREE.BoxGeometry(W, H, D);
 // helmet with high-cut sides, rails, night-vision mount, headset and counterweight
 function milHelmet(hat, mk, MP, v) {
-  const sg = HQ ? 22 : 10, hc = lam(MP.helmet, null, { rough: .82 }), dk = lam(0x1b1c1d, null, { rough: .6, metal: .2 }), gm = lam(MP.gear, null, { rough: .9 });
+  const sg = HQ ? 22 : 10, hc = milMat(MP.helmet, 'polymer', .82), dk = milMat(0x1b1c1d, 'polymer', .6), gm = milMat(MP.gear, 'fabric', .9);
   hat.position.y = .078; hat.scale.setScalar(1.04);
   const sh = mk(new THREE.SphereGeometry(.124, sg, HQ ? 12 : 6, 0, Math.PI * 2, 0, Math.PI * .56), hc, hat, 0, .012, -.006, 'hat'); sh.scale.set(1.02, 1.0, 1.12);
   mk(new THREE.TorusGeometry(.121, .006, 4, sg), hc, hat, 0, -.01, -.006, 'hat').rotation.x = Math.PI / 2;   // rim
@@ -10063,11 +10134,11 @@ function milHelmet(hat, mk, MP, v) {
 }
 // face covering: balaclava over the lower face
 function milMask(head, mk, MP) {
-  const m = lam(MP.mask, null, { rough: .95 });
-  const sk = mk(new THREE.CylinderGeometry(.112, .1, .12, HQ ? 18 : 10, 1, true, -1.95, 3.9), m, head, 0, -.058, -.004, 'head'); sk.scale.z = 1.08; sk.material = m.clone(); sk.material.side = THREE.DoubleSide;
+  const m = milMat(MP.mask, 'fabric', .951); m.side = THREE.DoubleSide;
+  const sk = mk(new THREE.CylinderGeometry(.112, .1, .12, HQ ? 18 : 10, 1, true, -1.95, 3.9), m, head, 0, -.058, -.004, 'head'); sk.scale.z = 1.08;
 }
 function milGear(rig, mk, MP, B, v) {
-  const P = rig.parts, gm = lam(MP.gear, null, { rough: .9 }), dk = lam(0x1a1b1c, null, { rough: .75 });
+  const P = rig.parts, gm = milMat(MP.gear, 'fabric', .9), dk = milMat(0x1a1b1c, 'polymer', .75);
   B.torso.computeBoundingBox(); const bb = B.torso.boundingBox, w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, zf = bb.max.z, zb = bb.min.z, d = zf - zb;
   const cy = .25 + bb.min.y + h * .62;
   mk(milBox(w * .74, h * .5, .045), gm, P.upper, 0, cy, zf + .01, 'body');                                       // front plate
@@ -10125,7 +10196,7 @@ function gunMesh(id, M, opts = {}) {
 }
 // enemy weapons from the same models (enemy gun space has the barrel along +z)
 const EGM = {};
-function enemyGunMat(id, name) { const k = (HQ ? 'h' : 'l') + id + name; if (!EGM[k]) { const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5]; EGM[k] = lam(c, null, { metal: Math.min(metal, .6), rough }); } return EGM[k]; }
+function enemyGunMat(id, name) { const k = (HQ ? 'h' : 'l') + id + name; if (!EGM[k]) { const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5]; EGM[k] = milMat(c, name === 'Black' || /Wood/.test(name) ? 'polymer' : 'metal', rough, null, Math.min(metal, .6)); } return EGM[k]; }
 function gunModel3(type) {
   const id = type === 'pistol' ? 'pk9' : type, D = ART.guns[id]; if (!D) return null;
   const o = new THREE.Group(), r = gunMesh(id, n => enemyGunMat(id, n), { noSilencer: true, cache: true }); r.g.rotation.y = Math.PI; o.add(r.g);
@@ -10536,6 +10607,7 @@ function updatePlayer(dt) {
   const wantSprint = M && mf > .55 && !p.aim && !p.crouch && !mouseDown && !touch.fire && (p.meleeT || 0) <= 0 && (keys.ShiftLeft || keys.ShiftRight || (touch.mz > .88 && Math.abs(touch.mx) < .45));
   p.sprintK = lerp(p.sprintK || 0, wantSprint ? 1 : 0, Math.min(1, dt * (wantSprint ? 6 : 12)));
   p.meleeT = Math.max(0, (p.meleeT || 0) - dt); p.meleeCD = Math.max(0, (p.meleeCD || 0) - dt);
+  { const t = G.time, A = M && p.aim ? (p.crouch ? .0028 : .0055) * (1 + Math.min(1, p.speedNow / 3)) : 0; p.swX = lerp(p.swX || 0, Math.sin(t * .9) * A + Math.sin(t * 2.3) * A * .3, Math.min(1, dt * 4)); p.swY = lerp(p.swY || 0, Math.sin(t * 1.8) * A * .7 + Math.cos(t * .7) * A * .25, Math.min(1, dt * 4)); }
   if (p.slideT > 0) { p.slideT -= dt; p.crouch = true; }
   const crouch = p.crouch && !(p.slideT > 0);
   const len = Math.hypot(mf, ms); if (len > 1) { mf /= len; ms /= len; }
@@ -10637,7 +10709,7 @@ function startMission(mi, diff) {
   buildLevel(G.mission);
   G.player = newPlayer(G.mission);
   setupObjectives();
-  if (HQ) { markShadows(scene); vAmb.color.setHex(THEMES[G.mission.theme].lamp); }
+  if (HQ) { markShadows(scene); if (THEMES[G.mission.theme].lamp != null) vAmb.color.setHex(THEMES[G.mission.theme].lamp); }
   setupPost();
   setViewModel(G.player.weapon);
   $('#menu').hidden = true; $('#watch').hidden = true; $('#alarm').hidden = true; $('#sub').hidden = true; $('#msgs').innerHTML = '';
