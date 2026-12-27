@@ -48,7 +48,7 @@ export class Actor {
     this.dir(v); G.fx.muzzle(muzzle, base, g.pellets || g.scope ? 1.7 : it.gun === 'rifle' ? 1.1 : .8); if (!g.pellets) G.fx.shell(this.pos.x, this.pos.y + this.eye - .1, this.pos.z, this.yaw); this.body.fire(); this.snd(g.snd, g.pellets || g.scope ? 1.1 : .75, rand(.96, 1.05), 170, .5); G.audio.thump(this.pos.x, this.pos.y, this.pos.z, g.pellets || g.scope ? 1.3 : .6); if (g.pellets || g.scope) this.pumpT = .32; G.onShot(this, g); G.dirty = true; return true;
   }
   melee() { // hatchet: harvest, break builds, or a desperate hit
-    if (this.cd > 0) return; this.cd = .52; this.swing = .5; this.body.overlay('Sword_Regular_A', .5, .1); this.snd('cloth', .5, 1.4); this.hitT = .2;
+    if (this.cd > 0) return; this.cd = .52; this.swing = .5; this.body.overlay('OverhandThrow', .87, .2, .64); this.snd('cloth', .5, 1.4); this.hitT = .2;
   }
   meleeHit() {
     const G = this.game, o = o3.set(this.pos.x, this.pos.y + this.eye, this.pos.z); let h = null; const dirs = this.aim ? [v.copy(this.aim).sub(o).normalize().clone()] : [this.dir(v).clone()]; const f = this.dir(new T.Vector3()); f.y = 0; f.normalize(); dirs.push(f, f.clone().setY(-.45).normalize(), f.clone().setY(-.9).normalize()); for (const d of dirs) { h = G.cast(o, d, 2.7, this); if (h && (h.actor || h.c)) break; } if (!h) return;
