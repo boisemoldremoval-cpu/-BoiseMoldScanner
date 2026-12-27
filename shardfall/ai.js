@@ -20,6 +20,9 @@ const AI = ((D, M) => {
     const foes = S.e.filter(e => e.p === 1 - p && M.visible(S, p, e)), go = c => M.cmd(S, p, c);
     A.wave ??= L.first + M.rnd(S) * 4; A.res ??= { m: 0, g: 0 }; const home = hqs[0] || mine.find(M.isB); if (!home) return;
     if (!my('hq').length && sup < 12 && (!wk.length || P.m < T[R(r, 'hq')].m && wk.length < 3)) { S.over = { win: 1 - p, t: S.tick, gg: 1 }; return; } // concede a lost game
+    // shards left beside our headquarters: running dry means expand now, bone dry and broke means fight with what is left
+    const left = S.e.reduce((a, e) => a + (e.t === 'min' && mine.some(h => T[h.t].role === 'hq' && hyp(h.x - e.x, h.y - e.y) < 13) ? e.amt : 0), 0), dry = left < 2200, broke = !left && P.m < T[R(r, 'hq')].m && !wk.some(u => u.car || u.o && u.o.t === 'build');
+    if (broke && !army.length && !mine.some(b => M.isB(b) && b.q.length)) { S.over = { win: 1 - p, t: S.tick, gg: 1 }; return; }
     const pend = wk.filter(u => u.o && u.o.t === 'build'); const rs = { m: 0, g: 0 }; pend.forEach(u => { rs.m += T[u.o.b].m; rs.g += T[u.o.b].g; });
     const can = (d, k = 1) => P.m - rs.m >= d.m * k && P.g - rs.g >= d.g * k;
     const count = x => my(x).length + pend.filter(u => u.o.b === R(r, x)).length;
@@ -34,9 +37,9 @@ const AI = ((D, M) => {
     let saving = false; const prod = count('t1') + count('t2') + count('t3'), room = P.cap + (count('sup') - done('sup').length) * 10 + (count('hq') - hqs.length) * 0 - P.used, need = 3 + (r === 1 ? hqs.length * 3 : prod * 2) + t / 120;
     if (P.cap < D.CAP && room < need && wk.length > 8) saving = place('sup', hqs[Math.floor(M.rnd(S) * hqs.length)] || home);
     if (r === 2 && !saving && !done('sup').length && !count('sup') && wk.length > 8) saving = place('sup');
-    const wantHq = t > L.exp * 3 ? 4 : t > L.exp * 2 ? 3 : t > L.exp ? 2 : 1;
-    if (!saving && !pend.some(u => T[u.o.b].role === 'hq') && (count('hq') < Math.min(wantHq, A.diff === 'easy' ? 2 : 4)) && !A.danger) {
-      const d = T[R(r, 'hq')]; if (can(d)) { const free = M.bases(S.map).map((b, i) => ({ b, d: hyp(b[0] - P.start[0], b[1] - P.start[1]) + (hyp(b[0] - S.p[1 - p].start[0], b[1] - S.p[1 - p].start[1]) < 32 ? 200 : 0) })).filter(o => !S.e.some(e => M.isB(e) && T[e.t].role === 'hq' && hyp(e.x - o.b[0], e.y - o.b[1]) < 6)).sort((a, b) => a.d - b.d)[0]; if (free && free.d < 150) { const w = wk.filter(u => !u.car).sort((a, b) => hyp(a.x - free.b[0], a.y - free.b[1]) - hyp(b.x - free.b[0], b.y - free.b[1]))[0]; const cx = free.b[0] - 2, cy = free.b[1] - 2; if (w) { if (S.fog && !S.rt.exp[p][M.C(cx, cy)]) { if (!A.sc || t - A.sc > 20) { A.sc = t; go({ c: 'move', ids: [w.id], x: free.b[0], y: free.b[1] }); } } else if (!go({ c: 'build', ids: [w.id], b: d.id, cx, cy })) { rs.m += d.m; } saving = true; } } } else if (P.m > 150) saving = sup > 8;
+    const wantHq = dry ? 9 : t > L.exp * 3 ? 4 : t > L.exp * 2 ? 3 : t > L.exp ? 2 : 1;
+    if (!saving && !pend.some(u => T[u.o.b].role === 'hq') && (count('hq') < Math.min(wantHq, A.diff === 'easy' && !dry ? 2 : dry ? 9 : 4)) && !A.danger) {
+      const d = T[R(r, 'hq')]; if (can(d)) { const free = M.bases(S.map).map((b, i) => ({ b, d: hyp(b[0] - P.start[0], b[1] - P.start[1]) + (hyp(b[0] - S.p[1 - p].start[0], b[1] - S.p[1 - p].start[1]) < 32 ? 200 : 0) })).filter(o => !S.e.some(e => M.isB(e) && T[e.t].role === 'hq' && hyp(e.x - o.b[0], e.y - o.b[1]) < 6)).sort((a, b) => a.d - b.d)[0]; if (free && free.d < 150) { const w = wk.filter(u => !u.car).sort((a, b) => hyp(a.x - free.b[0], a.y - free.b[1]) - hyp(b.x - free.b[0], b.y - free.b[1]))[0]; const cx = free.b[0] - 2, cy = free.b[1] - 2; if (w) { if (S.fog && !S.rt.exp[p][M.C(cx, cy)]) { if (!A.sc || t - A.sc > 20) { A.sc = t; go({ c: 'move', ids: [w.id], x: free.b[0], y: free.b[1] }); } } else if (!go({ c: 'build', ids: [w.id], b: d.id, cx, cy })) { rs.m += d.m; } saving = true; } } } else if (P.m > 150 || dry) { saving = sup > 8; if (dry && saving) rs.m += d.m; }
     }
     const plan = A.diff === 'easy' ? [['t1', 1, 10], ['ref', 1, 12], ['lab', 1, 13], ['t2', 1, 14], ['tur', 1, 14], ['t3', 1, 15]] : [['t1', 1, 10], ['ref', 1, 11], ['t1', r === 1 ? 1 : 2, 14], ['lab', 1, 15], ['ref', 2, 18], ['t2', 1, 18], ['tur', 2, 20], ['t3', 1, 24], ['ref', 3, 28], ...(r === 1 ? [] : [['t1', 3, 26], ['t2', 2, 28], ['t1', 4, 32], ['t3', 2, 36]]), ['ref', 5, 34], ['tur', 3, 34]];
     if (!saving) for (const [x, n, w] of plan) if (wk.length >= w && count(x) < n && !(x === 'tur' && P.m < 180)) { if (place(x, x === 'tur' ? hqs[hqs.length - 1] || home : home)) { saving = P.m < 420; break; } }
@@ -59,7 +62,7 @@ const AI = ((D, M) => {
     } else if (threat.length) { const h = threat[0], idle = army.filter(u => !u.dep && !(u.o && u.o.t === 'amove' && hyp(u.o.x - h.x, u.o.y - h.y) < 6)); if (idle.length) go({ c: 'amove', ids: idle.map(u => u.id), x: h.x, y: h.y }); if (sup < 4 && threat.length < 5 && t < 260) go({ c: 'attack', ids: wk.slice(0, 7).map(u => u.id), id: h.id }); }
     else {
       const far = army.filter(u => !u.o && !u.dep && hyp(u.x - A.rally[0], u.y - A.rally[1]) > 7); if (far.length) go({ c: 'amove', ids: far.map(u => u.id), x: A.rally[0], y: A.rally[1] });
-      if ((sup >= A.wave || P.used >= D.CAP - 4) && t > Math.max(L.minT, A.next || 0)) { A.go = 1; A.sent = sup; A.wave = Math.min(L.army * .9, A.wave + L.grow); A.cx = A.rally[0]; A.cy = A.rally[1]; const e = S.e.filter(q => q.p === 1 - p && M.isB(q)).sort((a, b) => hyp(a.x - A.cx, a.y - A.cy) - hyp(b.x - A.cx, b.y - A.cy))[0]; if (e) { A.tx = e.x; A.ty = e.y; go({ c: 'amove', ids: army.map(u => u.id), x: e.x, y: e.y }); } }
+      if ((sup >= A.wave || broke || P.used >= D.CAP - 4) && t > Math.max(L.minT, A.next || 0)) { A.go = 1; A.sent = sup; A.wave = Math.min(L.army * .9, A.wave + L.grow); A.cx = A.rally[0]; A.cy = A.rally[1]; const e = S.e.filter(q => q.p === 1 - p && M.isB(q)).sort((a, b) => hyp(a.x - A.cx, a.y - A.cy) - hyp(b.x - A.cx, b.y - A.cy))[0]; if (e) { A.tx = e.x; A.ty = e.y; go({ c: 'amove', ids: army.map(u => u.id), x: e.x, y: e.y }); } }
     }
     wk.forEach(u => { if (u.o && u.o.t === 'attack' && !threat.length) go({ c: 'gather', ids: [u.id], id: 0 }); });
     // --- abilities

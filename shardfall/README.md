@@ -23,6 +23,7 @@ A 3D real-time strategy game in the browser: three asymmetric factions, three ma
 | `ui.js` | Input, HUD, menus, autosave |
 
 `node sim.test.js 1 hard v` plays every matchup, checks invariants and prints balance.
+`node unit.test.js` checks how every unit behaves: moving, holding, attacking, patrolling, mining, repairing and abilities.
 
 To rebuild the units: `cd tools && npm i meshoptimizer@0.22.0 && node sculpt.js && node sculpt.js join`.
 

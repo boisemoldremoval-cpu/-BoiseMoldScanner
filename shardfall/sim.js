@@ -104,7 +104,7 @@ const SIM = ((D) => {
   // Steer toward a point or an entity. Returns true when there.
   function go(S, u, x, y, ent, stop = .25) {
     const d = T[u.t], dist = ent ? gap(u, ent) : hyp(x - u.x, y - u.y); if (dist <= stop) { u.mv = 0; return true; }
-    let tx = x, ty = y;
+    let tx = x, ty = y; u.pd = hyp(x - u.x, y - u.y); // distance left, along the path when there is one
     if (!d.air) {
       const L = hyp(x - u.x, y - u.y), solid = ent && T[ent.t].size && !ent.up;
       if (!(L < 13 && !solid && los(S, u.x, u.y, x, y)) && !(solid && L < 5 + T[ent.t].size && dist < 1)) {
@@ -112,7 +112,7 @@ const SIM = ((D) => {
         let i = C(u.x, u.y);
         if (F[i] >= 1e9) { let b = -1, bd = 1e9; for (const [dx, dy] of NB) { const j = C(u.x + dx, u.y + dy); if (F[j] < bd) { bd = F[j]; b = j; } } if (b < 0) { const [a, c] = freeNear(S, u.x, u.y); tx = a; ty = c; if (hyp(a - u.x, c - u.y) < .3) { u.mv = 0; return !ent; } } else { tx = b % N + .5; ty = ((b / N) | 0) + .5; } }
         else {
-          if (F[i] === 0 && !solid) { u.mv = 0; return true; }
+          u.pd = F[i] / 10; if (F[i] === 0 && !solid) { u.mv = 0; return true; }
           let best = i; for (let s = 0; s < 5; s++) { let n = i, bd = F[i]; const cx = i % N, cy = (i / N) | 0; for (const [dx, dy] of NB) { const X = cx + dx, Y = cy + dy, j = Y * N + X; if (F[j] < bd && !(dx && dy && (F[cy * N + X] >= 1e9 || F[Y * N + cx] >= 1e9))) { bd = F[j]; n = j; } } if (n === i) break; i = n; if (s && !los(S, u.x, u.y, i % N + .5, ((i / N) | 0) + .5)) break; best = i; }
           tx = best % N + .5; ty = ((best / N) | 0) + .5;
         }
@@ -121,10 +121,15 @@ const SIM = ((D) => {
     const L = hyp(tx - u.x, ty - u.y) || 1, st = Math.min(speed(S, u) * DT, L + .01), vx = (tx - u.x) / L * st, vy = (ty - u.y) / L * st; slide(S, u, vx, vy); u.f = Math.atan2(vx, vy); u.mv = 1; return false;
   }
   function slide(S, u, vx, vy) { const x = cl(u.x + vx, 1, N - 1.01), y = cl(u.y + vy, 1, N - 1.01); if (T[u.t].air || !blocked(S, x, y) || blocked(S, u.x, u.y)) { u.x = x; u.y = y; } else if (!blocked(S, x, u.y)) u.x = x; else if (!blocked(S, u.x, y)) u.y = y; }
+  const firm = u => u.dep || u.dig || u.o && u.o.t === 'hold' && !u.mv;
   function separate(S) {
     for (const u of S.e) {
-      if (!isU(u) || u.dep || u.dig || mining(u)) continue; const d = T[u.t]; let vx = 0, vy = 0;
-      near(S, u.x, u.y, d.r + 1.1, o => { if (o === u || !isU(o) || !T[o.t].air !== !d.air || mining(o)) return; const m = d.r + T[o.t].r, dx = u.x - o.x, dy = u.y - o.y, q = dx * dx + dy * dy; if (q >= m * m) return; const L = Math.sqrt(q) || .01, wt = o.dep || o.dig ? 1 : (u.mv && !o.mv && u.p === o.p ? .3 : .5), a = q < .0001 ? u.id : 0; vx += (a ? Math.cos(a) : dx / L) * (m - L) * wt; vy += (a ? Math.sin(a) : dy / L) * (m - L) * wt; });
+      if (!isU(u) || u.dep || u.dig || mining(u)) continue; const d = T[u.t], hold = firm(u), hx = Math.sin(u.f), hy = Math.cos(u.f); let vx = 0, vy = 0;
+      near(S, u.x, u.y, d.r + 1.1, o => {
+        if (o === u || !isU(o) || !T[o.t].air !== !d.air || mining(o)) return; const m = d.r + T[o.t].r, dx = u.x - o.x, dy = u.y - o.y, q = dx * dx + dy * dy; if (q >= m * m) return; const L = Math.sqrt(q) || .01, f = firm(o); if (hold && (!f || L > m * .6)) return; // told to hold: nobody shoves you off the spot
+        const wt = f && !hold ? 1 : (u.mv && !o.mv && u.p === o.p ? .3 : .5), a = q < .0001 ? u.id : 0; vx += (a ? Math.cos(a) : dx / L) * (m - L) * wt; vy += (a ? Math.sin(a) : dy / L) * (m - L) * wt;
+        if (u.mv && !o.mv && hx * dx + hy * dy < 0) { const c = dy * hx - dx * hy; if (!(S.tick - u.sdt < 16)) u.sd = Math.abs(c) < .02 ? (u.id & 1 ? 1 : -1) : Math.sign(c); u.sdt = S.tick; const k = u.sd * Math.min(.09, (m - L) * .8 + .03); vx -= hy * k; vy += hx * k; } // step around, do not push through
+      });
       if (vx || vy) { const L = hyp(vx, vy), k = Math.min(L, .16) / L; slide(S, u, vx * k, vy * k); }
     }
   }
@@ -141,6 +146,7 @@ const SIM = ((D) => {
     if (e.hp <= 0) return; const d = T[e.t], arm = d.ar + (isU(e) && S.p[e.p] ? S.p[e.p].up.arm : 0); if (e.dig) dmg *= .5; if (e.pr < 1) dmg *= 1.2; dmg = Math.max(.5, dmg - arm); e.hit = S.tick;
     if (e.sh > 0) { const a = Math.min(e.sh, dmg); e.sh -= a; dmg -= a; S.rt.ev.push({ k: 'shield', x: e.x, y: e.y, id: e.id }); } e.hp -= dmg;
     if (e.p >= 0) { const P = S.p[e.p]; P.atk = S.tick; P.ax = e.x; P.ay = e.y; P.ak = isB(e) ? 'base' : d.role === 'wrk' ? 'workers' : 'army'; if (from && hidden(S, from) && !visible(S, e.p, from)) P.hid = { x: from.x, y: from.y, t: S.tick }; }
+    if (from && from.hp > 0 && e.p >= 0 && from.p !== e.p && !(S.tick - e.cry < 10) && visible(S, e.p, from)) { e.cry = S.tick; const R = isB(e) ? 10 : 8; near(S, e.x, e.y, R, o => { if (o !== e && o.p === e.p && isU(o) && !o.o && !o.tg && !o.dep && !o.dig && T[o.t].role !== 'wrk' && hyp(o.x - e.x, o.y - e.y) < R && canHit(weapon(o), from)) o.tg = from.id; }); } // idle friends close by join in
     if (from && from.hp > 0 && isU(e) && !e.o && T[e.t].role !== 'wrk' && !e.dep && !e.dig && canHit(weapon(e), from) && !e.tg) { e.tg = from.id; }
     if (e.hp <= 0) { if (p >= 0 && p !== e.p) S.p[p].st.killed++; if (from && from.p !== e.p && isU(from) && isU(e)) { from.k = (from.k || 0) + 1; if (from.k === 4 || from.k === 10) { from.rk = (from.rk || 0) + 1; from.hp += T[from.t].hp * .25; S.rt.ev.push({ k: 'rank', x: from.x, y: from.y, id: from.id }); } } }
   }
@@ -163,7 +169,12 @@ const SIM = ((D) => {
   function engage(S, u, t, chase) { // true while busy
     const w = weapon(u); if (!t || t.hp <= 0 || !canHit(w, t) || !visible(S, u.p, t)) return false;
     const g = gap(u, t); if (g <= w.rg && !(w.min && g < w.min)) { u.mv = 0; if (u.w <= 0) fire(S, u, t); else u.f = Math.atan2(t.x - u.x, t.y - u.y); return true; }
-    if (!chase || u.dep) return false; go(S, u, t.x, t.y, t, Math.max(.05, w.rg - .15)); return true;
+    if (!chase || u.dep) return false;
+    if (w.rg < 3 && g < 4.5 && !T[t.t].size && !T[u.t].air) { // the front rank is full: go round to a free side
+      const r = T[u.t].r, dx = t.x - u.x, dy = t.y - u.y, L = hyp(dx, dy) || 1; let s = 0; near(S, u.x, u.y, r + 1.3, o => { if (o === u || o.p !== u.p || !isU(o) || o.mv || T[o.t].air) return; const ax = o.x - u.x, ay = o.y - u.y, q = hyp(ax, ay); if (q < r + T[o.t].r + .25 && (ax * dx + ay * dy) / L > q * .35) s = u.rnd ||= dx * ay - dy * ax > 0 ? -1 : 1; });
+      if (s) { const a = Math.atan2(-dy, -dx) + s * .55, R = Math.max(L, r + T[t.t].r + r), X = t.x + Math.cos(a) * R, Y = t.y + Math.sin(a) * R; if (!blocked(S, X, Y)) { go(S, u, X, Y, null, .05); return true; } } else u.rnd = 0;
+    }
+    go(S, u, t.x, t.y, t, Math.max(.05, w.rg - .15)); return true;
   }
 
   // ---------- orders ----------
@@ -173,10 +184,12 @@ const SIM = ((D) => {
     for (const e of S.e) { const ok = kind === 'g' ? isB(e) && e.p === u.p && T[e.t].role === 'ref' && e.pr === 1 && e.amt > 0 && (load[e.id] || 0) < 3 : (e.t === 'min' || e.t === 'rich') && e.amt > 0; if (!ok) continue; const s = hyp(e.x - x, e.y - y); if (s > max) continue; const v = s + (kind === 'g' ? 0 : Math.max(0, (load[e.id] || 0) - (e.t === 'rich' ? 2 : 0)) * 5); if (v < bs) { bs = v; b = e; } } return b;
   }
   const nearestHq = (S, u) => { let b = null, bd = 1e9; for (const e of S.e) if (e.p === u.p && e.pr === 1 && !e.up && T[e.t].role === 'hq') { const g = hyp(e.x - u.x, e.y - u.y); if (g < bd) { bd = g; b = e; } } return b; };
+  // nothing left here: try the fields beside our other headquarters, never wander across the map
+  function homeRes(S, u) { let b = null, bd = 1e9; for (const h of S.e) if (h.p === u.p && h.pr === 1 && !h.up && T[h.t].role === 'hq') { const r = nearestRes(S, u, 'm', h.x, h.y, 13); if (r) { const q = hyp(h.x - u.x, h.y - u.y); if (q < bd) { bd = q; b = r; } } } return b; }
   function gather(S, u) {
     const o = u.o; let r = get(S, o.id);
     if (u.car) { const h = nearestHq(S, u); if (!h) { u.mv = 0; return; } if (go(S, u, h.x, h.y, h, .18)) { const P = S.p[u.p], k = P.ai && P.ai.diff === 'brutal' ? 1.35 : 1, v = Math.round(u.car.n * k); P[u.car.k] += v; P.st.mined += v; u.car = null; if (u.q.length) return next(S, u); } return; }
-    if (!r || !(r.amt > 0) || (isB(r) && r.pr < 1)) { r = nearestRes(S, u, o.k || 'm', o.x ?? u.x, o.y ?? u.y) || nearestRes(S, u, 'm', u.x, u.y, 200); if (!r) return next(S, u); o.id = r.id; o.w = 0; }
+    if (!r || !(r.amt > 0) || (isB(r) && r.pr < 1)) { r = nearestRes(S, u, o.k || 'm', o.x ?? u.x, o.y ?? u.y) || nearestRes(S, u, 'm', u.x, u.y, 14) || homeRes(S, u); if (!r) return next(S, u); o.id = r.id; o.w = 0; }
     o.x = r.x; o.y = r.y; o.k = isB(r) ? 'g' : 'm';
     if (!go(S, u, r.x, r.y, r, .25)) return; u.f = Math.atan2(r.x - u.x, r.y - u.y);
     if (o.w) { r.busy = S.tick + 1; r.bu = u.id; if (S.tick >= o.w) { const n = Math.min(r.amt, r.t === 'rich' ? 9 : o.k === 'g' ? r.imp === 1 ? 5 : 4 : 5); r.amt -= n; u.car = { k: o.k, n }; o.w = 0; r.busy = 0; if (r.amt <= 0 && isR(r)) { r.hp = 0; } } return; }
@@ -234,14 +247,14 @@ const SIM = ((D) => {
     switch (o.t) {
       case 'gather': return gather(S, u); case 'build': return buildOrder(S, u); case 'fix': return fix(S, u);
       case 'hold': { u.mv = 0; let t = u.tg && get(S, u.tg); if (scan || !t) { t = acquire(S, u, w ? w.rg : 0); u.tg = t ? t.id : 0; } if (t) engage(S, u, t, false); return; }
-      case 'attack': { const t = get(S, o.id); if (u.dep) { if (!engage(S, u, t, false)) next(S, u); return; } if (!t || t.hp <= 0 || !canHit(w, t)) return next(S, u); if (!visible(S, u.p, t)) { if (go(S, u, t.x, t.y, isB(t) ? t : null, 1)) next(S, u); return; } engage(S, u, t, true); return; }
+      case 'attack': { const t = get(S, o.id); if (u.dep) { if (!engage(S, u, t, false)) next(S, u); return; } if (!t || t.hp <= 0 || !canHit(w, t)) return next(S, u); if (!visible(S, u.p, t)) { if (go(S, u, o.x ?? t.x, o.y ?? t.y, isB(t) ? t : null, 1)) next(S, u); return; } o.x = t.x; o.y = t.y; /* where it was last seen */ engage(S, u, t, true); return; }
       case 'follow': { const t = get(S, o.id); if (!t || t.hp <= 0) return next(S, u); go(S, u, t.x, t.y, t, .8); return; }
       case 'cast': { const a = d.ab, L = hyp(o.x - u.x, o.y - u.y); if (L > a.rg && a.id !== 'blink') { go(S, u, o.x, o.y, null, a.rg - .2); return; } cast(S, u, o.x, o.y); return next(S, u); }
       case 'amove': case 'patrol': if (w && d.role !== 'wrk') { let t = u.tg && get(S, u.tg); if (t && (t.hp <= 0 || !visible(S, u.p, t) || gap(u, t) > reachR + 2)) { t = null; u.tg = 0; } if (scan || !t && S.tick % 3 === u.id % 3) { const a = acquire(S, u, reachR); if (a && (!t || isB(t) || gap(u, t) > w.rg)) { t = a; u.tg = a.id; } } if (t && engage(S, u, t, true)) return; } // falls through
       case 'move': {
         if (u.dep) { if (o.t === 'move') { toggleDep(S, u); } else u.mv = 0; return; }
-        const L = hyp(o.x - u.x, o.y - u.y); const turn = () => { if (o.t !== 'patrol') return next(S, u); [o.x, o.y, o.X, o.Y] = [o.X, o.Y, o.x, o.y]; o.best = 1e9; u.stk = 0; if (u.q.length) next(S, u); }; if (go(S, u, o.x, o.y, null, .3)) return turn();
-        if (S.tick % 10 === 0) { if (L > (o.best ?? 1e9) - .15) u.stk = (u.stk || 0) + 1; else { u.stk = 0; o.best = L; } if (u.stk > (L < 3.5 ? 2 : L < 7 ? 8 : 60)) turn(); }
+        const turn = () => { if (o.t !== 'patrol') return next(S, u); [o.x, o.y, o.X, o.Y] = [o.X, o.Y, o.x, o.y]; o.best = 1e9; u.stk = 0; if (u.q.length) next(S, u); }; if (go(S, u, o.x, o.y, null, .3)) return turn();
+        if (S.tick % 10 === 0) { const L = u.pd; if (L > (o.best ?? 1e9) - .15) u.stk = (u.stk || 0) + 1; else { u.stk = 0; o.best = L; } if (u.stk > (L < 3.5 ? 2 : L < 7 ? 8 : 60)) turn(); }
       }
     }
   }
@@ -254,7 +267,7 @@ const SIM = ((D) => {
     if (a.id === 'pop') { u.hp = 0; u.boom = 1; blast(S, u.x, u.y, 2, T[u.t].w.d * (1 + S.p[u.p].up.atk * .12), u.p, u, 0, 1); S.rt.ev.push({ k: 'boom', x: u.x, y: u.y, r: 1 }); }
     if (a.id === 'dig') { u.dig = !u.dig; u.mv = 0; }
     if (a.id === 'roar') near(S, u.x, u.y, 7, e => { if (e.p === u.p && isU(e) && hyp(e.x - u.x, e.y - u.y) < 7) e.rage = t + sec(6); });
-    if (a.id === 'blink') { const L = hyp(x - u.x, y - u.y), k = Math.min(1, a.rg / (L || 1)); let X = u.x + (x - u.x) * k, Y = u.y + (y - u.y) * k;[X, Y] = freeNear(S, X, Y, 4); for (let q = 9; q >= 0 && blocked(S, X, Y); q--)[X, Y] = freeNear(S, u.x + (x - u.x) * k * q / 10, u.y + (y - u.y) * k * q / 10, 3); if (blocked(S, X, Y)) return false; if (S.fog && !S.rt.exp[u.p][C(X, Y)]) return false; S.rt.ev.push({ k: 'blink', x: u.x, y: u.y }); u.x = u.px = X; u.y = u.py = Y; }
+    if (a.id === 'blink') { const L = hyp(x - u.x, y - u.y), k = Math.min(1, a.rg / (L || 1)); let X = u.x + (x - u.x) * k, Y = u.y + (y - u.y) * k;[X, Y] = freeNear(S, X, Y, 4); for (let q = 9; q >= 0 && blocked(S, X, Y); q--)[X, Y] = freeNear(S, u.x + (x - u.x) * k * q / 10, u.y + (y - u.y) * k * q / 10, 3); if (blocked(S, X, Y)) return false; if (S.fog && !S.rt.exp[u.p][C(X, Y)]) return false; S.rt.ev.push({ k: 'blink', x: u.x, y: u.y }); u.x = u.px = u.hx = X; u.y = u.py = u.hy = Y; }
     if (a.id === 'storm') S.zones.push({ k: 'storm', x, y, r: 2.6, p: u.p, by: u.id, end: t + sec(4) }); if (a.id === 'barrage') S.zones.push({ k: 'barrage', x, y, r: 2.3, p: u.p, by: u.id, end: t + sec(.9) });
     u.ac = t + sec(a.cd); S.rt.ev.push({ k: 'cast', a: a.id, x: u.x, y: u.y, id: u.id, p: u.p }); return true;
   }
@@ -315,7 +328,7 @@ const SIM = ((D) => {
       case 'sweep': { const b = us.filter(q => T[q.t].role === 'hq' && q.pr === 1).sort((a, q) => q.en - a.en)[0]; if (!b || b.en < D.SWEEP) return 'Not enough energy'; b.en -= D.SWEEP; S.zones.push({ k: 'scan', x: c.x, y: c.y, r: 7, p, end: S.tick + sec(9) }); S.rt.ev.push({ k: 'scan', x: c.x, y: c.y, p }); return null; }
       case 'stop': units.forEach(u => { u.q = []; next(S, u); }); break;
       case 'hold': units.forEach(u => { u.q = []; u.tg = 0; u.o = { t: 'hold' }; }); break;
-      case 'attack': units.forEach(u => give(u, { t: 'attack', id: c.id })); break;
+      case 'attack': { const t = get(S, c.id); if (!t) break; units.forEach(u => give(u, u.dep || canHit(weapon(u), t) ? { t: 'attack', id: c.id, x: t.x, y: t.y } : { t: 'amove', x: t.x, y: t.y })); break; } // those who cannot hit it still come along
       case 'gather': { const r = get(S, c.id); units.forEach(u => { if (T[u.t].role === 'wrk') give(u, { t: 'gather', id: c.id, k: r && isB(r) ? 'g' : 'm' }); else give(u, { t: 'move', x: c.x, y: c.y }); }); break; }
       case 'smart': {
         const t = get(S, c.id), bs = us.filter(isB); if (bs.length && !units.length) { if (bs.every(b => b.up)) { bs.forEach((b, i) => b.to = { x: cl(c.x + i * 4, 3, N - 3), y: cl(c.y, 3, N - 3) }); return 'move'; } bs.forEach(b => b.rl = { x: c.x, y: c.y, id: c.id || 0 }); return 'rally'; }
