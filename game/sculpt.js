@@ -55,7 +55,7 @@ function torsoOf(o) { const pts = new THREE.CatmullRomCurve3(o.torso.map(([x, y]
   return { m, fit }; }
 
 // ---------- head: brow, eye sockets, cheekbones, jaw and chin
-function headOf(o) { const [w, h, d] = o.head, cy = h * .92, jaw = o.jaw || 0, F = { cheek: .055, chin: .1, socket: .07, square: 2.5, taper: .1, ...(o.face || {}) };
+function sculptHead(o) { const [w, h, d] = o.head, cy = h * .92, jaw = o.jaw || 0, F = { cheek: .055, chin: .1, socket: .07, square: 2.5, taper: .1, ...(o.face || {}) };
   const R = q => q < 0 ? (1 - (-q) ** 2.5) ** (1 / 2.5) : Math.sqrt(Math.max(0, 1 - q * q)), W_ = q => (1 - jaw * q * .5 + F.cheek * gs1(q, -.18, .26) - .03 * gs1(q, .28, .2) - F.taper * sm(-.3, -.95, q)), D_ = q => 1 - jaw * q * .25, N = q => lerp(2.12, F.square, sm(.35, -.35, q)), O = q => d * (F.chin * sm(-.42, -.82, q) - .02 * sm(.3, .9, q));
   const relief = (x, q) => d * (-F.socket * gs1(Math.abs(x), w * .42, w * .27) * gs1(q, .1, .24) + .035 * gs1(q, .44, .13) * gs1(x, 0, w * .7) + .06 * gs1(Math.abs(x), w * .56, w * .2) * gs1(q, -.27, .17) - .03 * gs1(x, 0, w * .4) * gs1(q, -.7, .08));
   const z = (x, y) => { const q = clamp((y - cy) / h, -.985, .985), r = Math.max(.05, R(q)), n = N(q), k = Math.min(.985, Math.abs(x) / (w * W_(q) * r)); return d * D_(q) * r * (1 - k ** n) ** (1 / n) + O(q) + relief(x, q); };
