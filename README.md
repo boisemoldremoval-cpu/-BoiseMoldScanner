@@ -28,7 +28,9 @@ New or changed dialogue has no recording until one is made; the game falls back 
 |---|---|---|
 | 3D engine | [three.js](https://github.com/mrdoob/three.js) | MIT |
 | Voices | Computer-generated with the [Kokoro](https://github.com/hexgrad/kokoro) voice model | Apache-2.0 |
-| Sound effects | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2), and the RPG, creature, sci-fi and loop packs by rubberduck | CC0 |
+| Sound effects | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2), [25 CC0 bang/firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx), and the RPG, creature, sci-fi and loop packs by rubberduck; [mouse](https://opengameart.org/content/mouse-imitation) and [quail](https://opengameart.org/content/quail-imitation) by AntumDeluge; [51 UI sounds](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | CC0 |
+| Room sounds | [Birds](https://opengameart.org/content/ambient-bird-sounds) by isaiah658, [crickets](https://opengameart.org/content/crickets-ambient-noise-loopable) by Wolfgang_, [fireplace](https://opengameart.org/content/fireplace-sound-loop) by PagDev, [clock](https://opengameart.org/content/ticking-clock) by bart, [crowd](https://opengameart.org/content/crowd-shoutingspeaking-ambience) by StarNinjas, [wind](https://opengameart.org/content/wind1) by Luke.RUSTLTD | CC0 |
+| Music, ending | [A respectable amount of Bounce](https://opengameart.org/content/a-respectable-amount-of-bounce) by Some Weirdo | CC0 |
 | Music, today | [Wacky Workings](https://opengameart.org/content/wacky-workings) by Fupi | CC0 |
 | Music, 1885 | [Miniature Saloon](https://opengameart.org/content/miniature-saloon) by Zane Little Music | CC0 |
 | Music, 2285 | [Slime Hero](https://opengameart.org/content/slime-hero) by Louswan | CC0 |

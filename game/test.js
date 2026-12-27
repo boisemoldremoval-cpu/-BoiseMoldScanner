@@ -2,7 +2,8 @@
 // 1. a full real-click walkthrough start, 2. random play from many seeds, each then
 // finished by following the hints. A stuck state, missing line, line without a voice, or page error fails.
 // ONLY=solve|real|look runs one group, and NAME=lunch one of the real-click runs.
-const { chromium } = require("playwright"), path = require("path");
+const { chromium } = require("playwright"), path = require("path"), fs = require("fs"), read = f => fs.readFileSync(path.join(__dirname, f), "utf8");
+const cards = ["Leftovers of Tomorrow", ...[...(read("story.js") + read("chapters.js")).matchAll(/cut\("\w+", "([^"]+)"/g)].map(m => m[1])], loops = [...read("audio/ambience.js").matchAll(/"(\w+)":"/g)].map(m => m[1]);
 const url = "file://" + path.join(__dirname, "index.html"), out = process.argv[2];
 (async () => {
   const b = await chromium.launch(); let bad = 0, steps = 0; const ALL = new Set();
@@ -10,7 +11,7 @@ const url = "file://" + path.join(__dirname, "index.html"), out = process.argv[2
     p.on("pageerror", e => p.errs.push(e.message)); await p.goto(url); await p.waitForFunction(() => window.READY); return p; };
   const solve = async part => { // rules only: artwork is not redrawn, so this is quick
     const p = await open(1280, 800);
-    const r = await p.evaluate(async part => {
+    const r = await p.evaluate(async ([part, cards, loops]) => {
       const res = []; let ended = false; fast = true; posterOff(); draw = ui = camera = () => {}; window.ending = () => { ended = true; };
       const finish = async () => { let n = 0; while (!ended && n++ < 200) { const q = nextStep(); if (!q) return "no step";
           for (const it of [q.item, q.with]) if (it) { if (!has(it)) return "missing " + it + " for: " + q.hint; if (holder(it) !== q.by) { S.hero = holder(it); await run(() => sendTo(it, q.by)); } }
@@ -28,10 +29,15 @@ const url = "file://" + path.join(__dirname, "index.html"), out = process.argv[2
         choose.pick = o => o[rnd(o.length)];
         for (let i = 0; i < seed * 4 && !ended; i++) { S.hero = Object.keys(HERO)[rnd(3)]; const L = spots(), p = L[rnd(L.length)], inv = S.inv[S.hero], it = inv.length && rnd(2) ? inv[rnd(inv.length)] : null; if (it && inv.length > 1 && !rnd(5)) await combine(it, inv[rnd(inv.length)]); else if (it && !rnd(6)) await onSelf(it); else if (it && !rnd(4)) await run(() => sendTo(it, Object.keys(HERO)[rnd(3)])); else await act(VERBS[rnd(5)][0], p.id, it); }
         const r = ended ? "ok (by luck)" : await finish(); if (!r.startsWith("ok")) res.push(seed + ": " + r); }
-      S = fresh(); await run(INTRO); const missing = []; for (const r in ROOM) for (const p of ROOM[r].spots) if (!DO["look " + p.id]) missing.push(r + "/" + p.id);
-      return { res, missing, badText: log.filter(l => /undefined|null|NaN/.test(l)), lines: [...new Set(log)], unvoiced: [...new Set(log)].filter(l => { const [w, t] = [l.slice(0, l.indexOf(": ")), l.slice(l.indexOf(": ") + 2)]; return !vidx.has(lineHash(w + "|" + t)) && !LIKE.some(([r, g]) => r.test(t) && vidx.has(lineHash(w + "|" + g))); }), steps: STEP.length };
-    }, part);
-    r.lines.forEach(l => ALL.add(l)); steps = r.steps; delete r.lines; console.log("solver", part + ":", JSON.stringify(r), "errors:", p.errs); if (r.res.length || r.unvoiced.length || r.missing.length || r.badText.length || p.errs.length) bad++; await p.close();
+      S = fresh(); await run(INTRO);
+      for (const h in HERO) for (const i in ITEM) log.push(`${h}: ${ITEM[i][1]}`); // pockets, hints, critters and the narrator speak too
+      for (const q of STEP) log.push("prof: " + q.hint); log.push("prof: You've done everything! Go take a bow."); for (const k in CHAT) for (const l of CHAT[k]) log.push(`p_${k}: ${l}`);
+      for (const n in CHAPTER) log.push(`narr: Chapter ${n}. ${CHAPTER[n]}`); for (const l of cards) log.push("narr: " + l); for (let n = 0; n <= Object.keys(GAGS).length; n++) log.push(`narr: You found ${n} of ${Object.keys(GAGS).length} silly things.`); for (const e of $("end").querySelectorAll("h2, p")) if (e.textContent) log.push("narr: " + e.textContent);
+      const silent = [...new Set([...Object.values(ROOM).flatMap(r => r.spots.filter(p => !p.edge).map(p => p.id))])].filter(i => !OBJ[i]), noSound = [...new Set([...Object.values(OBJ).flatMap(o => [o[0], o[3]]), ...Object.values(MOVE_SND), ...Object.values(PLACES).flatMap(([a, b]) => [...a, ...b].map(q => q[0]))])].filter(k => k && !SOUNDS[k] && !loops.includes(k));
+      const missing = []; for (const r in ROOM) for (const p of ROOM[r].spots) if (!DO["look " + p.id]) missing.push(r + "/" + p.id);
+      return { res, missing, silent, noSound, badText: log.filter(l => /undefined|null|NaN/.test(l)), lines: [...new Set(log)], unvoiced: [...new Set(log)].filter(l => { const [w, t] = [l.slice(0, l.indexOf(": ")), l.slice(l.indexOf(": ") + 2)]; return !vidx.has(lineHash(w + "|" + t)) && !LIKE.some(([r, g]) => r.test(t) && vidx.has(lineHash(w + "|" + g))); }), steps: STEP.length };
+    }, [part, cards, loops]);
+    r.lines.forEach(l => ALL.add(l)); steps = r.steps; delete r.lines; console.log("solver", part + ":", JSON.stringify(r), "errors:", p.errs); if (r.res.length || r.silent.length || r.noSound.length || r.unvoiced.length || r.missing.length || r.badText.length || p.errs.length) bad++; await p.close();
   };
   const jump = (p, r, h, f = [], inv = []) => p.evaluate(([r, h, f, inv]) => { S = fresh(); S.started = true; for (const k of f) S.f[k] = true; S.chap = chapterNow(S); S.hero = h; S.at[h] = [r, r === "parlor" ? 760 : 420, 436]; S.inv[h] = inv; $("title").hidden = true; posterOff(); playing = true; snap = true; resize(); draw(); }, [r, h, f, inv]);
   const calm = async p => { for (let i = 0; i < 400; i++) { if (!await p.evaluate(() => { if (skip) skip(); return (busy || walkTok) && $("choices").hidden && $("mash").hidden && !(walkTok && !busy && false); })) return; await p.waitForTimeout(50); } throw Error("still busy"); };

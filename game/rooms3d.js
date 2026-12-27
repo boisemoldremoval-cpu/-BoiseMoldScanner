@@ -133,7 +133,7 @@ function doorway3(era, i, s) { const c = DOORC[era][i], ok = openTo(era, i, s), 
 // ---------- what objects do when somebody touches them
 const spotXY = (o, x = 0, y = 1, z = .4) => { const p = V3(x, y, z); return o.g.localToWorld(p); };
 const TOUCH3 = {
-  fridge: (o, h) => { const d = o.g.userData.door; burst(spotXY(o, 0, 1.6, .7), "#7dffea", 30, 1.3); sfx("zap2"); return tw(k => { d.rotation.y = -1.9 * (k < .25 ? k * 4 : k > .75 ? (1 - k) * 4 : 1); }, 1250); },
+  fridge: (o, h) => { const d = o.g.userData.door; burst(spotXY(o, 0, 1.6, .7), "#7dffea", 30, 1.3); return tw(k => { d.rotation.y = -1.9 * (k < .25 ? k * 4 : k > .75 ? (1 - k) * 4 : 1); }, 1250); },
   vending: o => { const n = o.g.userData.snack; rattle(o); return tw(k => { n.visible = k < 1; n.position.set(-.1, k < .3 ? 2 : k < .55 ? 2 - (k - .3) / .25 * 1.52 : .48 + bump(k, .55, .7) * .12, .46); n.rotation.z = k * 6; }, 1000); },
   desk: o => { const d = o.g.userData.drawer; return tw(k => d.position.z = .38 + .34 * bump(k, 0, 1) ** .5, 900).then(() => {}); },
   stove: o => { const [d, f] = o.g.userData.oven; f.visible = true; burst(spotXY(o, 0, .8, .7), "#ff9a3c", 16); return tw(k => { d.rotation.x = 1.45 * Math.min(1, bump(k, 0, 1) * 1.6); if (k === 1) f.visible = false; }, 1100); },
@@ -142,7 +142,7 @@ const TOUCH3 = {
   machine: o => { o.g.userData.zap = 1; rattle(o); burst(spotXY(o, 0, 2.3, .2), "#8fe4ff", 40, 1.5); return tw(k => { if (k === 1) o.g.userData.zap = 0; }, 900); },
   clock: o => { rattle(o, .5); return tw(k => o.g.userData.wind = 6.283 * 2 * k * k * (3 - 2 * k), 1500).then(() => o.g.userData.wind = 0); },
   well: o => { const b = o.g.userData.dip; b.visible = true; setTimeout(() => { burst(spotXY(o, 0, 1, 0), "#7fd8ff", 22); }, 650); return tw(k => { b.position.y = 1.25 - bump(k, 0, 1) * .9; if (k === 1) b.visible = false; }, 1500); },
-  strong: o => { const p = o.g.userData.puck; setTimeout(() => { sfx("bell"); burst(spotXY(o, 0, 2.86, .1), "#ffe45e", 30); }, 500); return tw(k => p.position.y = .4 + 2.2 * (k < .42 ? 1 - (1 - k / .42) ** 2 : 1 - ((k - .42) / .58) ** 2), 1150); },
+  strong: o => { const p = o.g.userData.puck; setTimeout(() => { burst(spotXY(o, 0, 2.86, .1), "#ffe45e", 30); }, 500); return tw(k => p.position.y = .4 + 2.2 * (k < .42 ? 1 - (1 - k / .42) ** 2 : 1 - ((k - .42) / .58) ** 2), 1150); },
   ball: o => { burst(spotXY(o, 0, 2.85, 1), "#ffe0ff", 36, 1.4); return tw(k => o.g.userData.spin = (1 - (1 - k) ** 3) * 12, 1800); },
   humid: o => { const n = o.g.userData.needle, a = n.rotation.z; burst(spotXY(o, 0, 2, .1), "#d8ff9a", 24); return tw(k => n.rotation.z = a - 18.85 * (1 - (1 - k) ** 3), 1200); },
   cart: o => { const c = o.g.userData.roll; return tw(k => { c.position.x = Math.sin(k * 6.28) * .28; c.rotation.z = Math.sin(k * 25) * .03 * (1 - k); }, 1300); },

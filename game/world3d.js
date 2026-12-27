@@ -51,13 +51,13 @@ const actorOf = who => heroA[who]?.root.visible ? heroA[who] : nodeOf(who)?.A, n
 const allActors = () => { const L = []; for (const h in heroA) if (heroA[h].root.visible) L.push(heroA[h]); for (const r in tiles) if (tiles[r].on) for (const n of tiles[r].nodes.values()) if (n.A) L.push(n.A); return L; };
 const posOf = A => A.root.getWorldPosition(V3()), headOf = A => posOf(A).add(V3(0, A.h * U * A.k, 0));
 const project = v => { const b = $("stage").getBoundingClientRect(), q = v.clone().project(lens); return [b.left + (q.x + 1) / 2 * b.width, b.top + (1 - q.y) / 2 * b.height]; };
-const anim = (who, name) => { if (can()) actorOf(who)?.move(name); };
+const anim = (who, name) => { if (can()) { const A = actorOf(who); if (A) { A.move(name); sound(MOVE_SND[name], .35, .95 + Math.random() * .1); } } };
 function place(who) { const A = actorOf(who); if (!A) return [cam.x + size.vw / 2, 260, 1]; const p = posOf(A); return [p.x / U, 400, A.k]; } // street position, for the camera and the picture wipe
 const nodeAt = id => tiles[room()]?.nodes.get(id);
-function touch(id, h) { const n = nodeAt(id); if (!n || !can()) return; if (n.A) { n.A.move("hop"); return; } touch3(n, id, h); }
+function touch(id, h) { const n = nodeAt(id); if (n) objSound(id, n); if (!n || !can()) return; if (n.A) { n.A.move("hop"); return; } touch3(n, id, h); }
 function hold(i) { const A = heroA[S.hero]; if (!A?.grip) return; if (A.card) { A.grip.remove(A.card); A.card = null; } if (i) A.grip.add(A.card = cardOf(i)); }
 async function gesture(v, p, item) { // reach, pull or throw, then the thing answers
-  if (!can()) return; const A = heroA[S.hero], n = nodeAt(p.id), to = n ? n.pick.getWorldPosition(V3()) : null, low = to && to.y < .8, arm = (a, b) => { A.want = [...(b || REST.slice(0, 4)), ...a, low ? 14 : 4, 0]; };
+  if (!can()) { if (v !== "look" && v !== "talk" && !p.edge && nodeAt(p.id)) objSound(p.id, nodeAt(p.id)); return; } const A = heroA[S.hero], n = nodeAt(p.id), to = n ? n.pick.getWorldPosition(V3()) : null, low = to && to.y < .8, arm = (a, b) => { A.want = [...(b || REST.slice(0, 4)), ...a, low ? 14 : 4, 0]; };
   if (item) { A.feel("happy", 1500); hold(item); arm([30, -50, 60, 0]); A.lv -= .12; await wait(330); arm([12, 128, 6, 0]); A.lv += .2; A.pv += .14; await wait(130); const g = A.grip ? A.grip.getWorldPosition(V3()) : headOf(A); hold(null); await toss(item, project(g), project(to || g), 430); if (to) burst(to.setZ(to.z + .4), "#ffe45e", 14); touch(p.id, S.hero); A.strike("rest"); await wait(240); }
   else if (v === "take") { if (low) A.move("stoop"); arm([6, low ? 62 : 104, 8, 0]); A.pv += .1; await wait(300); touch(p.id, S.hero); await wait(200); A.strike("rest"); }
   else if (v === "use") { A.move("reach"); arm([8, 92, 6, 0]); A.pv += .08; await wait(280); if (!p.edge) touch(p.id, S.hero); await wait(240); A.strike("rest"); }
@@ -86,7 +86,7 @@ function petStep(t, dt) {
     const mx = p.x - ox, my = (p.y - oy) * 4, mv = Math.hypot(mx, my) > .05, a = mv ? Math.sin(p.k === "skater" ? p.a * 14 : p.ph) * .55 : 0; let want = mv ? Math.atan2(mx, my) : p.k === "folk" ? 0 : p.ry, dr = want - p.ry; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.ry += dr * Math.min(1, dt / 110); p.hop = Math.max(0, p.hop - dt / 420);
     p.g.position.set(p.x * U, Math.sin(p.hop * Math.PI) * .3 + (mv && !p.legs.length ? 0 : mv ? Math.abs(Math.sin(p.ph)) * .025 : 0), zOf(p.y)); p.in_.rotation.set(p.k === "skater" ? .1 : 0, p.ry, p.k === "skater" ? Math.sin(p.a * 14) * .07 : 0); if (p.legs.length) { p.legs[0].rotation.x = a; p.legs[1].rotation.x = -a; } else { const q = Math.abs(Math.sin(p.ph)) * (mv ? 1 : .15); p.in_.scale.set(1 + q * .16, 1 - q * .22, 1 + q * .16); } }
 }
-function pat(p) { const c = CHAT[p.k]; sfx("pet_" + p.k); p.hop = 1; burst(p.g.getWorldPosition(V3()).add(V3(0, .5, .2)), "#ff9fd0", 10); toast(c[Math.floor(Math.random() * c.length)]); }
+function pat(p) { const c = CHAT[p.k]; sfx("pet_" + p.k); p.hop = 1; const said = c[Math.floor(Math.random() * c.length)]; if (!busy) setTimeout(() => busy || tell("p_" + p.k, said), 260); burst(p.g.getWorldPosition(V3()).add(V3(0, .5, .2)), "#ff9fd0", 10); toast(said); }
 
 // ---------- camera
 const DIST = 2.42 / Math.tan(lens.fov / 2 * D);
@@ -122,7 +122,7 @@ function frame3(dt, t) {
   lighting(room(), dt, lens.position.x); particles(dt, t); sky3(t); gl.render(scene, lens);
   fps = lerp(fps, 1000 / dt, dt < 50 ? .04 : .2); if (!HQ && playing && fps < 34 && quality > -1) { if ((slow += dt < 50 ? dt : 300) > 2200) { slow = 0; fps = 50; quality--; if (quality < 0) sun.castShadow = false; else if (!quality) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; gl.shadowMap.type = THREE.PCFShadowMap; } resize(); } } else slow = 0;
 }
-let nextBang = 0; function sky3(t) { if (room() !== "fair" || t < nextBang || busy || still) return; nextBang = t + 1500 + Math.random() * 2600; const p = V3(lens.position.x + rand(-5, 5), rand(4.2, 5.4), -5), c = ["#ff7ac0", "#7dffea", "#ffe45e", "#ff9a5a", "#a98aff"][Math.floor(Math.random() * 5)]; burst(p, c, 44, 1.6); burst(p, "#fff6e0", 14, .8); }
+let nextBang = 0; function sky3(t) { if (room() !== "fair" || t < nextBang || busy || still) return; nextBang = t + 1500 + Math.random() * 2600; const p = V3(lens.position.x + rand(-5, 5), rand(4.2, 5.4), -5), c = ["#ff7ac0", "#7dffea", "#ffe45e", "#ff9a5a", "#a98aff"][Math.floor(Math.random() * 5)]; burst(p, c, 44, 1.6); sound("fw" + (1 + Math.floor(Math.random() * 3)), .28, .9 + Math.random() * .2, (p.x - lens.position.x) / 6); burst(p, "#fff6e0", 14, .8); }
 
 // ---------- what is under the pointer
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();

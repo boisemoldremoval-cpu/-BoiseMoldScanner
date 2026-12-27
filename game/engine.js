@@ -20,7 +20,7 @@ function give(h, i) { S.inv[h].push(i); sfx("pick"); draw(); fly(i, h); save(); 
 function lose(i) { for (const h in S.inv) S.inv[h] = S.inv[h].filter(x => x !== i); held = null; draw(); save(); }
 function shake() { cam.shake = 1; }
 function gag(id) { if (S.gags[id]) return; S.gags[id] = 1; save(); toast(`Silly thing ${Object.keys(S.gags).length} of ${Object.keys(GAGS).length}: ${GAGS[id]}`); }
-function toast(t) { if (fast) return; const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 2600); }
+function toast(t) { if (fast) return; if (/^Silly/.test(t)) sfx("silly"); const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 2600); }
 
 function put(id, html) { if (cache[id] !== html) { cache[id] = html; $(id).innerHTML = html; } }
 
@@ -54,13 +54,13 @@ function perform(who, text) { // act the line, and let the others in the room re
 }
 function choose(opts) {
   return new Promise(done => {
-    if (fast) return done(choose.pick(opts)[1]());
+    if (fast) { for (const o of opts) if (!o.quiet) log.push(`${S.hero}: ${o[0]}`); return done(choose.pick(opts)[1]()); }
     const c = $("choices"); c.innerHTML = opts.map((o, i) => `<button data-c="${i}"></button>`).join("");
     [...c.children].forEach((b, i) => { b.textContent = opts[i][0]; b.onclick = async () => { c.hidden = true; if (!opts[i].quiet) await say(S.hero, opts[i][0]); done(await opts[i][1]()); }; });
     c.hidden = false; c.firstChild.focus({ preventScroll: true });
   });
 }
-async function card(t, big) { if (fast) return; const c = $("card"); c.innerHTML = big ? "<small></small><b></b>" : "<b></b>"; if (big) c.firstChild.textContent = big; c.lastChild.textContent = t; c.classList.add("show"); sfx("whoosh"); await Promise.race([wait(big ? 2600 : 1400), new Promise(r => skip = r)]); skip = null; c.classList.remove("show"); }
+async function card(t, big) { if (fast) return; const c = $("card"); c.innerHTML = big ? "<small></small><b></b>" : "<b></b>"; if (big) c.firstChild.textContent = big; c.lastChild.textContent = t; c.classList.add("show"); sfx("whoosh"); if (big) sfx("gong"); let over = false; const said = wait(big ? 450 : 250).then(() => over ? 0 : narrate(big && big !== t ? `${big}. ${t}` : t)); await Promise.race([Promise.all([wait(big ? 2600 : 1400), said.then(ms => wait(ms + 200))]), new Promise(r => skip = r)]); over = true; skip = null; hush(); c.classList.remove("show"); }
 async function cut(r, title, fn, people = []) { const p = card(title); await wait(380); view = r; cast = people; draw(); await p; await wait(300); await fn(); view = null; cast = []; draw(); }
 function pull(word = "PULL!", n = 14) { // tap it as fast as you like; there is no way to fail
   if (fast) return Promise.resolve();
@@ -114,7 +114,7 @@ async function act(v, id, item, fastFeet, r = S.at[S.hero][0]) {
 const quiet = (t, f) => Object.assign([t, f], { quiet: 1 });
 const sendMenu = item => choose([...Object.keys(HERO).filter(k => k !== S.hero).map(k => quiet(`Send the ${ITEM[item][0]} to ${HERO[k].name} (${HERO[k].era})`, () => sendTo(item, k))), quiet("Keep it", async () => {})]);
 async function sendTo(item, k) { const from = S.hero; lose(item); sfx("zap"); S.inv[k].push(item); draw(); save(); if (!still && !fast) { const A = actorOf(from); if (A) burst(posOf(A).add(V3(0, 1.4, .3)), "#7dffea", 36, 1.4); anim(from, "proud"); $("flash").classList.add("go"); await wait(420); $("flash").classList.remove("go"); toast(`${HERO[k].name} has the ${ITEM[item][0]}`); } }
-async function combine(a, b) { const f = COMBO[[a, b].sort().join("+")]; await run(async () => f ? f(S.hero) : say(S.hero, "Those two don't go together. I tried. They argued.")); }
+async function combine(a, b) { const f = COMBO[[a, b].sort().join("+")]; sfx(f ? "combine" : "no"); await run(async () => f ? f(S.hero) : say(S.hero, "Those two don't go together. I tried. They argued.")); }
 async function onSelf(i) { await run(async () => SELF[i] ? SELF[i](S.hero) : say(S.hero, `What would I do with ${ITEM[i][0]}? Wear it?`)); }
 
 function nextStep() { return STEP.find(q => !q.ok(S)); }
@@ -159,16 +159,16 @@ addEventListener("keydown", e => {
 });
 $("spotBtn").onclick = reveal; $("sound").onclick = () => { setMute(!muted); $("sound").textContent = muted ? "Sound off" : "Sound on"; audio(); };
 $("menuBtn").onclick = () => { $("chap").textContent = `Chapter ${S.chap}: ${CHAPTER[S.chap]}`; $("goals").innerHTML = GOAL[S.chap].map(([t, ok]) => `<li class="${ok(S) ? "done" : ""}">${t}</li>`).join(""); const d = STEP.filter(q => q.ok(S)).length; $("prog").style.width = d / STEP.length * 100 + "%"; $("gagline").textContent = `Silly things found: ${Object.keys(S.gags).length} of ${Object.keys(GAGS).length}`; $("hintText").textContent = ""; $("restart").textContent = "Start over"; $("menu").hidden = false; $("menuClose").focus(); };
-$("menuClose").onclick = () => $("menu").hidden = true; $("hintBtn").onclick = () => $("hintText").textContent = hintBox();
+$("menuClose").onclick = () => { $("menu").hidden = true; if (!skip) hush(); }; $("hintBtn").onclick = () => { const t = hintBox(); $("hintText").textContent = t; tell("prof", t); };
 $("restart").onclick = () => { if ($("restart").textContent !== "Really start over?") { $("restart").textContent = "Really start over?"; return; } if (busy) { $("restart").textContent = "Finish the scene first"; return; } $("menu").hidden = true; begin(true); };
 $("playBtn").onclick = () => begin(true); $("cont").onclick = () => begin(false); $("again").onclick = () => begin(true);
 
 async function begin(isNew) {
-  audio(); $("title").hidden = $("end").hidden = true; posterOff(); playing = true; snap = true; verb = held = null; resize();
+  audio(); hush(); $("title").hidden = $("end").hidden = true; posterOff(); playing = true; snap = true; verb = held = null; resize();
   if (!isNew) { draw(); return; }
-  S = fresh(); S.started = true; draw(); save(); await run(async () => { await card(CHAPTER[1], "Chapter 1"); await wait(300); await INTRO(); });
+  S = fresh(); S.started = true; draw(); save(); await run(async () => { await card("Leftovers of Tomorrow"); await card(CHAPTER[1], "Chapter 1"); await wait(300); await INTRO(); });
 }
-function ending() { const n = Object.keys(S.gags).length; $("endGags").textContent = `You found ${n} of ${Object.keys(GAGS).length} silly things.`; S = fresh(); save(); playing = false; $("end").hidden = false; $("again").focus(); }
+function ending() { const n = Object.keys(S.gags).length; $("endGags").textContent = `You found ${n} of ${Object.keys(GAGS).length} silly things.`; S = fresh(); save(); playing = false; $("end").hidden = false; endSound(); $("again").focus(); }
 
 function start(d) {
   let saved = d && d.S; if (!saved) try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { saved = null; }
