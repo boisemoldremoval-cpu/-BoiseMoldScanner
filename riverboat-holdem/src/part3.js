@@ -2308,7 +2308,7 @@ function renderLobby() {
     if (rk >= 0 && rk < 3 && last.length >= 3) claim = '<div class="claim"><span>You finished <b>' + ORD[rk + 1] + "</b> last week!</span>" + '<button class="mini gold" data-wprize="' + rk + '">Collect ' + fmt(WEEK_PRIZES[rk]) + "</button></div>";
   }
   $("lbhead").innerHTML = '<div class="lbtabs"><button data-lb="week" aria-pressed="' + wk + '">This week</button><button data-lb="all" aria-pressed="' + !wk + '">All time</button></div>' +
-    (wk ? '<div class="prizes">Weekly prizes: <span>1st <b>' + fmt(WEEK_PRIZES[0]) + "</b></span><span>2nd <b>" + fmt(WEEK_PRIZES[1]) + "</b></span><span>3rd <b>" + fmt(WEEK_PRIZES[2]) + "</b></span><span>· resets every Monday" +
+    (wk ? '<div class="prizes"><span class="pz-h">Weekly prizes:</span><span class="pz">1st <b>' + fmt(WEEK_PRIZES[0]) + '</b></span><span class="pz">2nd <b>' + fmt(WEEK_PRIZES[1]) + '</b></span><span class="pz">3rd <b>' + fmt(WEEK_PRIZES[2]) + '</b></span><span class="pz-n">Resets every Monday' +
       (ctx.local ? " · prizes are for online play" : "") + "</span></div>" : "") + claim;
   const top = rows.slice(0, 10), mine = rows.findIndex(r => r.pid === ctx.me);
   const li = (r, rank) => '<li data-prof="' + esc(r.pid) + '" role="button" tabindex="0" class="' + (r.pid === ctx.me ? "me" : "") + '"' + (rank ? ' style="counter-set:r ' + rank + '"' : "") + ">" + avHTML(r.pid) +
