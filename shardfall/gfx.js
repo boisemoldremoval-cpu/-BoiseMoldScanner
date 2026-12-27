@@ -120,9 +120,19 @@ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.7+vec3(.045,.012,.008),
 if(stone>.5){vec3 q=vO*.42;vec3 c=TC(rockC,q,tw);dn=TN(rockN,q,tw);c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.55);diffuseColor.rgb*=c/.27;}
 diffuseColor.rgb*=mix(.42,1.16,smoothstep(-.1,1.,vO.y+grime*.45));
 #ifndef BARE
+if(sc>.5){ // units are small on screen, so their materials must read from afar: two-tone plating, tarnish and shade in broad strokes, not only fine grain
+float c1=h21(pc2(ou*2.3)+11.),c3=h21(pc2(ou*2.3)+23.),b1=fb(ou*2.1+vO.y*1.7+3.),low=1.-smoothstep(.10,.95,vO.y+(b1-.5)*.5);
+${kind === 'team' ? `if(mt>.5){float L=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColor.rgb=mix(vec3(L)*vec3(.95,1.,1.06),diffuseColor.rgb,1.18)*mix(.62,1.02,b1*1.1)*mix(.82,1.12,c3);diffuseColor.rgb=max(diffuseColor.rgb,vec3(.004));
+float bare=smoothstep(.71,.74,c1+.08*(1.-an.y)-.17*fly);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.108,.112)*(.55+.8*b1)*(.8+.5*c3),bare*.93);dn.w+=bare*.04+.10*b1;
+float worn=smoothstep(.50,.72,edg*.7+b1*.62);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.29,.275),worn*.42);
+float soot=smoothstep(.46,.80,low*.62+b1*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.040,.034,.030),soot*.66);dn.w+=soot*.25;}
+else if(org>.5){float mo=smoothstep(.36,.66,b1+(brk-.5)*.25);diffuseColor.rgb=mix(diffuseColor.rgb*.80,vec3(.105,.022,.024)*(.6+.8*brk),(1.-mo)*.62+cre*.3);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+vec3(.03,.02,.03),edg*.5);dn.w-=.06*mo;}` : `if(gold>.5){diffuseColor.rgb*=mix(.34,1.0,smoothstep(.26,.66,b1))*mix(.64,1.10,c1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.060,.024),smoothstep(.42,.78,low*.55+cre*.6+(1.-b1)*.28)*.72);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.72,.40),smoothstep(.55,.95,edg+brk*.25-.1)*.55);dn.w+=(.62-b1)*.38+cre*.25;}
+else if(mt>.5){diffuseColor.rgb*=mix(.58,1.16,b1)*mix(.78,1.22,c1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.095,.045,.020)*(.6+.8*brk),smoothstep(.52,.74,low*.35+(1.-b1)*.62)*.55);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.42,.41),smoothstep(.55,.9,edg+brk*.2-.1)*.5);}
+else if(org>.5){diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.55,.42,.46),vec3(1.18,1.02,.92),b1),1.-bone*.6);}`}
+diffuseColor.rgb*=mix(1.,.62,low*(1.-fly));}
 { // weather: sun-faded paint, hairline scratches, uneven polish, and local soil caked low down and settled on flat tops
 float up=clamp(vON.y,0.,1.),n1=fb(ou*1.9+7.),n2=vn(mat2(.8,.6,-.6,.8)*ou*7.3+n1*5.)*.55+vn(mat2(.3,.95,-.95,.3)*ou*19.+n1*9.)*.45,hh=vO.y/mix(1.15,.62,sc);
-${kind === 'team' ? 'float fl=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColor.rgb=mix(diffuseColor.rgb,(vec3(fl)*1.2+vec3(.016))*vec3(.80,1.04,1.14),mt*(.04+.24*smoothstep(.3,.7,n1)*(.35+.65*up)));' : ''}
+${kind === 'team' ? 'float fl=dot(diffuseColor.rgb,vec3(.3,.55,.15));diffuseColor.rgb=mix(diffuseColor.rgb,(vec3(fl)*1.2+vec3(.016))*vec3(.80,1.04,1.14),mt*(1.-.75*sc)*(.04+.24*smoothstep(.3,.7,n1)*(.35+.65*up)));' : ''}
 #ifndef LITE
 float hs=smoothstep(.90,.985,vn(vec2(dot(ou,vec2(.82,.57))*95.,dot(ou,vec2(-.57,.82))*3.3)))+smoothstep(.93,.99,vn(vec2(dot(ou,vec2(.34,-.94))*120.+5.,dot(ou,vec2(.94,.34))*4.1)));
 diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.31,.32),vec3(.80,.66,.42),gold),clamp(hs,0.,1.)*mt*.34);
@@ -155,7 +165,7 @@ float big=dot(S(dirtC,vW.zx*.023),vec3(.33))/.155;cA=mix(cA,S(dirtC,vW.zx*.071+.
 #else
 float big=1.;
 #endif
-float gk=smoothstep(.34,.56,mac+(dot(cB,vec3(.33))-.08)*1.2);dc=mix(cA/.155,cB/.052*vec3(.60,.61,.63),gk);dn=mix(nA,nB,gk);dc*=mix(.6,1.35,clamp(big*.5,0.,1.));dc*=diffuseColor.rgb;
+float gk=smoothstep(.34,.56,mac+(dot(cB,vec3(.33))-.08)*1.2);dc=mix(cA/.155,cB/.052*min(1.,1.5/max(dot(cB,vec3(.33))/.052,.01)*.75+.25)*vec3(.60,.61,.63),gk);dn=mix(nA,nB,gk);dc*=mix(.6,1.35,clamp(big*.5,0.,1.));dc*=diffuseColor.rgb;
 // zones: cracked flats, rust-red earth, pale ridges; low ground cool, high ground warm
 float lv=clamp(vW.y*.42,0.,1.),cav=clamp(-vMR.x*2.4,0.,1.),rdg=clamp(vMR.x*2.6,0.,1.);
 float zc=fb(vW.xz*.085+57.),ck=smoothstep(.49,.55,zc+(det-.5)*.05),red=smoothstep(.46,.62,fb(vW.zx*.075+21.));
@@ -195,6 +205,8 @@ diffuseColor.rgb=mix(deep,diffuseColor.rgb*(1.05+.2*sin(time*2.2+vW.x*1.7+vW.z))
 diffuseColor.rgb*=.74+.4*s1;diffuseColor.rgb+=vColor*(pow(s1,7.)*.9+pow(s2,10.)*1.5)*(.25+fc0)+vec3(1.)*pow(s2*s1,12.)*1.4+vec3(1.)*smoothstep(.93,.99,s3)*(.4+.6*sin(time*3.+vO.x*40.))*.8;}
 #endif
 diffuseColor.rgb+=vec3(1.,.93,.8)*(pow(clamp(dot(gN,normalize(vec3(-.42,.62,.66))),0.,1.),70.)*1.6+pow(1.-fc0,4.)*.12);if(vMR.x>.5)diffuseColor.rgb*=vMR.x<1.5?.25+3.2*pow(.5+.5*sin(time*4.2+vO.x*5.+vO.z*3.),12.):.72+.6*pow(.5+.5*sin(time*2.4-vO.y*1.8+vO.x),3.);`);
+      // fine bumps smaller than a pixel become roughness instead of glitter
+      if (kind !== 'glow') f = f.replace('#include <emissivemap_fragment>', '{vec3 ax=dFdx(normal),ay=dFdy(normal);roughnessFactor=sqrt(sqrt(min(1.,pow(roughnessFactor,4.)+min(.36,.9*(dot(ax,ax)+dot(ay,ay))))));}\n#include <emissivemap_fragment>');
       if (kind !== 'ground') f = f.replace('#include <tonemapping_fragment>', `{float au=step(1000.,vCut),hc=mod(vCut,1000.);if(hc<900.){float n=vn(vO.xz*7.),cap=smoothstep(hc-.02,hc+.03,vO.y),e=smoothstep(hc-.09,hc-.01,vO.y)*(1.-cap);vec2 gq=abs(fract(vO.xz*3.5)-.5);float bm=smoothstep(.34,.42,max(gq.x,gq.y));vec3 st=mix(vec3(.022,.024,.028),vec3(.20,.17,.14),bm)*(.7+.6*n);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(st,vec3(.10,.42,.85)*(.35+.65*vn(vO.xz*9.+time*3.)),au),cap*mix(.96,.8,au));gl_FragColor.rgb+=mix(vec3(1.5,.55,.12),vec3(.35,1.15,2.2),au)*e*(.35+.65*vn(vO.xz*9.+time*3.));}}
 #include <tonemapping_fragment>`);
       f = f.replace('#include <tonemapping_fragment>', `float fv=mix(1.,texture2D(fogT,vW.xz/${N}.).r,fogA);vec3 fc=gl_FragColor.rgb;float lum=dot(fc,vec3(.3,.5,.2));gl_FragColor.rgb=mix(vec3(.0015,.0015,.002),mix(vec3(lum)*vec3(.58,.62,.70),fc,smoothstep(.45,1.,fv)),fv*fv);
