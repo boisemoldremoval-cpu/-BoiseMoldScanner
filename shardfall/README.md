@@ -31,6 +31,10 @@ To rebuild the props: `node tools/scans.js <folder>`, where the folder holds one
 
 To rebuild the sound: `python3 tools/speak.py <kokoro model> <say folder> 0 1`, then `python3 tools/sound.py <packs folder> <say folder>`. This needs `sherpa-onnx==1.12.26`, numpy and ffmpeg.
 
+## How units move
+
+`GAIT` in `view.js` gives each unit a way of walking, and `MV` in `gfx.js` carries it out on the graphics card: jointed legs, body weight, tank tracks. Steps follow the ground actually covered, so feet do not slide. `CYC` must match the step length and ground time (`L`, `D`) in `MV`. `TRACK` repeats the track sizes from `tools/units.src.js`.
+
 ## Rules worth knowing
 
 - Every finished building can be built up once: 25% more life, and a bonus by role (`imp` in `data.js`).

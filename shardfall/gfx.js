@@ -3,8 +3,17 @@
 const MVF = `
 attribute vec4 mvP;attribute vec4 mvA;attribute vec4 iQ;
 vec3 RA(vec3 p,vec3 a,float t){float c=cos(t),s=sin(t);return p*c+cross(a,p)*s+a*dot(a,p)*(1.-c);}
-void MV(inout vec3 p,inout vec3 n){
-float k=mvA.x;if(k>.5){float am=mvP.w,T=time*mvA.y+iQ.z+dot(mvP.xyz,vec3(3.1,1.7,2.3));vec3 c=mvP.xyz,a=vec3(sin(mvA.z)*cos(mvA.w),cos(mvA.z),sin(mvA.z)*sin(mvA.w));float t=0.;vec3 o=vec3(0.);
+void TR(inout vec3 p,inout vec3 n,inout vec3 A,inout vec3 B,vec3 c,vec3 a,float t){p=c+RA(p-c,a,t);n=RA(n,a,t);A=RA(A,a,t);B=RA(B,a,t);}
+vec2 R2(vec2 v,float t){float c=cos(t),s=sin(t);return vec2(v.x*c-v.y*s,v.y*c+v.x*s);}
+// moves a vertex p with its normal n and two more directions A, B
+void MV(inout vec3 p,inout vec3 n,inout vec3 A,inout vec3 B){
+float k=mvA.x;vec3 ex=vec3(1.,0.,0.),ey=vec3(0.,1.,0.);
+if(k>12.5){ // crawler track: shoes run round the belt by the distance rolled. iP.x distance, iP.y extra for turning
+float S=mvA.y,R=mvA.z,y=p.y-mvP.y,z=p.z,zc=clamp(z,-S,S),r=length(vec2(y,z-zc)),pi=3.14159265,a=atan(z-zc,y),per=4.*S+2.*pi*R,s=abs(z)<=S?(y>0.?z+S:3.*S+pi*R-z):z>0.?2.*S+R*a:4.*S+2.*pi*R+R*a,b;
+if(abs(z)<=S)a=y>0.?0.:pi;s=mod(s+mod(iP.x-iP.y*mvA.w,mvP.w),per);
+if(s<2.*S){b=0.;z=s-S;}else if(s<2.*S+pi*R){b=(s-2.*S)/R;z=S;}else if(s<4.*S+pi*R){b=pi;z=3.*S+pi*R-s;}else{b=pi+(s-4.*S-pi*R)/R;z=-S;}
+p.y=mvP.y+cos(b)*r;p.z=z+sin(b)*r;b-=a;n=RA(n,ex,b);A=RA(A,ex,b);B=RA(B,ex,b);}
+else if(k>.5){float am=mvP.w,T=time*mvA.y+iQ.z+dot(mvP.xyz,vec3(3.1,1.7,2.3));vec3 c=mvP.xyz,a=vec3(sin(mvA.z)*cos(mvA.w),cos(mvA.z),sin(mvA.z)*sin(mvA.w));float t=0.;vec3 o=vec3(0.);
 if(k<1.5){t=time*mvA.y+iQ.z*sign(mvA.y);o.y=am*sin(time*1.4+c.x*3.+c.z*2.);}
 else if(k<3.5){t=am*sin(T)+iQ.y*fract(k)*10.*sign(am);if(fract(k)<.05)t=am*sin(T);}
 else if(k<4.5){t=iQ.x;p.z-=am*iQ.y;}
@@ -14,9 +23,24 @@ else if(k<8.5)o=-a*am*iQ.y;
 else if(k<10.5){float h=max(0.,p.y-c.y),q=T+dot(p.xz,vec2(2.1,1.3));o=vec3(sin(q-h*1.9),0.,cos(q*.83-h*1.6))*am*h*h/(.45+h)*1.3;o.y=-.22*am*h*abs(o.x+o.z);}
 else if(k<11.5)p=c+(p-c)*(1.+am*(.7*sin(T)+.3*sin(T*2.3)));
 else o=a*am*smoothstep(0.,1.,iQ.w);
-if(t!=0.){p=c+RA(p-c,a,t);n=RA(n,a,t);}p+=o;}
-if(lg.x==0.&&lg.y<-.001){if(lg.y>-50.){float h=-lg.y,w=smoothstep(h*.95,h*1.25+.05,p.y),m=iP.y,s=iP.x;float y=w*(sin(s)*.13*m+(sin(s*.061)+sin(s*.037+2.))*.13*(1.-m)-iQ.x*.0),r=w*(.05*m+sin(s*.19)*.022-iQ.y*.09);vec3 c=vec3(0.,h,0.);p=c+RA(RA(p-c,vec3(1.,0.,0.),r),vec3(0.,1.,0.),y);n=RA(RA(n,vec3(1.,0.,0.),r),vec3(0.,1.,0.),y);p.xz*=1.+w*.014*sin(s*.19);p.y+=w*h*.022*sin(s*.19+.6);}
-else{float h=max(0.,p.y-.3),q=time*1.1+iQ.z+p.y*1.3;p.xz+=vec2(sin(q+p.x*1.2),cos(q*.8+p.z*1.2))*h*h*(-lg.y-50.);}}}`;
+if(t!=0.)TR(p,n,A,B,c,a,t);p+=o;}
+// how it walks. 1 runs, 2 strides, 3 crawls and bites, 4 runs and slashes, 5 crawls and shoots, 6 floats. iP.x: 2 pi per full step, iP.y: how much it is moving
+float gl=abs(lg.x),g=gl>.5?gl:lg.z<-.5?-lg.z:0.;
+if(g>.5){float h=abs(lg.y),m=iP.y,W=6.2831853,u=iP.x/W;bool cr=g>2.5&&g<3.5||g>4.5&&g<5.5,wk=g>1.5&&g<2.5,fl=g>5.5,ml=g>2.5&&g<4.5;
+float L=h*(cr?.55:wk?.42:.52),D=cr?.5:wk?.56:.42,c2=cos(2.*W*(u-D*.5)),md=cos(W*(u-D*.5));
+vec3 bo=fl?vec3(0.):m*h*(cr?vec3(0.,.035*c2,0.):wk?vec3(.07*md,.035*c2-.06,0.):vec3(.025*md,-.045*c2-.075,0.));
+if(gl>.5){float ph=fract(u+(lg.x>0.?0.:.5)),s=max(0.,(ph-D)/(1.-D)),e=s*s*(3.-2.*s),f=ph<D?L*(1.-2.*ph/D):L*(2.*e-1.),l=ph<D?0.:sin(3.14159*pow(s,.8));
+if(cr){float w=clamp((h-p.y)/h,0.,1.);p.z+=f*m*w;p.y+=l*m*w*h*.34;p.x+=sign(p.x)*l*m*w*h*.08;p+=bo*(1.-w);}
+else{ // thigh, shin and foot: solve the knee for where the foot has to be
+float off=smoothstep(D-.16,D,ph)*(1.-smoothstep(0.,.5,s)),ft=(ph<D?.3*max(0.,1.-ph/.12)-.75*off:mix(-.75,.3,e))*m,a1=h*.45,b1=h*.35;
+vec2 H=vec2(0.,h+bo.y),q=vec2(f*m,h*(.2+m*(l*(wk?.24:.44)+off*.13)))-H;float d=clamp(length(q),h*.3,h*.79999),th=atan(q.x,-q.y)+acos(clamp((a1*a1+d*d-b1*b1)/(2.*a1*d),-1.,1.)),sh=th-3.14159265+acos(clamp((a1*a1+b1*b1-d*d)/(2.*a1*b1),-1.,1.));
+vec2 v=p.zy,kr=vec2(0.,h*.55),ar=vec2(0.,h*.2),p1=H+R2(v-vec2(0.,h),th),kn=H+R2(kr-vec2(0.,h),th),p2=kn+R2(v-kr,sh),p3=kn+R2(ar-kr,sh)+R2(v-ar,ft);
+float w1=smoothstep(h*.49,h*.61,p.y),w2=smoothstep(h*.14,h*.23,p.y),t=-mix(ft,mix(sh,th,w1),w2);p.x+=bo.x*clamp(p.y/h,0.,1.);p.zy=mix(p3,mix(p2,p1,w1),w2);n=RA(n,ex,t);A=RA(A,ex,t);B=RA(B,ex,t);}}
+else{float w=smoothstep(h*.95,h*1.25+.05,p.y),q=time*.7+iQ.z;vec3 c=vec3(0.,h,0.);
+float y=w*((cr||fl?.04:.17)*m*cos(W*u)+(sin(q*.4)+sin(q*.23+2.))*.08*(1.-m)+clamp(iQ.x,-.9,.9)*(cr?.25:.45)),r=w*((cr?0.:wk?.05:fl?.1:.16)*m+sin(q*1.7)*.02+iQ.y*(ml?.2:-.1));
+TR(p,n,A,B,c,ex,r);TR(p,n,A,B,c,ey,y);if(wk)TR(p,n,A,B,c,vec3(0.,0.,1.),-w*m*md*.045);p.xz*=1.+w*.014*sin(q*1.7);p.y+=w*h*.022*sin(q*1.7+.6);if(ml)p.z+=iQ.y*h*.12;p+=bo;}}
+else if(lg.z>.001){float ax=abs(p.x);p.y+=sin(iP.x*.55-ax*.9)*ax*lg.z*.42*(.72+.28*sin(iP.x*.09));} // wings: the tip lags behind the root, strong beats and lazy ones
+if(lg.x==0.&&lg.y<-50.){float h=max(0.,p.y-.3),q=time*1.1+iQ.z+p.y*1.3;p.xz+=vec2(sin(q+p.x*1.2),cos(q*.8+p.z*1.2))*h*h*(-lg.y-50.);}}`;
 const GFX = (() => {
   const R3 = THREE, NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -68,10 +92,12 @@ uniform sampler2D plateC,plateN,dirtC,dirtN,gravC,gravN,hideC,hideN,rockC,rockN,
     m.onBeforeCompile = s => {
       s.uniforms.foundT = U.foundT; s.uniforms.fogT = U.fogT; s.uniforms.fogA = U.fogA; s.uniforms.time = U.time; Object.assign(s.uniforms, TX);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-varying vec3 vW;varying vec3 vO;varying vec3 vON;varying vec2 vMR;varying vec3 oX;varying vec3 oY;attribute vec2 mr;attribute vec3 lg;attribute vec2 iP;varying vec2 vT;uniform float time;varying float vCut;${MVF}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normal;vec3 mvQ=position;MV(mvQ,objectNormal);').replace('#include <begin_vertex>', `#include <begin_vertex>
+varying vec3 vW;varying vec3 vO;varying vec3 vON;varying vec2 vMR;varying vec3 oX;varying vec3 oY;attribute vec2 mr;attribute vec3 lg;attribute vec2 iP;varying vec2 vT;uniform float time;varying float vCut;${MVF}`).replace('#include <beginnormal_vertex>', '\n#define MVD\nvec3 objectNormal=normal,mvQ=position,oXA=vec3(1.,0.,0.),oYA=vec3(0.,1.,0.);MV(mvQ,objectNormal,oXA,oYA);\n').replace('#include <begin_vertex>', `#include <begin_vertex>
 vO=position;vON=normal;vMR=mr;vT=uv;
-float lift=clamp((lg.y-position.y)/max(lg.y,.01),0.,1.);transformed.z+=sin(iP.x)*lg.x*iP.y*lift*lg.y*.62;transformed.y+=max(0.,cos(iP.x)*lg.x)*iP.y*lift*lg.y*.3;transformed.y+=sin(iP.x*.55)*lg.z*abs(position.x)*.42;
-vec3 oXA=vec3(1.,0.,0.),oYA=vec3(0.,1.,0.),mvZ=position;MV(mvZ,oXA);mvZ=position;MV(mvZ,oYA);vec3 mvN=normal;MV(transformed,mvN);vec4 wF=vec4(transformed,1.);mat3 oM=mat3(modelViewMatrix);
+#ifndef MVD
+vec3 mvN=normal,mvQ=position,oXA=vec3(1.,0.,0.),oYA=vec3(0.,1.,0.);MV(mvQ,mvN,oXA,oYA);
+#endif
+transformed=mvQ;vec4 wF=vec4(transformed,1.);mat3 oM=mat3(modelViewMatrix);
 #ifdef USE_INSTANCING
 oM=oM*mat3(instanceMatrix);
 #endif
@@ -228,7 +254,7 @@ diffuseColor.rgb*=mix(.42,.92,smoothstep(.15,.95,fc0));diffuseColor.rgb+=vec3(1.
   }
   // depth with the same motion, for shadows and ambient occlusion
   const depth = () => { const m = new R3.MeshDepthMaterial({ depthPacking: R3.RGBADepthPacking }); m.customProgramCacheKey = () => 'sf-depth'; m.onBeforeCompile = s => { s.uniforms.time = U.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lg;attribute vec2 iP;uniform float time;' + MVF).replace('#include <begin_vertex>', `#include <begin_vertex>
-float lift=clamp((lg.y-position.y)/max(lg.y,.01),0.,1.);transformed.z+=sin(iP.x)*lg.x*iP.y*lift*lg.y*.62;transformed.y+=max(0.,cos(iP.x)*lg.x)*iP.y*lift*lg.y*.3;transformed.y+=sin(iP.x*.55)*lg.z*abs(position.x)*.42;vec3 mvN=vec3(0.,1.,0.);MV(transformed,mvN);if(iP.y<0.)transformed.y=min(transformed.y,iP.y<-100.?-iP.y-100.:-iP.y);`); }; return m; };
+vec3 mvN=vec3(0.,1.,0.),mvX=mvN,mvY=mvN;MV(transformed,mvN,mvX,mvY);if(iP.y<0.)transformed.y=min(transformed.y,iP.y<-100.?-iP.y-100.:-iP.y);`); }; return m; };
   function materials(N, env) {
     // Soft sun shadows: sharp where an object touches the ground, wider the further the shadow falls.
     // A few taps find how far away the caster is, then a disk of that width is averaged. Each tap's bias grows
@@ -308,7 +334,7 @@ vec2 v=(u0-.5)*vec2(min(asp,1.5),1.);c*=1.-dot(v,v)*.5;c+=(fract(sin(dot(gl_Frag
   const decal = () => new R3.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'attribute vec4 iC;varying vec2 p;varying vec4 c;void main(){p=uv*2.-1.;c=iC;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 p;varying vec4 c;void main(){float d=length(p);if(d>1.)discard;float a=1.-d;gl_FragColor=vec4(c.rgb,c.a*a*a*(3.-2.*a));}' });
   const pool = () => new R3.ShaderMaterial({ transparent: true, depthWrite: false, blending: R3.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, vertexShader: 'attribute vec4 iC;varying vec2 p;varying vec4 c;void main(){p=uv*2.-1.;c=iC;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 p;varying vec4 c;void main(){float d=dot(p,p);if(d>1.)discard;float a=1.-d;gl_FragColor=vec4(c.rgb*c.a*a*a*a,1.);}' });
   // cloaked units: a bent, rippling outline of light
-  const ghost = () => new R3.ShaderMaterial({ transparent: true, depthWrite: false, blending: R3.AdditiveBlending, uniforms: { time: U.time }, vertexShader: 'varying vec3 n,v,o;void main(){o=position;vec4 q=modelViewMatrix*instanceMatrix*vec4(position,1.);v=-normalize(q.xyz);n=normalize(normalMatrix*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*q;}', fragmentShader: 'varying vec3 n,v,o;uniform float time;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),1.7);float r=.5+.5*sin(o.y*16.-time*5.+sin(o.x*9.+time*2.)*1.5);gl_FragColor=vec4(vec3(.32,.62,1.)*(f*(.65+.7*r)+.035),1.);}' });
+  const ghost = () => new R3.ShaderMaterial({ transparent: true, depthWrite: false, blending: R3.AdditiveBlending, uniforms: { time: U.time }, vertexShader: 'varying vec3 n,v,o;uniform float time;attribute vec3 lg;attribute vec2 iP;' + MVF + 'void main(){o=position;vec3 p=position,m=normal,A=m,B=m;MV(p,m,A,B);vec4 q=modelViewMatrix*instanceMatrix*vec4(p,1.);v=-normalize(q.xyz);n=normalize(normalMatrix*mat3(instanceMatrix)*m);gl_Position=projectionMatrix*q;}', fragmentShader: 'varying vec3 n,v,o;uniform float time;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),1.7);float r=.5+.5*sin(o.y*16.-time*5.+sin(o.x*9.+time*2.)*1.5);gl_FragColor=vec4(vec3(.32,.62,1.)*(f*(.65+.7*r)+.035),1.);}' });
   // blueprint of a building. iP.y: 0 legal spot, 1 blocked, 2 ordered but not started, 3 warping in
   const plan = () => new R3.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: U.time }, vertexShader: 'attribute vec2 iP;varying vec3 n,v,o;varying float s;void main(){o=position;s=iP.y;vec4 q=modelViewMatrix*instanceMatrix*vec4(position,1.);v=-normalize(q.xyz);n=normalize(normalMatrix*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*q;}', fragmentShader: 'varying vec3 n,v,o;varying float s;uniform float time;void main(){float d=abs(dot(normalize(n),normalize(v))),f=pow(1.-d,2.);vec3 c=s<.5?vec3(.16,1.,.36):s<1.5?vec3(1.,.13,.07):s<2.5?vec3(.95,.72,.25):vec3(.28,.72,1.);float l=smoothstep(.75,1.,sin(o.y*26.-time*4.));float a=(s>1.5?.10:.24)+f*.6+l*.12;gl_FragColor=vec4(c*(.35+d*.55+f*1.3+l*.5),min(.85,a));}' });
   const ribbon = () => new R3.ShaderMaterial({ transparent: true, depthWrite: false, blending: R3.AdditiveBlending, side: R3.DoubleSide, vertexShader: 'varying vec2 p;varying vec3 c;void main(){p=uv;c=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 p;varying vec3 c;void main(){float x=1.-abs(p.x*2.-1.),e=smoothstep(0.,.18,p.y)*smoothstep(1.,.9,p.y);gl_FragColor=vec4((c*pow(x,2.4)*.9+vec3(dot(c,vec3(.33)))*pow(x,14.)*1.6)*e,1.);}' });
