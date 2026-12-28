@@ -831,7 +831,7 @@ const lam = (color, map, o) => {
 // =====================================================================
 //  Uploaded artwork: assets/<name>.webp. Anything missing keeps the built-in look.
 // =====================================================================
-const ASSET_LIST = ["char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
+const ASSET_LIST = ["human_face", "human_face_n", "human_eye", "human_mask", "human_cloth_n", "human_cloth_ao", "char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
 const ART = { img: {}, tex: {}, env: {}, models: {}, ready: false, loading: null };
 const artOn = () => save.opts.art !== false;
 function loadArt() {
@@ -845,6 +845,9 @@ function loadArt() {
   }))).concat([new Promise(res => {   // first-person gun models (Quaternius Ultimate Gun Pack, CC0)
     const url = (window.__ART && __ART.model_guns) || 'assets/model_guns.json';
     fetch(url).then(r => r.json()).then(j => { ART.guns = j; res(); }, () => res());
+  }), new Promise(res => {   // realistic soldiers (MakeHuman CC0 body)
+    const url = (window.__ART && __ART.model_human) || 'assets/model_human.json';
+    fetch(url).then(r => r.json()).then(j => { ART.human = j; res(); }, () => res());
   })]).concat(['barrel'].map(n => new Promise(res => {   // Poly Haven 3D props (CC0), self-contained glTF
     if (!THREE.GLTFLoader) return res();
     const url = (window.__ART && __ART['model_' + n]) || ('assets/model_' + n + '.gltf');
@@ -956,10 +959,10 @@ function buildLevel(m) {
     scene.add(new THREE.HemisphereLight(th.outdoor ? 0xcfe0f0 : 0xb8c4d0, th.outdoor ? 0x6a5a40 : 0x302a24, th.outdoor ? .55 : .3));
     const sun = G.sun = new THREE.DirectionalLight(th.outdoor ? 0xfff0d8 : 0xd8e0ff, th.outdoor ? 1.05 : .2);
     sun.position.set(20, 40, 12); scene.add(sun); scene.add(sun.target);
-    if (th.outdoor) { sun.castShadow = true; const sc = sun.shadow.camera; sc.left = sc.bottom = -32; sc.right = sc.top = 32; sc.near = 1; sc.far = 130; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .03; }
+    if (th.outdoor) { sun.castShadow = true; const sc = sun.shadow.camera; sc.left = sc.bottom = -18; sc.right = sc.top = 18; sc.near = 1; sc.far = 130; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; }
     else for (let i = 0; i < 6; i++) {
       const l = new THREE.PointLight(th.lamp, 0, 12, 1.5);
-      if (i === 0) { l.shadow.mapSize.set(512, 512); l.shadow.bias = -.005; l.shadow.camera.near = .2; l.shadow.camera.far = 14; }
+      if (i < 2) { l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.004; l.shadow.normalBias = .02; l.shadow.camera.near = .2; l.shadow.camera.far = 14; }
       scene.add(l); G.lampPool.push(l);
     }
   }
@@ -1403,7 +1406,10 @@ function buildRig(st, v) {
   });
   const lids = null;
   const rig = { lids, slim, group, meshes, hat, parts: { legL, legR, upper, head, armL, armR, shinL: shins[0], shinR: shins[1], foreL: fores[0], foreR: fores[1] } };
+  const bodyMeshes = [];
+  if (mil && humanOn()) group.traverse(o => { if (!o.isMesh) return; for (let p = o; p; p = p.parent) if (p === hat) return; bodyMeshes.push(o); });
   if (mil) milGear(rig, mk, MP, B, v);
+  if (bodyMeshes.length) humanize(rig, st, v, MP, bodyMeshes);
   return rig;
 }
 
@@ -2848,6 +2854,84 @@ function gunModel3(type) {
   return o;
 }
 
+// ---------- Realistic soldiers: MakeHuman CC0 body, shaped per person, skinned to the game's joints (Enhanced) ----------
+// The old block body stays in place, invisible, as the hit shapes; helmets, vests and kit sit on top as before.
+const humanOn = () => !!(HQ && ART.human && save.opts.people !== 'classic');
+const HUM = { geo: {}, attr: null, mats: {} };
+function humDec(s, T) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); }
+function humShared() {
+  if (HUM.attr) return HUM.attr; const H = ART.human;
+  const uv16 = humDec(H.uv, Uint16Array), uv = new Float32Array(uv16.length); for (let i = 0; i < uv.length; i++) uv[i] = uv16[i] / 65535;
+  const sw8 = humDec(H.skinWeight, Uint8Array), sw = new Float32Array(sw8.length); for (let i = 0; i < sw.length; i++) sw[i] = sw8[i] / 255;
+  return HUM.attr = { index: new THREE.BufferAttribute(humDec(H.index, Uint16Array), 1), uv: new THREE.BufferAttribute(uv, 2),
+    skinIndex: new THREE.Uint8BufferAttribute(humDec(H.skinIndex, Uint8Array), 4), skinWeight: new THREE.BufferAttribute(sw, 4) };
+}
+function humGeo(vn) {
+  if (HUM.geo[vn]) return HUM.geo[vn];
+  const H = ART.human, A = humShared(), p16 = humDec(H.variants[vn].pos, Int16Array), pos = new Float32Array(p16.length);
+  for (let i = 0; i < pos.length; i++) pos[i] = p16[i] * H.q;
+  const g = new THREE.BufferGeometry(); g.setIndex(A.index);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', A.uv);
+  g.setAttribute('skinIndex', A.skinIndex); g.setAttribute('skinWeight', A.skinWeight);
+  g.setAttribute('uv2', A.uv);
+  for (const [s, c, m] of H.groups) g.addGroup(s, c, m);
+  if (H.variants[vn].ao) {   // ambient occlusion baked per person: eye sockets, under the jaw, armpits, between the legs
+    const ao = humDec(H.variants[vn].ao, Uint8Array), col = new Float32Array(ao.length * 3);
+    for (let i = 0; i < ao.length; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = Math.pow(ao[i] / 255, 1.3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  g.computeVertexNormals();
+  return HUM.geo[vn] = g;
+}
+// skin tones multiply the neutral baked face: light, olive, brown, deep brown
+const HUM_TONES = [0xf4ece8, 0xdcc6b8, 0xab8a76, 0x705446];
+function humTexture(n, srgb) { const t = artTex(n); if (!t) return null; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; if (srgb) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; return t; }
+function humSkinMat(tone, masked) {
+  const k = 'skin' + tone + (masked ? 'm' : ''); if (HUM.mats[k]) return HUM.mats[k];
+  const m = new THREE.MeshStandardMaterial({ color: masked ? 0xffffff : HUM_TONES[tone], map: humTexture(masked ? 'human_mask' : 'human_face', true), normalMap: humTexture('human_face_n'), normalScale: new THREE.Vector2(.5, .5), roughness: masked ? .9 : .52, skinning: true, vertexColors: true });
+  m.userData.rim = 1;
+  return HUM.mats[k] = m;
+}
+function humEyeMat() { return HUM.mats.eye || (HUM.mats.eye = Object.assign(new THREE.MeshStandardMaterial({ map: humTexture('human_eye', true), roughness: .06, skinning: true }), { userData: { rim: 1 } })); }
+function humCloth(base, key, rep) {   // a skinned copy of a kit material: fold/seam normal map, fold occlusion, camo tiled in the shader
+  const k = key + base.uuid; if (HUM.mats[k]) return HUM.mats[k];
+  const m = new THREE.MeshStandardMaterial({ color: base.color, roughness: base.roughness, metalness: base.metalness, skinning: true, vertexColors: true,
+    normalMap: humTexture('human_cloth_n'), normalScale: new THREE.Vector2(1, 1), aoMap: humTexture('human_cloth_ao'), aoMapIntensity: 1 });
+  if (base.map) { const t = base.map.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); t.needsUpdate = true; m.map = t; }
+  addDetail(m, base.userData.detail || 'fabric'); m.userData.rim = 1;
+  const prev = m.onBeforeCompile;   // the camo repeats; the fold maps cover the body once
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.camoRep = { value: rep };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float camoRep;')
+      .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 texelColor = mapTexelToLinear(texture2D(map, vUv * camoRep));\n diffuseColor *= texelColor;\n#endif'); };
+  m.customProgramCacheKey = () => 'humcloth' + (base.userData.detail || 'fabric');
+  return HUM.mats[k] = m;
+}
+// soldiers: which body each person gets
+function humVariant(st, v) {
+  const names = Object.keys(ART.human.variants), seed = (st.id === 'trooper' ? 3 : 0) + (v | 0) * 5 + (G.mission ? [...String(G.mission.id || G.mission.name || '')].reduce((h, c) => h + c.charCodeAt(0), 0) : 0);
+  return names[((seed % names.length) + names.length) % names.length];
+}
+// swap a built military rig's visuals for a realistic person
+function humanize(rig, st, v, MP, bodyMeshes) {
+  const vn = humVariant(st, v), VA = ART.human.variants[vn], J = VA.joints, P = rig.parts, g = rig.group;
+  // move the rig's joints to where this person's joints are, so every animation bends at the right place
+  const set = (o, w, parentW) => o.position.set(w[0] - parentW[0], w[1] - parentW[1], w[2] - parentW[2]);
+  const up = [0, P.upper.position.y, 0];
+  set(P.legL, J.legL, [0, 0, 0]); set(P.legR, J.legR, [0, 0, 0]); set(P.shinL, J.shinL, J.legL); set(P.shinR, J.shinR, J.legR);
+  set(P.armL, J.armL, up); set(P.armR, J.armR, up); set(P.foreL, J.foreL, J.armL); set(P.foreR, J.foreR, J.armR);
+  rig.wristY = (J.wristL[1] - J.foreL[1] + J.wristR[1] - J.foreR[1]) / 2;
+  for (const m of bodyMeshes) m.visible = false;
+  const masked = st.id === 'trooper' || v % 2 === 1;
+  const mats = [humSkinMat(VA.tone || 0, masked), humCloth(MP.camo, 'shirt', 5.5), humCloth(MP.camo, 'pants', 5.5),
+    humCloth(milMat(MP.glove, 'glove', .8), 'glove', 1), humCloth(milMat(MP.boots, 'polymer', .6), 'boots', 1), humEyeMat()];
+  const mesh = new THREE.SkinnedMesh(humGeo(vn), mats); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
+  g.add(mesh); g.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(ART.human.bones.map(n => n === 'root' ? g : P[n])), mesh.matrixWorld);
+  if (rig.hat) { rig.hat.position.y -= .02; rig.hat.scale.multiplyScalar(.96); }   // a real skull is rounder and lower than the block head
+  rig.human = mesh; rig.humanVariant = vn;
+  return mesh;
+}
+
 const VM = {}; let vmCur = null, VM_HQ = false; const vmFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('flash'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
 vmFlash.scale.set(.22, .22, .22); vmFlash.visible = false;
 function buildVM(id) {
@@ -3187,8 +3271,8 @@ function applyQuality() {
   if (!HQ) { resize(); return; }
   const L = qualityLevel();
   G.gfxLights = [3, 4, 6][L];
-  if (G.lampPool && G.lampPool[0]) G.lampPool[0].castShadow = L >= 2;
-  if (G.sun && G.theme.outdoor) { const ms = L >= 1 ? 2048 : 1024; if (G.sun.shadow.mapSize.x !== ms) { G.sun.shadow.mapSize.set(ms, ms); if (G.sun.shadow.map) { G.sun.shadow.map.dispose(); G.sun.shadow.map = null; } } }
+  if (G.lampPool && G.lampPool[0]) { G.lampPool[0].castShadow = L >= 1; if (G.lampPool[1]) G.lampPool[1].castShadow = L >= 2; }
+  if (G.sun && G.theme.outdoor) { const ms = L >= 2 ? 4096 : L >= 1 ? 2048 : 1024; if (G.sun.shadow.mapSize.x !== ms) { G.sun.shadow.mapSize.set(ms, ms); if (G.sun.shadow.map) { G.sun.shadow.map.dispose(); G.sun.shadow.map = null; } } }
   if (POST.composer) { if (POST.ssao) POST.ssao.enabled = L >= 2; POST.render.enabled = !(POST.ssao && POST.ssao.enabled); if (POST.bloom) POST.bloom.enabled = L >= 1; }
   resize();
 }
@@ -3602,6 +3686,7 @@ function renderWatch() {
     <div class="row"><label for="oArt">Uploaded artwork</label><input id="oArt" type="checkbox" ${artOn() ? 'checked' : ''}></div>
     <div class="row"><label for="oModern">Combat rules</label><select id="oModern"><option value="1" ${save.opts.modern !== false ? 'selected' : ''}>Modern (sprint, slide, health recovers)</option><option value="0" ${save.opts.modern === false ? 'selected' : ''}>Classic</option></select></div>
     <div class="row"><label for="oAssist">Aim assist</label><select id="oAssist"><option value="auto" ${save.opts.assist == null ? 'selected' : ''}>Touch screens</option><option value="on" ${save.opts.assist === true ? 'selected' : ''}>Always</option><option value="off" ${save.opts.assist === false ? 'selected' : ''}>Off</option></select></div>
+    <div class="row"><label for="oPeople">People</label><select id="oPeople"><option value="real" ${save.opts.people !== 'classic' ? 'selected' : ''}>Realistic (Enhanced)</option><option value="classic" ${save.opts.people === 'classic' ? 'selected' : ''}>Classic</option></select></div>
     <div class="row"><label for="oFp">Weapons in view</label><select id="oFp"><option value="3d" ${save.opts.fpStyle !== 'art' ? 'selected' : ''}>3D models</option><option value="art" ${save.opts.fpStyle === 'art' ? 'selected' : ''}>Painted art</option></select></div>
     <div class="row"><label for="oSpr">Drawn weapons</label><input id="oSpr" type="checkbox" ${save.opts.sprites !== false ? 'checked' : ''}></div>
     <div class="row"><label for="oPix">Low-res 240p (Retro)</label><input id="oPix" type="checkbox" ${save.opts.pixel ? 'checked' : ''}></div>`;
@@ -3626,6 +3711,7 @@ function renderWatch() {
   bind('oModern', el => save.opts.modern = el.value === '1');
   bind('oAssist', el => save.opts.assist = el.value === 'on' ? true : el.value === 'off' ? false : null);
   bind('oFp', el => { save.opts.fpStyle = el.value; if (G.player) setViewModel(G.player.weapon); });
+  bind('oPeople', el => { save.opts.people = el.value; });
   bind('oGfx', el => { save.opts.gfx = el.value; renderWatch(); });
   bind('oQual', el => { save.opts.quality = el.value; if (el.value === 'auto') GFX.level = 2; applyQuality(); });
   const rs = $('#wRestart'); if (rs) rs.onclick = () => startMission(G.mi, G.diff);

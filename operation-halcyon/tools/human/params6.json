@@ -1,0 +1,20 @@
+{
+  "h0": {"muscle": 0.72, "weight": 0.48, "height": 0.1, "race": {"caucasian": 0.85, "african": 0.05, "asian": 0.1}, "tone": 0,
+         "rig": {"hipX": 0.095, "shX": 0.188},
+         "face": {"head/head-square.target": 0.5, "chin/chin-width-incr.target": 0.4, "nose/nose-hump-incr.target": 0.3, "eyebrows/eyebrows-trans-down.target": 0.3}},
+  "h1": {"muscle": 0.85, "weight": 0.55, "height": 0.25, "race": {"african": 0.85, "caucasian": 0.15}, "tone": 3,
+         "rig": {"hipX": 0.095, "shX": 0.188},
+         "face": {"head/head-oval.target": 0.4, "nose/nose-flaring-incr.target": 0.3, "mouth/mouth-lowerlip-volume-incr.target": 0.3, "chin/chin-prominent-incr.target": 0.3}},
+  "h2": {"muscle": 0.62, "weight": 0.38, "height": -0.15, "race": {"asian": 0.75, "caucasian": 0.25}, "tone": 1,
+         "rig": {"hipX": 0.095, "shX": 0.188},
+         "face": {"head/head-round.target": 0.3, "nose/nose-scale-vert-decr.target": 0.3, "cheek/l-cheek-bones-incr.target": 0.4, "cheek/r-cheek-bones-incr.target": 0.4}},
+  "h3": {"muscle": 0.9, "weight": 0.72, "height": 0.2, "race": {"caucasian": 0.7, "african": 0.15, "asian": 0.15}, "tone": 1,
+         "rig": {"hipX": 0.095, "shX": 0.188},
+         "face": {"head/head-rectangular.target": 0.5, "head/head-fat-incr.target": 0.4, "neck/neck-scale-horiz-incr.target": 0.5, "nose/nose-scale-horiz-incr.target": 0.3, "chin/chin-jaw-drop-incr.target": 0.3}},
+  "h4": {"muscle": 0.68, "weight": 0.5, "height": 0.0, "race": {"caucasian": 0.55, "asian": 0.25, "african": 0.2}, "tone": 2,
+         "rig": {"hipX": 0.095, "shX": 0.188},
+         "face": {"head/head-diamond.target": 0.3, "nose/nose-point-width-incr.target": 0.4, "mouth/mouth-scale-horiz-incr.target": 0.3, "chin/chin-cleft-incr.target": 0.4}},
+  "h5": {"muscle": 0.78, "weight": 0.42, "height": 0.15, "race": {"african": 0.5, "caucasian": 0.5}, "tone": 2,
+         "rig": {"hipX": 0.095, "shX": 0.188},
+         "face": {"head/head-invertedtriangular.target": 0.4, "nose/nose-greek-incr.target": 0.3, "eyebrows/eyebrows-angle-up.target": 0.3, "mouth/mouth-cupidsbow-incr.target": 0.3}}
+}
