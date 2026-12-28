@@ -882,7 +882,7 @@ const lam = (color, map, o) => {
 // =====================================================================
 //  Uploaded artwork: assets/<name>.webp. Anything missing keeps the built-in look.
 // =====================================================================
-const ASSET_LIST = ["rb_f01_body_c", "rb_f01_body_n", "rb_f01_body_r", "rb_f01_equipment_c", "rb_f01_equipment_n", "rb_f01_equipment_r", "rb_f01_head_c", "rb_f01_head_n", "rb_f01_head_r", "rb_f01_helmet_c", "rb_f01_helmet_n", "rb_f01_helmet_r", "rb_f02_body_c", "rb_f02_body_n", "rb_f02_body_r", "rb_f02_equipment_c", "rb_f02_equipment_n", "rb_f02_equipment_r", "rb_f02_head_c", "rb_f02_head_n", "rb_f02_head_r", "rb_f02_helmet_c", "rb_f02_helmet_n", "rb_f02_helmet_r", "rb_m01_body_c", "rb_m01_body_n", "rb_m01_body_r", "rb_m01_combat_knife_c", "rb_m01_combat_knife_n", "rb_m01_combat_knife_r", "rb_m01_equipment_c", "rb_m01_equipment_n", "rb_m01_equipment_r", "rb_m01_head_c", "rb_m01_head_n", "rb_m01_head_r", "rb_m01_helmet_c", "rb_m01_helmet_n", "rb_m01_helmet_r", "rb_m02_body_c", "rb_m02_body_n", "rb_m02_body_r", "rb_m02_head_c", "rb_m02_head_n", "rb_m02_head_r", "rb_m03_body_c", "rb_m03_body_n", "rb_m03_body_r", "rb_m03_equipment_c", "rb_m03_equipment_n", "rb_m03_equipment_r", "rb_m03_head_c", "rb_m03_head_n", "rb_m03_head_r", "rb_m03_helmet_c", "rb_m03_helmet_n", "rb_m03_helmet_r", "rb_m03_pistol_c", "rb_m03_pistol_n", "rb_m03_pistol_r", "rb_m04_body_c", "rb_m04_body_n", "rb_m04_body_r", "rb_m04_equipment_c", "rb_m04_equipment_n", "rb_m04_equipment_r", "rb_m04_head_c", "rb_m04_head_n", "rb_m04_head_r", "rb_m04_helmet_c", "rb_m04_helmet_n", "rb_m04_helmet_r", "rb_m05_body_c", "rb_m05_body_n", "rb_m05_body_r", "rb_m05_head_c", "rb_m05_head_n", "rb_m05_head_r", "rb_m06_body_c", "rb_m06_body_n", "rb_m06_body_r", "rb_m06_head_c", "rb_m06_head_n", "rb_m06_head_r", "gun_m4_c", "gun_m4_n", "gun_m4_orm", "human_face", "human_face_n", "human_eye", "human_mask", "human_cloth_n", "human_cloth_ao", "char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
+const ASSET_LIST = ["rb_f01_body_c", "rb_f01_body_n", "rb_f01_body_r", "rb_f01_equipment_c", "rb_f01_equipment_n", "rb_f01_equipment_r", "rb_f01_head_c", "rb_f01_head_n", "rb_f01_head_r", "rb_f01_helmet_c", "rb_f01_helmet_n", "rb_f01_helmet_r", "rb_f02_body_c", "rb_f02_body_n", "rb_f02_body_r", "rb_f02_equipment_c", "rb_f02_equipment_n", "rb_f02_equipment_r", "rb_f02_head_c", "rb_f02_head_n", "rb_f02_head_r", "rb_f02_helmet_c", "rb_f02_helmet_n", "rb_f02_helmet_r", "rb_m01_body_c", "rb_m01_body_n", "rb_m01_body_r", "rb_m01_combat_knife_c", "rb_m01_combat_knife_n", "rb_m01_combat_knife_r", "rb_m01_equipment_c", "rb_m01_equipment_n", "rb_m01_equipment_r", "rb_m01_head_c", "rb_m01_head_n", "rb_m01_head_r", "rb_m01_helmet_c", "rb_m01_helmet_n", "rb_m01_helmet_r", "rb_m02_body_c", "rb_m02_body_n", "rb_m02_body_r", "rb_m02_head_c", "rb_m02_head_n", "rb_m02_head_r", "rb_m03_body_c", "rb_m03_body_n", "rb_m03_body_r", "rb_m03_equipment_c", "rb_m03_equipment_n", "rb_m03_equipment_r", "rb_m03_head_c", "rb_m03_head_n", "rb_m03_head_r", "rb_m03_helmet_c", "rb_m03_helmet_n", "rb_m03_helmet_r", "rb_m03_pistol_c", "rb_m03_pistol_n", "rb_m03_pistol_r", "rb_m04_body_c", "rb_m04_body_n", "rb_m04_body_r", "rb_m04_equipment_c", "rb_m04_equipment_n", "rb_m04_equipment_r", "rb_m04_head_c", "rb_m04_head_n", "rb_m04_head_r", "rb_m04_helmet_c", "rb_m04_helmet_n", "rb_m04_helmet_r", "rb_m05_body_c", "rb_m05_body_n", "rb_m05_body_r", "rb_m05_head_c", "rb_m05_head_n", "rb_m05_head_r", "rb_m06_body_c", "rb_m06_body_n", "rb_m06_body_r", "rb_m06_head_c", "rb_m06_head_n", "rb_m06_head_r", "gun_m4_c", "gun_uzi_c", "gun_uzi_n", "gun_uzi_orm", "gun_m4_n", "gun_m4_orm", "human_face", "human_face_n", "human_eye", "human_mask", "human_cloth_n", "human_cloth_ao", "char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
 const ART = { img: {}, tex: {}, env: {}, models: {}, ready: false, loading: null };
 const artOn = () => save.opts.art !== false;
 function flattenModel(root) {   // bake node transforms and merge parts that share a material: one mesh per material
@@ -1626,6 +1626,41 @@ function gunModel(type) {
   return g;
 }
 // limb targets per stance: [upperArm x, z], forearm x for each arm
+// Long guns are carried, not dangled: the rifle rides in chest space in one of three stances and both arms are
+// solved (two-bone IK) to its grip and handguard. p = grip position: x as a share of the shoulder's x, y below the
+// shoulder, z forward; pitch > 0 lowers the muzzle, yaw turns it across the body.
+const GUNHOLD = {
+  aim: { p: [.5, .06, .19], pitch: .02, yaw: .04, el: 1 },     // shouldered, sights at the eye line
+  idle: { p: [.45, -.3, .26], pitch: .62, yaw: .32 },      // low ready: stock in the shoulder, muzzle at the floor ahead
+  run: { p: [.3, -.24, .24], pitch: -.75, yaw: .9 },       // port arms: across the chest, muzzle up and to the support side
+};
+const HANDGUARD = { ks7: [0, .035, .3], rattler: [0, .01, .11] };
+const _ikA = new V3(), _ikB = new V3(), _ikE = new V3(), _ikP = new V3(), _ikD = new V3(), _ikQ = new THREE.Quaternion(), _ikM = new THREE.Matrix4(), _ikDN = new V3(0, -1, 0);
+function ik2(arm, fore, S, T, L2, pole) {   // shoulder S and target T in the arm's parent space
+  const L1 = fore.position.length(); _ikD.subVectors(T, S); let len = _ikD.length(); len = clamp(len, Math.abs(L1 - L2) + .01, L1 + L2 - .005); _ikD.normalize();
+  const ax = (L1 * L1 - L2 * L2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, L1 * L1 - ax * ax));
+  _ikP.copy(pole).addScaledVector(_ikD, -pole.dot(_ikD)).normalize();
+  _ikE.copy(S).addScaledVector(_ikD, ax).addScaledVector(_ikP, h);
+  arm.quaternion.setFromUnitVectors(_ikA.copy(fore.position).normalize(), _ikB.subVectors(_ikE, S).normalize());
+  _ikB.copy(S).addScaledVector(_ikD, len).sub(_ikE).normalize().applyQuaternion(_ikQ.copy(arm.quaternion).invert());
+  fore.quaternion.setFromUnitVectors(_ikDN, _ikB);
+}
+function holdLongGun(a, P, dt) {
+  const gm = a.gunMesh, on = !a.dead && a.pose !== 'cower';
+  if (!on) { if (gm.parent !== P.foreR) { P.foreR.add(gm); gm.position.set(0, -.33, .015); gm.rotation.set(Math.PI / 2, 0, 0); } return; }
+  if (gm.parent !== P.upper) { P.upper.add(gm); gm.rotation.order = 'YXZ'; a.hold = null; }
+  const ps = a.debugPose || a.pose, want = GUNHOLD[ps === 'aim' ? 'aim' : ps === 'run' ? 'run' : 'idle'], SR = P.armR.position, SL = P.armL.position, sR = Math.sign(SR.x) || -1;
+  const h = a.hold || (a.hold = { x: want.p[0], y: want.p[1], z: want.p[2], pitch: want.pitch, yaw: want.yaw }), k = Math.min(1, dt * 7);
+  for (const [n, v] of [['x', want.p[0]], ['y', want.p[1]], ['z', want.p[2]], ['pitch', want.pitch], ['yaw', want.yaw], ['el', want.el || 0]]) h[n] = lerp(h[n] == null ? v : h[n], v, k);
+  const rk = a.recoilK || 0, sway = a.pose === 'run' ? Math.sin(a.walkPhase || 0) * .025 : 0;
+  gm.position.set(SR.x * h.x, SR.y + h.y + sway, SR.z + h.z - rk * .035);
+  gm.rotation.set(h.pitch - rk * .09, -sR * h.yaw, 0);
+  gm.updateMatrix();
+  // right hand on the grip; the gun's origin is the grip, so the hand point sits there
+  const el = lerp(0, 1, h.el == null ? 0 : h.el); ik2(P.armR, P.foreR, SR, gm.position.clone(), .33, new V3(sR * (.7 + el * .5), -1 + el * .55, -.25));
+  const hg = HANDGUARD[a.gun] || HANDGUARD.ks7; const T = new V3(hg[0], hg[1] - .02, hg[2]).applyMatrix4(gm.matrix);
+  ik2(P.armL, P.foreL, SL, T, .33, new V3(-sR * .35, -1, -.1));
+}
 const POSES = {
   pistol: { idle: [[-.35, -.05], -.5, null, null], aim: [[-1.5, -.3], -.04, [-1.42, .44], -.16], run: [[-.65, 0], -.9, null, null] },
   long: { idle: [[-.55, -.12], -.72, [-.72, .42], -.62], aim: [[-.35, -.1], -1.2, [-1.2, .58], -.05], run: [[-.72, -.12], -.92, [-.95, .48], -.72] },
@@ -1647,7 +1682,7 @@ function spawnActor(kind, x, z, o) {
   a.baseHeading = a.heading;
   rig.meshes.forEach(m => m.userData.actor = a);
   if (a.gun) {
-    const gm = gunModel(a.gun); gm.position.set(0, -.33, .015); gm.rotation.x = Math.PI / 2; rig.parts.foreR.add(gm);
+    const gm = gunModel(a.gun); gm.position.set(0, -.33, .015); gm.rotation.x = Math.PI / 2; rig.parts.foreR.add(gm); a.gunMesh = gm;
     const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('flash'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     fl.scale.setScalar(a.gun === 'pistol' ? .32 : .45); fl.position.copy(gm.userData.muzzle); fl.visible = false; gm.add(fl); a.flash = fl;
     a.longGun = a.gun === 'ks7' || a.gun === 'rattler';
@@ -2180,6 +2215,7 @@ function knockHat(a, dir) {
 }
 function killActor(a, zone, dir, src) {
   a.dead = true; a.deathT = 0; a.flash && (a.flash.visible = false);
+  if (a.longGun && a.gunMesh) holdLongGun(a, a.parts, 0);   // the rifle goes back to the hand it falls with
   a.deathType = zone === 'blast' ? 'blast' : zone === 'head' ? pick(['back', 'spin', 'back']) : pick(['crumple', 'forward', 'spin', 'back', 'crumple']);
   a.blastV = new V3(dir.x, 0, dir.z).normalize().multiplyScalar(zone === 'blast' ? 5 : 0);
   a.deathSpin = (Math.random() < .5 ? -1 : 1) * rand(3, 6);
@@ -2399,6 +2435,7 @@ function animate(a, dt) {
   const rec = a.flashT > 0 ? 1 : 0; a.recoilK = lerp(a.recoilK || 0, rec, Math.min(1, dt * (rec ? 40 : 10)));
   P.armR.rotation.x -= a.recoilK * (a.gun === 'krait' ? .32 : a.longGun ? .12 : .2);
   if (a.longGun || a.gun === 'krait') P.armL.rotation.x -= a.recoilK * .1;
+  if (a.longGun && a.gunMesh) holdLongGun(a, P, dt);
   // hit reaction: eased snap back (no single-frame jump) that springs back as the flinch wears off
   a.flinchV = lerp(a.flinchV || 0, a.flinch / .35, Math.min(1, dt * (a.flinch > (a.flinchV || 0) * .35 ? 30 : 9)));
   const fv = a.flinchV;
@@ -2708,7 +2745,7 @@ function gunTexMat(id, enemy) {
   if (HQ) { const orm = tx('orm');   // anodised aluminium / phosphate steel: a coated finish, mostly dielectric with sharp edge highlights
     m = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.55, 1.55, 1.6), map: tx('c', true), normalMap: tx('n'), roughnessMap: orm, metalnessMap: orm, roughness: .85, metalness: .32 });
     m.userData.metal = .32; addDetail(m, 'metal', .6); }
-  else m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tx('c', true) });
+  else m = new THREE.MeshLambertMaterial({ color: new THREE.Color(1.35, 1.35, 1.4), map: tx('c', true) });
   return GTEX[k] = m;
 }
 function gunMat(id, name) {
@@ -2775,7 +2812,7 @@ const GRIPS = {   // hand placement per weapon, gun space (metres; grip at the o
   // the scanned pistol: web of the hand high under the tang, knuckle line raking down the grip, support hand wrapped over the fingers
   rbpistol: { r: [[.03, -.018, .074], [0, -.95, .3], [0, -.3, -.95], [.42, -.55, .72]], l: [[-.034, -.03, .066], [0, -.95, .3], [-.25, -.29, -.92], [-.5, -.55, .67]] },
   pistol: { r: [[.031, .002, .07], [0, -.97, .26], [0, -.26, -.97], [.42, -.55, .72]], l: [[-.036, -.012, .062], [0, -.97, .26], [0, -.26, -.97], [-.5, -.55, .67]] },
-  rattler: { r: [[.033, -.02, .075], [0, -.97, .2], [0, -.2, -.97], [.42, -.55, .72]], l: [[-.036, -.03, -.17], [0, 0, 1], [1, 0, 0], [-.55, -.62, .55]] },
+  rattler: { r: [[.03, -.02, .066], [0, -.99, .12], [0, -.12, -.99], [.42, -.55, .72]], l: [[-.034, -.034, .058], [0, -.99, .12], [-.22, -.12, -.97], [-.5, -.55, .67]], cup: true },
   ks7: { r: [[.03, -.012, .07], [0, -.96, .28], [0, -.28, -.96], [.42, -.55, .72]], l: [[-.036, .03, -.25], [0, 0, 1], [1, 0, 0], [-.5, -.6, .62]] },
 };
 const POSE = {
@@ -2935,10 +2972,10 @@ function buildVM3(id) {
     ud.magHome = ud.parts.mag.position.clone(); ud.magRot = ud.parts.mag.rotation.x;
     const real = fpArmsOn(), G2 = (ud.rbPistol && GRIPS.rbpistol) || GRIPS[id] || GRIPS.pistol, rh = fpHand(1), lh = fpHand(-1);
     placeHand(rh, ...G2.r); placeHand(lh, ...G2.l); gun.add(rh); gun.add(lh);
-    applyPose(rh, real ? 'rgrip' : 'grip', true); applyPose(lh, GRIPS[id] ? (real ? 'runder' : 'under') : (real ? 'rcup' : 'cup'));
+    applyPose(rh, real ? 'rgrip' : 'grip', true); applyPose(lh, GRIPS[id] && !GRIPS[id].cup ? (real ? 'runder' : 'under') : (real ? 'rcup' : 'cup'));
     ud.rh = rh; ud.lh = lh; ud.lhHome = lh.position.clone(); ud.lhQ = lh.quaternion.clone();
-    ud.hip = id === 'ks7' ? [.12, -.135, -.29] : id === 'rattler' ? [.115, -.13, -.3] : [.135, -.15, -.3];
-    ud.adsZ = id === 'ks7' ? -.2 : id === 'rattler' ? -.25 : -.27;
+    ud.hip = id === 'ks7' ? [.12, -.135, -.29] : id === 'rattler' ? [.15, -.13, -.33] : [.135, -.15, -.3];
+    ud.adsZ = id === 'ks7' ? -.2 : id === 'rattler' ? -.27 : -.27;
   } else if (id === 'fists') {
     const rh = fpHand(1), lh = fpHand(-1); applyPose(rh, 'fist'); applyPose(lh, 'fist');
     placeHand(rh, [.13, -.17, -.3], [1, -.15, 0], [-.2, .8, -.5], [.15, -.9, .4]); placeHand(lh, [-.13, -.17, -.31], [-1, -.15, 0], [.2, .8, -.5], [-.15, -.9, .4]); gun.add(rh); gun.add(lh); ud.rh = rh; ud.lh = lh; ud.punch = rh; ud.punchHome = rh.position.clone(); ud.fists = true;
@@ -3195,7 +3232,7 @@ function gunGeoC(id, pn, mn, d) { const k = id + pn + mn; if (!GGEO.has(k)) GGEO
 function addOptics(gun, id, M) {
   const red = new THREE.MeshBasicMaterial({ color: 0xff2a1a }), glass = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: .14, depthWrite: false, side: THREE.DoubleSide });
   const add = (geo, m, x, y, z, rx) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (rx) o.rotation.x = rx; gun.add(o); return o; };
-  if (id === 'rattler') {   // tube red-dot sight
+  if (id === 'rattler' && !ART.guns.rattler.tex) {   // tube red-dot sight (old block model only; the Uzi uses its iron sights)
     add(milBox(.026, .016, .05), M('DarkMetal'), 0, .158, -.07);
     const tube = add(new THREE.CylinderGeometry(.0185, .0185, .062, HQ ? 20 : 10, 1, true), M('Black'), 0, .186, -.072, Math.PI / 2); tube.material = tube.material.clone(); tube.material.side = THREE.DoubleSide;
     add(new THREE.TorusGeometry(.0185, .003, 6, HQ ? 20 : 10), M('Black'), 0, .186, -.103); add(new THREE.TorusGeometry(.0185, .003, 6, HQ ? 20 : 10), M('Black'), 0, .186, -.041);
