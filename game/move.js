@@ -21,14 +21,14 @@ Actor.prototype.legStep = function (dt, t) {
   const beat = Math.cos(2 * (this.gait - duty * Math.PI)); // lowest as a foot takes the weight, highest between steps
   const want = W * (this.skate ? -.13 * L + .02 * L * beat : -need - .02 * L + fl * L * .2 * (1 - beat) / 2 - fl * .05 * L) - this.duck * .44 * L - .008 * L; this.hipY = towards(this.hipY || 0, want, dt, 26);
   const sway = (this.skate ? .1 : .035) * Math.sin(this.gait) * W * (this.style || 1); this.body.position.set(sway, this.hipY, 0);
-  const idle = this.stance && !this.clips.length ? 1 - W : 0; if (idle) this.bod.rotation.z += this.stance * .035 * idle;
+  const lk = this.leanK || 0, idle = this.stance ? 1 - W : 0, hipX = lk * .05 * idle * (1 - this.duck); this.body.position.x += hipX; this.bod.rotation.z += lk * .045 * idle;
   if (this.skate) { this.body.rotation.z += -Math.sin(this.gait) * .07 * W; this.bod.rotation.x += .17 * W; }
   this.bod.rotation.x += this.duck * .42; if (fl) this.bod.rotation.x += fl * .1 * W;
   for (const [i, l] of this.legs.entries()) {
-    const [fz, fy, fa, out] = foot[i], S_ = i ? -1 : 1, free = S_ === this.stance ? idle : 0, z = fz * W + free * .07 * L + this.duck * (i ? .1 : -.12) * L, y = fy * W + shuffle * Math.max(0, Math.sin(t * .021 + i * Math.PI)) * .13 * L, h = Math.max(.12 * L, L + this.hipY - y), d = clamp(Math.hypot(z, h), .3 * L, L * .9995);
+    const [fz, fy, fa, out] = foot[i], S_ = i ? -1 : 1, free = Math.max(0, S_ * lk) * idle, z = fz * W + free * .07 * L + this.duck * (i ? .1 : -.12) * L, y = fy * W + shuffle * Math.max(0, Math.sin(t * .021 + i * Math.PI)) * .13 * L, h = Math.max(.12 * L, L + this.hipY - y), d = clamp(Math.hypot(z, h), .3 * L, L * .9995);
     const knee = Math.PI - Math.acos(clamp((T * T + Q * Q - d * d) / (2 * T * Q), -1, 1)), hip = Math.atan2(z, h) + Math.acos(clamp((T * T + d * d - Q * Q) / (2 * T * d), -1, 1));
     l.leg.rotation.x = -hip; l.shin.rotation.x = knee; l.foot.rotation.x = hip - knee + (fa * W) * D + (this.tap && !i ? Math.max(0, Math.sin(t * .012)) * -.35 : 0);
-    l.leg.rotation.z = S_ * (.035 * idle + out * W * .8 + this.duck * .2) - (out ? 0 : sway * .7);
+    l.leg.rotation.z = S_ * (.035 * idle + out * W * .8 + this.duck * .2) - (out ? 0 : (sway + hipX) / L);
   }
 };
 // ---------- hands

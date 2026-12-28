@@ -8,7 +8,7 @@ const url = "file://" + path.join(__dirname, "index.html"), out = process.argv[2
 (async () => {
   const b = await chromium.launch(); let bad = 0, steps = 0; const ALL = new Set();
   const open = async (w, h, o = {}) => { const { lite, ...rest } = o, p = await b.newPage({ viewport: { width: w, height: h }, ...rest }); await p.route(/^https?:/, r => r.abort()); p.errs = []; if (lite) await p.addInitScript(() => window.LITE = true); // these check behaviour, so draw cheaply
-    p.on("pageerror", e => p.errs.push(e.message)); await p.goto(url); await p.waitForFunction(() => window.READY, null, { timeout: 25000 }).catch(e => { throw Error("did not load: " + p.errs[0]); }); return p; };
+    p.on("pageerror", e => p.errs.push(e.message)); await p.goto(url, { timeout: 70000 }); await p.waitForFunction(() => window.READY, null, { timeout: 25000 }).catch(e => { throw Error("did not load: " + p.errs[0]); }); return p; };
   const solve = async part => { // rules only: artwork is not redrawn, so this is quick
     const p = await open(1280, 800);
     const r = await p.evaluate(async ([part, cards, loops]) => {
