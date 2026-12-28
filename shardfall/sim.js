@@ -156,7 +156,7 @@ const SIM = ((D) => {
     const from = get(S, sh.by); let d = sh.d; if (t) { if (T[t.t].heavy) d += sh.bh; if (t.sh > 0 && T[sh.t].strip) d *= T[sh.t].strip; if (sh.low && !flies(t) && S.rt.map.ht[C(t.x, t.y)] > sh.low - 1 + .5) d *= .7; hurt(S, t, d, from, sh.p); }
     if (sh.spl) blast(S, sh.x, sh.y, sh.spl, d, sh.p, from, sh.air, 1, t);
     if (sh.bn && t) { let b = null, bd = 3.2; near(S, t.x, t.y, 4, e => { if (e.p !== sh.p && e !== t && e.hp > 0) { const q = hyp(e.x - t.x, e.y - t.y); if (q < bd) { bd = q; b = e; } } }); if (b) { S.shots.push({ ...sh, x: t.x, y: t.y, tx: b.x, ty: b.y, to: b.id, d: sh.d * .6, bn: 0 }); } }
-    S.rt.ev.push({ k: 'hit', x: sh.x, y: sh.y, r: T[sh.t]?.race, spl: sh.spl, a: t && flies(t), t: sh.t, o: t ? T[t.t].race : -1, d: sh.dep });
+    S.rt.ev.push({ k: 'hit', x: sh.x, y: sh.y, r: T[sh.t]?.race, spl: sh.spl, a: t && flies(t), t: sh.t, o: t ? T[t.t].race : -1, d: sh.dep, to: t ? t.id : 0, f: Math.atan2(sh.x - sh.sx, sh.y - sh.sy) });
   }
   function fire(S, u, t) {
     const w = weapon(u), d = T[u.t], P = S.p[u.p]; let cd = w.cd; if (u.stim > S.tick) cd /= 1.5; if (u.rage > S.tick) cd /= 1.4; if (u.slow > S.tick) cd *= 3; u.w = sec(cd); u.f = Math.atan2(t.x - u.x, t.y - u.y); u.at = S.tick;

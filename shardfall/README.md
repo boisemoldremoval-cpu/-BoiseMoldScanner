@@ -29,6 +29,10 @@ A 3D real-time strategy game in the browser: three asymmetric factions, three ma
 
 Each building runs on its own clock, set in `live()` in `view.js`: slow at rest, faster while it works, faltering when badly hurt. The shader gets it through `iQ`: turret angle, recoil or door, clock, and mode (10 steel, 20 flesh, 30 gold, plus how hard it works; plus 9 when the lights are out). `fumes()` adds smoke, sparks and spores. Collapses are in `fx.R`.
 
+## Battle effects
+
+All particles go through `fx.p()` in `view.js` and are drawn by `puff` in `gfx.js`, which knows five kinds: spark, smoke, fireball that cools into soot, flame, and liquid drop. `fx.boom()` is an explosion and `fx.struck()` a hit, which depends on what was struck. Keep flashes short and smoke thin, so units stay visible.
+
 To rebuild the units: `cd tools && npm i meshoptimizer@0.22.0 && node sculpt.js && node sculpt.js join`.
 
 To rebuild the props: `node tools/scans.js <folder>`, where the folder holds one Poly Haven glTF model per subfolder, saved as `m.gltf`. It needs Python with Pillow.
