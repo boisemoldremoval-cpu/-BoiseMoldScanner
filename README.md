@@ -42,6 +42,7 @@ Scripture taken from the Holy Bible, NEW INTERNATIONAL VERSION®, NIV® Copyrigh
 | `lantern/gospel.js` | The good news, passing it on, the children's journals, talking points and bigger words |
 | `lantern/shade.js` | Soft contact shadows, worked out from the finished picture |
 | `lantern/show.js` | The little scenes that play when one thing is used on another |
+| `lantern/team.js` | Team missions: each child sees a different piece in their own time, and it only works when they share it |
 | `lantern/gestures.js` | How people act: gestures for each person and each verse, waiting poses, and the big scenes |
 | `lantern/puzzles.js` | The hands-on puzzles, the "I found out" pages and the quest map |
 | `lantern/cast3d.js`, `rooms3d.js`, `items3d.js` | People and animals, the 12 places, and the things in your pockets, all modelled in code |

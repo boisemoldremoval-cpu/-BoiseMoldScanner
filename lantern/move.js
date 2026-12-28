@@ -6,7 +6,7 @@ const ease = k => k * k * (3 - 2 * k), towards = (a, b, dt, tau) => a + (b - a) 
 const stepOf = A => { const v = Math.max(.08, A.speed || .2) * 10; return v / (A.skate ? 1.5 + v * .06 : 3.5 + v * .24); }, stride = A => Math.PI / stepOf(A);
 
 Actor.prototype.legStep = function (dt, t) {
-  const G = this.legs[0], T = -G.shin.position.y, Q = -G.foot.position.y, L = T + Q, W = this.walk, k = this.k || 1;
+  const G = this.legs[0], T = -G.shin.position.y, Q = -G.foot.position.y, L = T + Q, W = this.W_ || 0, k = this.k || 1;
   this.duck = towards(this.duck || 0, this.duckTo || 0, dt, 85);
   const S = this.S_ = towards(this.S_ || stepOf(this), stepOf(this), dt, 60) / k, E = Math.min(L * 1.02, S * 1.16), duty = E / (2 * S), fl = Math.max(0, .5 - duty) * 2, C = this.gait / 6.28318, foot = [];
   let need = 0; const shuffle = clamp(Math.abs(this.rv) * 6 - .25, 0, 1) * (1 - W);
@@ -37,10 +37,9 @@ const DOWN = new THREE.Vector3(), Quat = new THREE.Group().quaternion.constructo
 Actor.prototype.reach = function (p, i = 1, from) { if (!this.arms[i]) return; this.grabs ||= []; const g = this.grabs[i]; if (g) { g.goal = p.clone(); g.on = 1; g.sw = 0; } else this.grabs[i] = { p: (from || p).clone(), goal: p.clone(), w: 0, on: 1 }; };
 Actor.prototype.letGo = function (i) { for (const [n, g] of (this.grabs || []).entries()) if (g && (i === undefined || i === n)) g.on = 0; };
 Actor.prototype.armStep = function (dt) {
-  if (!this.grabs) return; for (const [i, g] of this.grabs.entries()) { if (!g) continue; g.w = towards(g.w, g.on, dt, g.on ? 80 : 130); if (!g.on && g.w < .02) { this.grabs[i] = null; if (this.give) { this.arms[i].arm.scale.y = this.arms[i].hand.scale.y = 1; } continue; } g.p.lerp(g.goal, 1 - Math.exp(-dt / 95)); const a = this.arms[i], [u, f] = palm(a);
+  if (!this.grabs) return; for (const [i, g] of this.grabs.entries()) { if (!g) continue; g.u = towards(g.u ?? g.w, g.on, dt, g.on ? 62 : 85); g.w = towards(g.w, g.u, dt, g.on ? 50 : 75); if (!g.on && g.w < .004) { this.grabs[i] = null; if (this.give) { this.arms[i].arm.scale.y = this.arms[i].hand.scale.y = 1; } continue; } (g.m ||= g.p.clone()).lerp(g.goal, 1 - Math.exp(-dt / 58)); g.p.lerp(g.m, 1 - Math.exp(-dt / 48)); const a = this.arms[i], [u, f] = palm(a);
     this.bod.updateWorldMatrix(true, false); const v = this.bod.worldToLocal(g.p.clone()).sub(a.arm.position), v0 = v.length(), d = clamp(v0, Math.abs(u - f) + .06, (u + f) * .985), k = Math.PI - Math.acos(clamp((u * u + f * f - d * d) / (2 * u * f), -1, 1));
     DOWN.set(0, -u - f * Math.cos(k), f * Math.sin(k)).normalize(); AIMQ.setFromUnitVectors(DOWN, v.normalize()); if (g.sw) AIMQ.premultiply(upQ.setFromAxisAngle(v, (i ? -1 : 1) * g.sw)); if (this.give) { const st = 1 + (clamp(v0 / ((u + f) * .985), 1, this.give) - 1) * g.w; a.arm.scale.y = st; a.hand.scale.y = 1 / st; } a.arm.quaternion.slerp(AIMQ, g.w); a.fore.rotation.x = lerp(a.fore.rotation.x, -k, g.w); a.fore.rotation.z *= 1 - g.w; a.hand.rotation.x = lerp(a.hand.rotation.x, -.25, g.w); }
-  for (const c of [this.card, this.card2]) if (c) { c.parent.updateWorldMatrix(true, false); c.quaternion.copy(c.parent.getWorldQuaternion(upQ).invert()); } // whatever is held stays the right way up
 };
 const HELD = .5; function holdItem(A, i, k = HELD) { if (!A?.grip) return; if (A.card) { A.grip.remove(A.card); free(A.card); A.card = null; } if (i) { A.card = grp(null, itemModel(i)); A.card.scale.setScalar(k / A.k); A.grip.add(A.card); } }
 // A point in front of someone, measured from the way they face: sideways, height, forward
@@ -49,7 +48,7 @@ const SHOULDER = A => (A.bod.position.y + (A.arms[1]?.arm.position.y || .7)) * A
 
 // Walks a hero a step or two nearer without changing where the story says they are
 function shiftTo(A, x, z, ms = 0) { if (!can()) { A.off = null; return Promise.resolve(); } const [a, b] = A.off || [0, 0], d = Math.hypot(x - a, z - b); if (d < .03) return Promise.resolve(); const T = ms || 170 + d * 300; let u = 0, k0 = 0; A.speed = d / T * 100;
-  return new Promise(done => { A.step_ = dt => { u += dt; const k = ease(Math.min(1, u / T)); A.off = [lerp(a, x, k), lerp(b, z, k)]; A.gait += d * (k - k0) * stride(A); k0 = k; A.walk = lerp(A.walk, u < T * .85 ? .9 : 0, .22); stand(A.who); if (u >= T) { A.step_ = null; A.speed = 0; A.walk = 0; if (!x && !z) A.off = null; done(); } }; A.stepDone = done; }); }
+  return new Promise(done => { A.step_ = dt => { u += dt; const k = ease(Math.min(1, u / T)); A.off = [lerp(a, x, k), lerp(b, z, k)]; A.gait += d * (k - k0) * stride(A); k0 = k; A.walk = u < T * .85 ? .9 : 0; stand(A.who); if (u >= T) { A.step_ = null; A.speed = 0; A.walk = 0; if (!x && !z) A.off = null; done(); } }; A.stepDone = done; }); }
 let deal = null, focus = null; // the thing being handled right now, and what everyone is looking at
 const headingTo = (A, to, max = 122) => { const p = posOf(A); return clamp(Math.atan2(to.x - p.x, to.z - p.z) / D, -max, max); };
 function surface(n, p) { // where a hand would touch this thing

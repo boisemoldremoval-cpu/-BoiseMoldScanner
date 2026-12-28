@@ -255,8 +255,8 @@ let GOAL = {
   6: [["Find out why Mary is crying", s => s.f.metMagda], ["Look inside the tomb", s => s.f.told], ["Tell Thomas", s => s.f.believes]]
 };
 let LEADS = {
-  1: [["Shift a sheep off the hay", s => s.f.hay], ["Find something to wrap a baby in", s => s.f.cloth]], 2: [["Move a goose", s => s.f.goose], ["Borrow a pillow from Bethlehem", s => s.f.pillow]],
-  3: [["Ask a boy about his lunch", s => s.f.askedBoy || s.f.lunch], ["Find a basket", s => s.f.basket]], 4: [["Find a step for a short man", s => s.f.up || s.f.down]], 5: [["Borrow a donkey's favorite snack from Theo", s => s.f.clover]], 6: [["Collect three clues", s => s.f.told]]
+  1: [["Shift a sheep off the hay", s => s.f.hay], ["Find something to wrap a baby in", s => s.f.cloth]], 2: [["Move a goose", s => s.f.goose], ["Team up: pick the right pillow", s => s.f.pillow]],
+  3: [["Ask a boy about his lunch", s => s.f.askedBoy || s.f.lunch], ["Find a basket", s => s.f.basket]], 4: [["Find a step for a short man", s => s.f.up || s.f.down]], 5: [["Borrow a donkey's favorite snack from Theo", s => s.f.clover], ["Team up: play for a donkey", s => s.f.colt]], 6: [["Collect three clues", s => s.f.told]]
 };
 const nudgeOf = q => `${HERO[q.by].name} could help somebody ${{ hills: "up on the hill", town: "in Bethlehem", stable: "in the stable", lake: "by the lake", meadow: "on the green hillside", road: "on the Jericho road", gate: "by the city gate", upper: "in the upstairs room", garden: "in the garden", camp: "by the fire", trees: "by the olive trees", shore: "on the beach, long before", loft: "in the attic" }[q.room]}.`;
 

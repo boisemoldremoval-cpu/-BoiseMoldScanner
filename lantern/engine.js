@@ -84,7 +84,7 @@ async function walk(x, y, run, r = S.at[S.hero][0]) {
     const dt = clamp(t - last, 0, 60); last = t; const far = d - gone > 900, v = run || walk.run ? .86 : far ? .52 : .31, on = walkTok === tok && S.hero === h, left = d - gone, go_ = (turned ||= Math.abs(A.ry - head_) < 52 || t - t00 > 420) ? Math.min(1, .25 + gone / 45, .3 + left / 60) : 0; A.speed = v; const adv = Math.min(left, v * go_ * dt); gone += adv; A.gait += adv * U * stride(A); if (A.off) { const q = Math.exp(-dt / 160); A.off = Math.hypot(A.off[0] *= q, A.off[1] *= q) < .01 ? null : A.off; } if (turned) A.walk = lerp(A.walk, 1, Math.min(1, dt / 80)); const k = Math.min(1, gone / d);
     if (on) { const Y = y0 + (y - y0) * k; setAt(h, x0 + (x1 - x0) * k, Y); stand(h); const n = Math.floor(A.gait / Math.PI); if (n !== foot) { foot = n; footfall(h, v > .5); if (v > .5) burst(posOf(A).add(V3(-dir * .15, .05, 0)), "#fff6e0", 3, .4); } }
     if (on && k < 1) return requestAnimationFrame(f);
-    if (walkTok === tok || !walkTok || S.hero !== h) { A.speed = A.busy = 0; A.feel(""); walk.run = false; if (walkTok === tok) walkTok = null; const rest = () => { if (A.speed) return; A.walk *= .72; if (A.walk > .02) requestAnimationFrame(rest); else A.walk = 0; }; rest(); A.face_ = dir * 34; if (on && d > 60) { A.pv += .16; A.lv -= dir * .1; if (d > 700) { A.pv += .14; burst(posOf(A).add(V3(dir * .3, .05, 0)), "#fff6e0", 12, .7); } } }
+    if (walkTok === tok || !walkTok || S.hero !== h) { A.speed = A.busy = 0; A.feel(""); walk.run = false; if (walkTok === tok) walkTok = null; A.walk = 0; A.face_ = dir * 34; if (on && d > 60) { A.pv += .16; A.lv -= dir * .1; if (d > 700) { A.pv += .14; burst(posOf(A).add(V3(dir * .3, .05, 0)), "#fff6e0", 12, .7); } } }
     done(on && refuse()); }; requestAnimationFrame(f); });
 }
 function face(x) { const A = heroA[S.hero]; if (A) { const d = x < S.at[S.hero][1] - 4 ? -1 : 1; if (A.face_ * d < 0) A.lv += d * .1; A.face_ = d * 48; } }
@@ -196,7 +196,7 @@ function start(d) {
   let saved = d && d.S; if (saved?.camp) world(true); if (!saved) saved = kept();
   if (saved && saved.started && saved.at && saved.inv) { load_(saved); $("cont").hidden = false; $("playBtn").textContent = "New game"; }
   if (gl) { portraits(); icons3d(); } if (d && d.playing) { $("title").hidden = true; playing = true; } else { front(); posterOn(); } resize(); draw();
-  let last = performance.now(), nap = 0; (function loop(t) { const now = t || last, dt = Math.min(50, Math.max(1, now - last)); last = now;
+  let last = performance.now(), nap = 0, even = 16.7, now = last; (function loop(t) { const real = t || last, gap = Math.min(50, Math.max(1, real - last)); last = real; even = gap > 34 ? gap : lerp(even, gap, .12); const dt = clamp(even + clamp((real - now - even) * .12, -6, 6), 1, 50); now += dt; if (Math.abs(real - now) > 120) now = real; // phones deliver frames unevenly: the clock is smoothed so that movement is not
     if (gl && !fast) { if (poster && !$("title").hidden) posterStep(dt, now); else if (playing || !$("end").hidden) { camera(dt); fidget(now); frame3(dt, now); if ((nap += dt) > 100) { nap = 0; hotMove(); } } } requestAnimationFrame(loop); })(); window.READY = true;
   for (const m of INTRO.toString().matchAll(/say\("(\w+)", "([^"]+)"/g)) { const n = vidx.get(lineHash(m[1] + "|" + m[2])); if (n !== undefined) chunk(n); } // the opening's voices, ready before Play is pressed
 }
