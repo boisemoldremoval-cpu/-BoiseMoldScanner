@@ -16,7 +16,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), can = () => !fast && !st
 
 function save() { try { localStorage.setItem(SLOT(), JSON.stringify(S)); } catch (e) { /* storage may be blocked */ } }
 function set(f) { S.f[f] = true; draw(); save(); }
-function give(h, i) { S.inv[h].push(i); sfx("pick"); draw(); fly(i, h); save(); }
+function give(h, i) { S.inv[h].push(i); save(); const go = () => { sfx("pick"); draw(); fly(i, h); }; if (showing) showing.p.then(go); else go(); }
 function lose(i) { lost(i); for (const h in S.inv) S.inv[h] = S.inv[h].filter(x => x !== i); held = null; draw(); save(); }
 function shake() { cam.shake = 1; }
 function gag(id) { if (S.gags[id]) return; S.gags[id] = 1; save(); toast(`Silly thing ${Object.keys(S.gags).length} of ${Object.keys(GAGS).length}: ${GAGS[id]}`); }
@@ -38,7 +38,7 @@ function line() {
 
 // ---------- talking
 async function say(who, text) {
-  if (fast) { if (!CH[who]) throw Error("nobody is called " + who); log.push(`${who}: ${text}`); return; } if (zip) return;
+  if (fast) { if (!CH[who]) throw Error("nobody is called " + who); log.push(`${who}: ${text}`); return; } if (zip) return; if (showing) await showing.p;
   talking = who; const s = $("say"); s.textContent = text; if (REFS.has(text)) { const c = document.createElement("cite"); c.textContent = REFS.get(text); s.append(c); } s.classList.toggle("word", REFS.has(text)); s.style.color = CH[who].color; s.hidden = false; $("live").textContent = `${HERO[who]?.name || NAMES[who]}: ${text}`; camera();
   const act = perform(who, text), t0 = performance.now(); let over = false, finish; const done = new Promise(r => finish = () => { over = true; r(); }), read = (1200 + text.length * 52) * (EASY ? 1.6 : 1); let timer = 0; skip = finish;
   speak(who, text).then(ms => { if (over) return; const left = () => Math.max(300, read - (performance.now() - t0)), tok = speaking;
@@ -98,7 +98,7 @@ async function run_(fn) { return run(fn); }
 async function run(fn) { // one uninterruptible action, then the next chapter if this finished one
   if (busy) return; busy = true; walkTok = null; document.body.classList.add("busy");
   const was = GOAL[S.chap]?.map(([, ok]) => ok(S)) || [], ch = S.chap;
-  try { await fn(); if (!fast) GOAL[ch]?.forEach(([t, ok], i) => { if (!was[i] && ok(S)) { toast(`Quest done: ${t}`); sfx("silly"); } }); if (playing) await skits(); const n = chapterNow(S); if (n > S.chap && playing) { const was_ = S.chap; S.chap = n; save(); await talkAbout(was_); await card(CHAPTER[n], `Chapter ${n}`); await wait(350); await SCENE[n]?.(); } }
+  try { await fn(); if (showing) await showing.p; if (!fast) GOAL[ch]?.forEach(([t, ok], i) => { if (!was[i] && ok(S)) { toast(`Quest done: ${t}`); sfx("silly"); } }); if (playing) await skits(); const n = chapterNow(S); if (n > S.chap && playing) { const was_ = S.chap; S.chap = n; save(); await talkAbout(was_); await card(CHAPTER[n], `Chapter ${n}`); await wait(350); await SCENE[n]?.(); } }
   finally { if (can()) release(heroA[S.hero]); verb = held = hover = null; busy = false; document.body.classList.remove("busy"); draw(); save(); }
 }
 async function act(v, id, item, fastFeet, r = S.at[S.hero][0]) {
@@ -113,8 +113,8 @@ async function act(v, id, item, fastFeet, r = S.at[S.hero][0]) {
 }
 const quiet = (t, f) => Object.assign([t, f], { quiet: 1 });
 const sendMenu = item => choose([...Object.keys(HERO).filter(k => k !== S.hero && S.chap >= HERO[k].from).map(k => quiet(`Send the ${ITEM[item][0]} to ${HERO[k].name} (${HERO[k].era})`, () => sendTo(item, k))), quiet("Keep it", async () => {})]);
-async function sendTo(item, k) { const from = S.hero; lose(item); sfx("zap"); S.inv[k].push(item); draw(); save(); if (!still && !fast) { const A = actorOf(from); if (A) burst(posOf(A).add(V3(0, 1.4, .3)), "#7dffea", 36, 1.4); anim(from, "proud"); $("flash").classList.add("go"); await wait(420); $("flash").classList.remove("go"); toast(`${HERO[k].name} has the ${ITEM[item][0]}`); } }
-async function combine(a, b) { const f = COMBO[[a, b].sort().join("+")]; sfx(f ? "combine" : "no"); await run(async () => { if (f) await meld(a, b); return f ? f(S.hero) : say(S.hero, "Those two don't go together. I tried."); }); }
+async function sendTo(item, k) { const from = S.hero; await warp(from, item); lose(item); sfx("zap"); S.inv[k].push(item); draw(); save(); if (!still && !fast) { const A = actorOf(from); if (A) burst(posOf(A).add(V3(0, 1.4, .3)), "#7dffea", 36, 1.4); anim(from, "proud"); $("flash").classList.add("go"); await wait(420); $("flash").classList.remove("go"); toast(`${HERO[k].name} has the ${ITEM[item][0]}`); } }
+async function combine(a, b) { const f = COMBO[[a, b].sort().join("+")]; sfx(f ? "combine" : "no"); await run(async () => { await meld(a, b); return f ? f(S.hero) : say(S.hero, "Those two don't go together. I tried."); }); }
 async function onSelf(i) { await run(async () => SELF[i] ? SELF[i](S.hero) : say(S.hero, `I don't need the ${ITEM[i][0]}. Somebody else might.`)); }
 
 function nextStep() { return STEP.find(q => !q.ok(S)); }

@@ -34,7 +34,7 @@ function mouth3d(F_, sheet, m, A, skin) {
   return mesh; }
 
 // ---------- eyes: lids that slant with a mood, pupils that open when something is lovely and shrink when it is not
-const SLANT = { "": -.08, happy: -.06, sad: -.34, angry: .4, shock: -.05, sly: .02 }, PUPIL = { "": 1, happy: 1.28, sad: 1.16, angry: .8, shock: .66, sly: .94 }, SKEW = { "": .12, happy: .1, sad: 0, angry: -.35, shock: 0, sly: .3 };
+const SLANT = { "": -.08, happy: -.06, sad: -.34, angry: .4, shock: -.05, sly: .02 }, PUPIL = { "": 1, happy: 1.12, sad: 1.16, angry: .8, shock: .66, sly: .94 }, SKEW = { "": .12, happy: .1, sad: 0, angry: -.35, shock: 0, sly: .3 };
 Actor.prototype.eyesUpdate = function (dt) { const F_ = this.face, kk = 1 - Math.exp(-dt / 110), m = this.mood; F_.slant = lerp(F_.slant || 0, SLANT[m] || 0, kk); F_.pup = lerp(F_.pup || 1, (PUPIL[m] || 1) * (this.pocketing ? 1.15 : 1), 1 - Math.exp(-dt / 160)); F_.skew = lerp(F_.skew || 0, (SKEW[m] ?? 0) * (this.vis ? .5 : 1) * (this.side_ ||= Math.random() < .5 ? -1 : 1), kk); F_.tip = lerp(F_.tip || 0, this.vis === 7 ? 1 : 0, 1 - Math.exp(-dt / 40));
   for (const e of F_.eyes) { e.up.rotation.z = F_.slant * e.sd * (F_.lid > .85 ? .4 : 1); e.lo.rotation.z = -F_.slant * .35 * e.sd; if (e.pu) { const s = clamp(F_.pup, .6, 1.42); e.pu.scale.set(s, s, 1); e.pu.position.z = Math.max(.004, Math.sqrt(1 - (s * .302) ** 2) - .945); } } };
 

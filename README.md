@@ -40,6 +40,7 @@ Scripture taken from the Holy Bible, NEW INTERNATIONAL VERSION®, NIV® Copyrigh
 | `lantern/fire.js`, `fire3d.js` | The campfire storyline: its places, item puzzles, six stories and story games, and how they look |
 | `lantern/bible.js` | The look-it-up puzzles and the journal |
 | `lantern/gospel.js` | The good news, passing it on, the children's journals, talking points and bigger words |
+| `lantern/show.js` | The little scenes that play when one thing is used on another |
 | `lantern/gestures.js` | How people act: gestures for each person and each verse, waiting poses, and the big scenes |
 | `lantern/puzzles.js` | The hands-on puzzles, the "I found out" pages and the quest map |
 | `lantern/cast3d.js`, `rooms3d.js`, `items3d.js` | People and animals, the 12 places, and the things in your pockets, all modelled in code |

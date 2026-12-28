@@ -69,16 +69,11 @@ async function gesture(v, p, item) {
   if (item) {
     deal = { A, n, item, to }; A.face_ = headingTo(A, to, who ? 78 : 122); A.reach(pocket_(A)); await wait(170); holdItem(A, item, HELD * .2); const c = A.card; sound("cloth", .5, 1.2); tw(k => c.scale.setScalar(HELD / A.k * (.2 + .8 * ease(k))), 240); A.reach(chest(A)); await wait(260); await goReach(A, to, who);
     if (who) { const h = before(A, -.05, clamp((SHOULDER(A) + SHOULDER(who)) / 2 - .08, .7, 1.7), armLen(A) * .86); A.reach(h); if (who.arms[1] && !who.asleep) { who.busy = 1; who.reach(h, 1, pocket_(who)); setTimeout(() => { if (!deal) who.letGo(); who.busy = 0; }, 900); } who.feel?.("happy", 1200); if (!who.arms.length) who.move("hop"); objSound(p.id, n); }
-    else { A.reach(to.clone()); await wait(230); touch(p.id, S.hero); } await wait(260);
+    else { A.reach(to.clone()); await wait(230); touch(p.id, S.hero); if (!DO[`use ${item} ${p.id}`] && !n.A && p.id !== "lantern") await bounceOff(A, to); } await wait(200);
   } else if (v === "take" || v === "use" || BODY[v]) {
     if (n.A && v === "take") { A.face_ = headingTo(A, to); await wait(120); }
     await goReach(A, to, who); A.reach(to, 1, before(A, -.25, .9 * A.k, .3)); if (v === "use" && !who) A.reach(to.clone().add(V3(.16, 0, 0)), 0, before(A, .25, .9 * A.k, .3)); await wait(270); if (BODY[v]) { await heave(v, p.id); A.letGo(); return; } touch(p.id, S.hero); deal = { A, n, to }; await wait(170);
-  } else { A.face_ = headingTo(A, to, v === "talk" ? 74 : 100); if (to.y < .7 && v === "look") A.duckTo = .35; await wait(v === "talk" ? 90 : 210); }
-}
-function lost(i) { // the thing in your hand has just been used up: somebody takes it, or it goes into whatever it was used on
-  const d = deal; if (!d || d.item !== i || d.gone || !d.A.card || !can()) return; d.gone = 1; const B = d.n?.A, C = d.A;
-  if (B?.grip && B.arms[1]) { holdItem(C, null); holdItem(B, i); C.letGo(); sound("pick", .4, 1.1); setTimeout(() => { B.reach(chest(B)); B.move("nod"); setTimeout(() => { stow(B, () => B.letGo()); }, 900); }, 120); }
-  else { const c = C.card, at = c.getWorldPosition(V3()), k = c.getWorldScale(V3()).x, m = grp(null, itemModel(i)); holdItem(C, null); scene.add(m); m.position.copy(at); burst(d.to.clone().add(V3(0, .1, .3)), "#ffe45e", 16); tw(q => { m.position.lerpVectors(at, d.to, ease(q)); m.position.y += Math.sin(q * Math.PI) * .22; m.scale.setScalar(Math.max(.01, k * (1 - q * q))); m.rotation.z = q * 3; if (q >= 1) { scene.remove(m); free(m); } }, 380); C.letGo(); }
+  } else { A.face_ = headingTo(A, to, v === "talk" ? 74 : 100); if (to.y < .7 && v === "look") A.duckTo = .35; if (v === "talk" && who?.arms[1] && !who.asleep) { const x = posOf(A).x - posOf(who).x, gap = 1.02 + .22 * who.k; if (Math.abs(x) < gap) shiftTo(A, (A.off?.[0] || 0) + (Math.sign(x) || -1) * (gap - Math.abs(x)), A.off?.[1] || 0); } await wait(v === "talk" ? 90 : 210); }
 }
 async function gain(i, A) { // a new thing: grab it, hold it up for a proud look, then pocket it
   A.quit();  const B = deal?.n?.A, given = B?.grip && B.arms[1] && !B.asleep && deal.A === A; A.pocketing = 1;
@@ -87,7 +82,3 @@ async function gain(i, A) { // a new thing: grab it, hold it up for a proud look
   const c = A.card; if (c) { A.reach(pocket_(A)); const k = c.scale.x; await tw(q => c.scale.setScalar(k * (1 - ease(q) * .9)), 330, 80); if (A.card === c) holdItem(A, null); } A.letGo(); A.pocketing = 0;
   const b = document.querySelector(`.item[data-i="${i}"]`); b?.animate?.([{ transform: "scale(.4)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" });
 }
-async function meld(a, b) { // two things, two hands, one idea
-  if (!can()) return; const A = heroA[S.hero]; if (!A?.grip) return; A.strike("rest"); A.face_ = clamp(A.face_, -24, 24); holdItem(A, a, .44); const c2 = A.card2 = grp([0, -.2, .1], itemModel(b)); c2.scale.setScalar(.44 / A.k); A.arms[0].hand.add(c2); const y = SHOULDER(A) - .02, z = .52 * A.k;
-  A.reach(before(A, -.5, y, z), 1, pocket_(A)); A.reach(before(A, .5, y, z), 0, before(A, .3, .8, .1)); await wait(420); for (let i = 0; i < 2; i++) { A.reach(before(A, -.13, y, z)); A.reach(before(A, .13, y, z), 0); await wait(170); burst(before(A, 0, y, z + .1), "#ffe45e", 12); if (!i) { A.reach(before(A, -.32, y, z)); A.reach(before(A, .32, y, z), 0); await wait(170); } }
-  A.arms[0].hand.remove(c2); free(c2); A.card2 = null; holdItem(A, null); A.letGo(); }
