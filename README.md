@@ -1,3 +1,40 @@
+# Two point-and-click adventures
+
+| Game | Open this file | What it is |
+|---|---|---|
+| **The Story Lantern** | `lantern/index.html` | A gentle, funny adventure for children about who Jesus is |
+| **Leftovers of Tomorrow** | `game/index.html` | A goofy time-travel comedy in the style of the 1990s classics |
+
+Both are made for phones, need nothing installed, and share the same 3D engine. Each folder stands on its own.
+
+# The Story Lantern
+
+Gran June has an old lantern in her attic. When it lights up, Poppy, Theo and Nia step into the story and help out: a bed of hay in Bethlehem, a boat in a storm, one boy's lunch, one lost sheep, a man up a tree, a king on a donkey, a basin and a towel, a quiet hill, and an empty tomb. Each quest ends with something the children found out about Jesus, and the verse it comes from.
+
+- **Jesus and the angel only speak words from the Bible.** Every verse is in `lantern/verses.js` and nowhere else, and the test fails if either of them says anything that is not in that file.
+- The children, their animals and the jokes are made up. The scene at the cross has no jokes and no puzzles.
+- Nothing can be lost or spoiled, every puzzle has a "Help me" button, and there is always a hint.
+
+## Bible words
+
+The game shows the New International Version. The same table also holds the World English Bible, which is in the public domain. To switch, change `BIBLE` at the top of `lantern/verses.js` from `"NIV"` to `"WEB"`.
+
+Please have a person check the NIV wording against a printed Bible before sharing the game widely. The NIV is copyrighted by Biblica. Its publisher does not allow new audio recordings of the text without permission, so the verses have no recordings: the phone's own reading voice reads them out. All other lines are recorded. Permission requests: https://www.biblica.com/permission-request-form/
+
+Scripture taken from the Holy Bible, NEW INTERNATIONAL VERSION®, NIV® Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.® Used by permission. All rights reserved worldwide. "NIV" and "New International Version" are trademarks registered in the United States Patent and Trademark Office by Biblica, Inc.
+
+| File | What it holds |
+|---|---|
+| `lantern/verses.js` | Every line of Scripture, with its reference, in both versions |
+| `lantern/story.js`, `story2.js` | The six chapters: places, things, dialogue, scenes, quests and hints |
+| `lantern/puzzles.js` | The hands-on puzzles, the "I found out" pages and the quest map |
+| `lantern/cast3d.js`, `rooms3d.js`, `items3d.js` | People and animals, the 12 places, and the things in your pockets, all modelled in code |
+| `lantern/test.js` | Plays the game automatically: `ONLY=solve` checks the rules, `ONLY=play` taps through the whole story on phone screens |
+
+The other files do the same jobs as in `game/`, below.
+
+Sounds and music (all CC0, from OpenGameArt.org): [Happy Lullaby](https://opengameart.org/content/happy-lullaby-song17) by cynicmusic, [Snowfall](https://opengameart.org/content/snowfall), [Bluebonnet](https://opengameart.org/content/bluebonnet), [Catmint](https://opengameart.org/content/catmint) and [Forget Me Not](https://opengameart.org/content/forget-me-not) by Kistol, [Emotional piano loop](https://opengameart.org/content/emotional-piano-loop) by extenz, [Meadow Thoughts](https://opengameart.org/content/meadow-thoughts) by Écrivain, [sheep](https://opengameart.org/content/sheep-baa) by AntumDeluge, [donkey](https://opengameart.org/content/donkey-bray) by StarNinjas, [thunder](https://opengameart.org/content/rain-long-thunder) by WuxiaScrub, [rain](https://opengameart.org/content/rain-on-window-loop) by alxl, [chimes](https://opengameart.org/content/bell-dingschimes) by PWL, [waves](https://opengameart.org/content/beach-ocean-waves). The rest are listed under Credits.
+
 # Leftovers of Tomorrow
 
 A goofy point-and-click adventure in the style of the 1990s classics, told in five chapters. Mags (today), Dewey (1885) and Gus (2285) pass items through time to stop a tyrant casserole, a scheming roll of cling wrap, and the lunch Dewey forgot eleven months ago.
