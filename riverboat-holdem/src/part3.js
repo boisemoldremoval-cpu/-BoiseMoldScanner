@@ -542,7 +542,7 @@ function privCfg(code) {
   const id = "p" + code.toLowerCase();
   if (!CFG[id]) {
     const base = CFG[PRIV_STAKES[Number(code[0])]];
-    CFG[id] = Object.assign({}, base, {id, name: "Private " + code.slice(1), code, priv: true, note: "Invite-only · code " + code});
+    CFG[id] = Object.assign({}, base, {id, name: "Private " + code.slice(1), code, priv: true, beginner: false, note: "Invite-only · code " + code});
   }
   if (ctx.db && !CFG[id].watched) { CFG[id].watched = true; watchTable(CFG[id]); }
   return CFG[id];
@@ -572,11 +572,39 @@ function watchTable(cfg) {
     render();
   }, () => {});
 }
-async function copyInvite(code) {
-  const txt = "Join my Riverboat Hold'em table! Open the game, go to Cash games, and enter code " + code;
-  try { await navigator.clipboard.writeText(txt); flash("Invite copied. Send it to your friends: code " + code); }
-  catch (e) { flash("Share this code with your friends: " + code); }
+// invite links: the game's own link with #join-<code>; opening it takes a friend straight to the table
+const GAME_URL = "https://claude.ai/artifact/SwNNVMd2obspww45Hiss35";
+const inviteLink = code => GAME_URL + "#join-" + String(code).toLowerCase();
+function copyInvite(code) {
+  const cfg = privCfg(code); if (!cfg) return;
+  const link = inviteLink(cfg.code);
+  $("buysheet").innerHTML = '<div class="bs invite"><div class="olab">Private table · blinds ' + fmt(cfg.sb) + "/" + fmt(cfg.bb) + '</div><h3 id="bsTitle">Invite friends</h3>' +
+    '<p class="sub">Send this link. It opens the game and takes them straight to your table.</p>' +
+    '<input id="invLink" class="invlink" readonly value="' + esc(link) + '" aria-label="Invite link">' +
+    '<p class="fine">Or they can enter code <span class="codechip">' + esc(cfg.code) + "</span> under Cash games › Private tables.</p>" +
+    '<div class="bs-row"><button class="big" data-lucky-close>Close</button><button class="big raise" data-copyinv="' + esc(cfg.code) + '">Copy invite</button></div></div>';
+  ctx.buyFor = null; showSheet();
+  const inp = $("invLink"); if (inp) inp.addEventListener("focus", () => inp.select());
 }
+async function copyInviteText(code) {
+  const cfg = privCfg(code); if (!cfg) return;
+  const txt = "Join my Riverboat Hold'em table (blinds " + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "): " + inviteLink(cfg.code) + "  (or enter code " + cfg.code + ")";
+  try { await navigator.clipboard.writeText(txt); flash("Invite copied. Paste it in a message to your friends."); }
+  catch (e) { const inp = $("invLink"); if (inp) { inp.focus(); inp.select(); } flash("Copy the link above and send it to your friends."); }
+}
+function readInviteHash() {
+  const m = /^#join-([a-z0-9]{5})$/i.exec(location.hash || ""); if (!m) return;
+  ctx.pendingJoin = m[1].toUpperCase();
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { try { location.hash = ""; } catch (e2) {} }
+  tryPendingJoin();
+}
+function tryPendingJoin() {
+  const code = ctx.pendingJoin; if (!code) return;
+  const introOpen = !$("intro").hidden && getComputedStyle($("intro")).display !== "none";
+  if (!ctx.bank || !$("loader").hidden || introOpen || !$("buysheet").hidden || ctx.view !== "lobby") return;
+  ctx.pendingJoin = null; flash("Opening your friend's table…"); openPriv(code);
+}
+addEventListener("hashchange", readInviteHash);
 const seatOk = (T, i) => !T.max || T.max >= N || SEAT5.includes(i);
 function fitConfig(T, cfg) {
   for (const k of ["id", "sb", "bb", "minBuy", "maxBuy"]) T[k] = cfg[k];
@@ -1183,6 +1211,7 @@ function showSheet() {
   setTimeout(() => { const f = sh.querySelector("#wgo, button.raise:not(:disabled), input:not([type=range]), button:not(:disabled)"); if (f && !sh.contains(document.activeElement)) f.focus(); }, 30);
 }
 function closeBuy() {
+  if (ctx.pendingJoin) setTimeout(tryPendingJoin, 300);
   if (ctx.pendingComeback) { const a = ctx.pendingComeback; ctx.pendingComeback = 0; collectComeback(a); }
   const back = ctx.sheetFrom; ctx.sheetFrom = null; if (back && back.isConnected && back.focus) setTimeout(() => back.focus(), 0); $("buysheet").hidden = true; ctx.buyFor = null; if (ctx.bankHold != null) { ctx.bankHold = null; renderBank(); } if (ctx.view === "lobby") { ctx.lobbyKey = ""; setTimeout(renderLobby, 0); } }
 function renderBuy() {
@@ -2346,6 +2375,7 @@ document.addEventListener("click", async e => {
   if (b.hasAttribute("data-pjoin")) return openPriv(($("pcode") || {}).value);
   if (b.dataset.popen) return openPriv(b.dataset.popen);
   if (b.dataset.invite) return copyInvite(b.dataset.invite);
+  if (b.dataset.copyinv) return copyInviteText(b.dataset.copyinv);
   if (b.dataset.throw) { closeBuy(); return send({type: "throw", to: Number(b.dataset.to), k: Number(b.dataset.throw)}); }
   if (b.hasAttribute("data-settings")) return openSettings();
   if (b.dataset.pickpic) { const k = Number(b.dataset.pickpic); await savePicture(DEFAULT_PICS[k]); document.querySelectorAll("[data-pickpic]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); sfx.chip(); return; }
@@ -2446,8 +2476,9 @@ function renderLobby() {
   const key = JSON.stringify([dayKey(), ctx.lbMode, Math.ceil(luckyLeft(ctx.bank) / 60000), Math.ceil(refillLeft(ctx.bank) / 60000), !!(ctx.private && ctx.T), at, seatedId, ctx.switchTo, ctx.bank, Object.keys(ctx.names).length, Object.keys(ctx.avatars).length,
     TABLES.map(t => { const T = ctx.tables[t.id]; return T ? [T.handNo, T.phase, T.seats.map(s => s && [s.pid, s.stack])] : 0; }), Object.keys(ctx.banks).length, ctx.banks]);
   if (key === ctx.lobbyKey) return; ctx.lobbyKey = key;
-  // the daily wheel greets you once per visit
-  if (!ctx.autoWheel && dailyReady(ctx.bank) && ctx.view === "lobby" && $("buysheet").hidden && $("loader").hidden && ($("intro").hidden || getComputedStyle($("intro")).display === "none")) {
+  if (ctx.pendingJoin) setTimeout(tryPendingJoin, 0);
+  // the daily wheel greets you once per visit (an invite link goes first)
+  if (!ctx.pendingJoin && !ctx.autoWheel && dailyReady(ctx.bank) && ctx.view === "lobby" && $("buysheet").hidden && $("loader").hidden && ($("intro").hidden || getComputedStyle($("intro")).display === "none")) {
     ctx.autoWheel = true; setTimeout(() => { if ($("buysheet").hidden && ctx.view === "lobby" && dailyReady(ctx.bank)) openDaily(); else ctx.autoWheel = false; }, 700);
   }
   // table cards
@@ -2785,7 +2816,8 @@ async function boot() {
   loadStep(100, "All aboard!");
   for (const [id, T] of Object.entries(ctx.tables)) applyCredits(id, T);
   const here = ctx.me && seatedAt();
-  if (here) attach(here); else render();
+  readInviteHash();
+  if (here && !ctx.pendingJoin) attach(here); else render();
 }
 addEventListener("resize", () => render());
 boot();
