@@ -1,5 +1,5 @@
 // Pure game rules. No drawing in here, so tools/test.mjs can play whole years quickly.
-import { CAREERS, EVENTS, FOLKS, ASKS, GOALS } from './data.js';
+import { CAREERS, EVENTS, FOLKS, ASKS, GOALS, stateOf, regFee, regApplies, regJobs } from './data.js';
 
 export const YEAR = 52, TAX_WEEKS = { 15: 'April', 24: 'June', 37: 'September' }, TAX = .22, DRAW = 500;
 export const career = s => CAREERS.find(c => c.id === s.career);
@@ -13,9 +13,9 @@ export function rnd(s) { // seeded, so a saved game stays the same game
 }
 const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
 
-export function newGame({ career: id, name, hero, owner, seed = (Math.random() * 1e9) | 0 }) {
+export function newGame({ career: id, name, hero, owner, state = 'ID', seed = (Math.random() * 1e9) | 0 }) {
   const c = CAREERS.find(x => x.id === id);
-  const s = { v: 1, seed, career: id, name, hero, owner, reqs: c.reqs, week: 1, days: 5, cash: c.cash, start: c.cash, rep: 2.2, done: 0, lost: 0, won: 0, best: 0, crew: 0,
+  const s = { v: 1, seed, career: id, name, hero, owner, state, reqs: c.reqs.filter(r => r !== 'register' || regApplies(stateOf({ state }))), week: 1, days: 5, cash: c.cash, start: c.cash, rep: 2.2, done: 0, lost: 0, won: 0, best: 0, crew: 0,
     structure: null, flags: {}, taxRate: 0, taxJar: 0, qProfit: 0, taxOwed: 0, loan: 0, ads: 0, flyers: 0, network: 0, leads: [], jobs: [], owed: 0, invoices: [], cards: [], seen: {}, goals: [], log: [],
     rev: 0, cost: 0, fines: 0, drawTotal: 0, red: 0, nextId: 1, hist: [c.cash], over: null };
   addLead(s, { job: 0 }); addLead(s, { job: 1 });
@@ -66,7 +66,17 @@ export function chance(s, L, price, dep, paper) {
   if (dep >= .5) p *= .9; if (paper) p *= 1.03; if (s.flags.gl) p *= 1.04;
   return clamp(p, .02, .96);
 }
-export const needsReg = (s, price) => s.reqs.includes('register') && price >= 2000 && !s.flags.register;
+export function needsReg(s, price) {
+  const R = stateOf(s).reg; if (!R || !s.reqs.includes('register') || s.flags.register) return false;
+  const n = R.per === 'year' ? s.rev + price : price; return R.op === 'gt' ? n > R.min : n >= R.min;
+}
+// What a helper costs a week: $18 an hour or the state minimum, plus Social Security, Medicare and unemployment tax
+export const helperWage = s => Math.max(18, stateOf(s).wage);
+export function helperWeek(s) {
+  const st = stateOf(s), pay = helperWage(s) * 40, unemployment = 7000 * (.6 + st.futa) / 100 + Math.min(st.base, pay * 52) * (st.sui ?? 2.7) / 100;
+  return Math.round(pay * 1.0765 + unemployment / 52);
+}
+export const compWeek = s => Math.round(28 * stateOf(s).comp / 1.1); // $28 in Idaho, scaled by each state's average rate
 
 export function quote(s, id, price, dep, paper) {
   const i = s.leads.findIndex(l => l.id === id), L = s.leads[i]; if (!L) return null;
@@ -109,17 +119,18 @@ export function act(s, id, v) {
   const F = s.flags, day = () => { if (s.days < 1) return false; s.days--; return true; };
   switch (id) {
     case 'sole': s.structure = 'sole'; learn(s, 'structure'); return 'You’re a sole proprietor. No filing needed. Just remember, it’s all on you.';
-    case 'llc': spend(s, 100); s.structure = 'llc'; learn(s, 'structure'); return `${s.name} is now an LLC. File the free annual report before the year ends.`;
+    case 'llc': spend(s, costOf(s, 'llc')); s.structure = 'llc'; learn(s, 'structure'); return `${s.name} is now an LLC.${stateOf(s).rep == null ? '' : ' File the annual report before the year ends.'}`;
     case 'ein': F.ein = true; learn(s, 'ein'); return 'Here’s your EIN. It cost nothing, as it should.';
-    case 'register': spend(s, 120); F.register = true; learn(s, 'register'); return 'You’re a registered contractor. Jobs of $2,000 and up are open to you.';
+    case 'register': spend(s, costOf(s, 'register')); F.register = true; learn(s, 'register'); return `Your contractor ${stateOf(s).reg.kind} came through. You can take on ${stateOf(s).reg.per === 'year' ? 'as much work as you like' : regJobs(stateOf(s).reg)}.`;
+    case 'lookup': F.lookup = true; learn(s, 'register'); return 'Good habit. Always check before you quote.';
     case 'food': spend(s, 200); if (!day()) s.days = 0; F.food = true; learn(s, 'food'); return 'You passed the inspection. The license is on the wall and the seller’s permit was free.';
-    case 'annual': F.annual = true; learn(s, 'annual'); return 'Annual report filed. It took five minutes and cost $0.';
+    case 'annual': spend(s, costOf(s, 'annual')); F.annual = true; learn(s, 'annual'); return `Report filed. It took five minutes and cost ${money(costOf(s, 'annual'))}.`;
     case 'bank': F.bank = true; return 'Your business account is open. Your groceries and your payroll can stop sharing a wallet.';
     case 'tax': s.taxRate = v; if (v) learn(s, 'taxes'); return v ? `The bank will move ${Math.round(v * 100)}% of every payment into your tax jar.` : 'Nothing is being set aside. Bold.';
     case 'loan': s.cash += 5000; s.loan = 5520; return '$5,000 is in your account. You’ll pay back $53 a week for two years.';
     case 'payloan': { const n = Math.min(s.loan, Math.max(0, s.cash)); s.cash -= n; s.loan -= n; return `You paid ${money(n)} on the loan.`; }
     case 'gl': F.gl = true; learn(s, 'gl'); return 'You’re covered. The agent emails your certificate of insurance.';
-    case 'nogl': F.gl = false; if (F.register) { F.register = false; return 'Policy canceled. Your contractor registration went with it.'; } return 'Policy canceled. Drive carefully.';
+    case 'nogl': F.gl = false; if (F.register && stateOf(s).reg?.gl) { F.register = false; return 'Policy canceled. Your contractor paperwork went with it.'; } return 'Policy canceled. Drive carefully.';
     case 'comp': F.comp = true; learn(s, 'comp'); return 'Workers’ comp is active. Your crew is covered.';
     case 'profile': if (!day()) return null; F.profile = true; return 'Your free business profile is live. People can find you now.';
     case 'site': spend(s, 400); F.site = true; return 'Your website is up, and it even works on phones.';
@@ -135,7 +146,8 @@ export function act(s, id, v) {
   }
   return null;
 }
-export const ACT_CASH = { llc: 100, register: 120, food: 200, site: 400, signs: 120, flyers: 60, network: 25, tools: 1200 };
+const FIXED = { food: 200, site: 400, signs: 120, flyers: 60, network: 25, tools: 1200 };
+export const costOf = (s, id) => id === 'llc' ? stateOf(s).llc : id === 'annual' ? stateOf(s).rep || 0 : id === 'register' ? regFee(s) : FIXED[id] || 0;
 
 // ---------- events ----------
 export function applyFx(s, fx, out) {
@@ -173,14 +185,15 @@ export function rollEvent(s) {
 export function weeklyBills(s) {
   const c = career(s), b = [['Take-home pay for you', DRAW, false], ['Phone, fuel and rent', Math.round(c.bills / 4.33), true]];
   if (s.flags.gl) b.push(['Liability insurance', Math.round(glWeekly(s)), true]);
-  if (s.crew) b.push([s.crew > 1 ? `${s.crew} helpers, with payroll tax` : 'Helper, with payroll tax', 790 * s.crew, true]);
-  if (s.flags.comp) b.push(['Workers’ comp', 28 * Math.max(1, s.crew), true]);
+  if (s.crew) b.push([s.crew > 1 ? `${s.crew} helpers, with payroll tax` : 'Helper, with payroll tax', helperWeek(s) * s.crew, true]);
+  if (s.flags.comp) b.push(['Workers’ comp', compWeek(s) * Math.max(1, s.crew), true]);
   if (s.ads) b.push(['Search ads', s.ads, true]);
   if (s.flags.soft) b.push(['Invoicing app', 9, true]);
   if (s.loan > 0) b.push(['Loan payment', Math.min(53, s.loan), false]);
   if (s.taxOwed > 0) b.push(['IRS payment plan', Math.min(60, s.taxOwed), false]);
   return b;
 }
+export const owesReport = s => s.structure === 'llc' && !s.flags.annual && stateOf(s).rep != null;
 export function endWeek(s) {
   const R = { week: s.week, bills: weeklyBills(s), paid: [], expired: 0, tax: null, news: [], before: s.cash };
   for (const [n, a, biz] of R.bills) { spend(s, a, biz); if (n === 'Take-home pay for you') s.drawTotal += a; if (n === 'Loan payment') s.loan -= a; if (n === 'IRS payment plan') s.taxOwed -= a; }
@@ -189,14 +202,14 @@ export function endWeek(s) {
   for (const j of s.jobs) if (s.week === j.due) R.news.push(`${j.name} is tired of waiting for “${j.n}.” Finish it soon or lose a star.`);
   if (TAX_WEEKS[s.week]) R.tax = payTax(s, TAX_WEEKS[s.week]);
   if (s.flyers) s.flyers--; if (s.network) s.network--;
-  if (s.cash < 0 && s.flags.gl && s.cash < -800) { s.flags.gl = false; const reg = s.flags.register; s.flags.register = false; R.news.push(reg ? 'Your insurance payment bounced. The policy lapsed, and your contractor registration went with it.' : 'Your insurance payment bounced, and the policy lapsed.'); }
-  if (s.week === 46 && s.structure === 'llc' && !s.flags.annual) R.news.push('A notice from the state: your annual report is due soon. It’s free. File it at the State Office.');
+  if (s.cash < 0 && s.flags.gl && s.cash < -800) { s.flags.gl = false; const reg = s.flags.register && stateOf(s).reg?.gl; if (reg) s.flags.register = false; R.news.push(reg ? 'Your insurance payment bounced. The policy lapsed, and your contractor paperwork went with it.' : 'Your insurance payment bounced, and the policy lapsed.'); }
+  if (s.week === 46 && owesReport(s)) R.news.push(`A notice from the state: your LLC report is due soon. It costs ${money(costOf(s, 'annual'))}. File it at the State Office.`);
   if (s.week === 14) R.news.push('Tax day is next week. Check your tax jar in the books.');
   s.week++; s.days = maxDays(s);
   if (s.week <= YEAR) { let n = 0, L = leadRate(s), p = Math.exp(-L), k = 0, r = rnd(s), c = p; while (r > c && k < 7) { k++; p *= L / k; c += p; } n = k; while (n-- > 0 && s.leads.length < 7) addLead(s); if (s.flags.gl && s.done > 1 && rnd(s) < .09) addLead(s, { sub: true }); }
   s.hist.push(s.cash); s.red = s.cash < 0 ? s.red + 1 : 0; sync(s);
   if (s.cash < -3000 || s.red >= 4) s.over = 'broke';
-  else if (s.week > YEAR) { R.final = payTax(s, 'January'); if (s.structure === 'llc' && !s.flags.annual) { R.dissolved = true; } s.over = 'year'; }
+  else if (s.week > YEAR) { R.final = payTax(s, 'January'); if (owesReport(s)) { R.dissolved = true; } s.over = 'year'; }
   R.after = s.cash; return R;
 }
 export function payTax(s, when) {

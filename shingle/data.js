@@ -1,6 +1,8 @@
 // Game content: careers, jobs, real-world playbook cards and story events.
 // Money is in dollars. Add content here; the rules that use it live in sim.js.
 
+import { STATES } from './states.js';
+export { STATES };
 export const CHECKED = 'December 2026';
 
 // ---------- Playbook: what the player learns, with where each fact came from ----------
@@ -36,6 +38,33 @@ export const CARDS = {
 
 // ---------- Careers ----------
 // job: [name, material cost, days, fair price, mini-game, minimum reputation]
+// ---------- State rules ----------
+const usd = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0 });
+export const stateOf = s => STATES[s?.state] || STATES.ID;
+export const REG_GUESS = 200, BIGGEST = 24800; // stand-in fee where the source lists none; the priciest quote the game allows
+export const regFee = s => stateOf(s).reg?.fee ?? REG_GUESS;
+export const regApplies = st => !!st.reg && st.reg.min < BIGGEST;
+export const regJobs = ({ min, op, per }) => !min ? 'every job' : per === 'year' ? `anyone whose jobs add up to ${op === 'ge' ? `${usd(min)} or more` : `more than ${usd(min)}`} in a year` : op === 'ge' ? `jobs of ${usd(min)} or more` : `jobs over ${usd(min)}`;
+export const yearly = st => st.rep == null ? 'no yearly report' : st.rep ? `${usd(st.rep)} every ${st.per > 1 ? 'two years' : 'year'}` : 'a free yearly report';
+function regRule(st) {
+  const R = st.reg;
+  if (regApplies(st)) return `${st.n} requires a contractor ${R.kind} for ${regJobs(R)}. ${R.fee ? `Expect to pay about ${usd(R.fee)} to get one.` : `Our source doesn’t list the fee, so the game charges ${usd(REG_GUESS)}.`}${R.gl ? ' You have to show liability insurance.' : ''} Plumbing, electrical and other trades have their own licenses, and your city may add rules.`;
+  if (R) return `${st.n} requires a contractor license for jobs of ${usd(R.min)} or more, which is bigger than anything in this game. Trades like plumbing and electrical have their own rules at any size.`;
+  if (st.n === 'Wisconsin') return 'Wisconsin sets no dollar limit, but you need a Dwelling Contractor certification to pull a building permit on a one- or two-family home.';
+  return `${st.n} has no statewide license for general home improvement. Your city or county may still want one, and trades like plumbing and electrical often have their own rules. Call city hall before your first job.`;
+}
+// A lesson, reworded for the state the player picked
+export function cardFor(id, s) {
+  const c = CARDS[id], st = stateOf(s), here = st.n;
+  if (id === 'structure') return { ...c, b: c.b.replace(/In Idaho.*$/, `In ${here}, filing one costs ${usd(st.llc)}, then ${yearly(st)}.${st.y1 - st.llc >= 15 ? ` With other required charges, the first year comes to about ${usd(st.y1)}.` : ''}${st.news ? ' You may also have to publish a newspaper notice, which costs extra.' : ''}`), s: [st.office, st.url] };
+  if (id === 'annual') return st.n === 'Idaho' ? c : { ...c, b: `In ${here}, an LLC pays ${st.rep ? usd(st.rep) : 'nothing'} every ${st.per > 1 ? 'two years' : 'year'} for its report and any minimum LLC tax. Skip it and the state can charge penalties or dissolve your company on paper. The first one is often due the year after you start. The game asks for it in year one, so you build the habit.`, s: [st.office, st.url] };
+  if (id === 'register') return st.n === 'Idaho' ? c : { ...c, t: st.reg?.kind === 'registration' ? c.t : 'Contractor license', b: regRule(st), s: [`${here}, contractor rules`, st.regUrl] };
+  if (id === 'hire') return { ...c, b: `${c.b} The minimum wage in ${here} is $${st.wage.toFixed(2)} an hour for 2027, before any higher city rate.` };
+  if (st.n !== 'Idaho' && /Idaho|Boise/.test(c.b)) return { ...c, b: `${c.b} That’s Idaho’s version. Check how ${here} does it.` };
+  return c;
+}
+
+// ---------- Careers ----------
 export const CAREERS = [
   { id: 'remodel', name: 'Remodeling contractor', short: 'Remodeling', level: 'Hard', cash: 9000, car: 'truck', hue: '#f26b3a', gl: 162, bills: 420, cpl: 166, lead: .75,
     pitch: 'Big checks, big materials bills, and a surprise behind every wall.', reqs: ['register'],
@@ -99,8 +128,8 @@ export const EVENTS = [
   { id: 'coi', w: 2, need: s => s.flags.gl, who: ['male-e', 'Mr. Finch, builder'], t: 'He likes your work and has jobs to hand out, but his office needs a certificate of insurance first.', o: [
     { l: 'Send it right over', r: 'Your agent emails it in five minutes. Two jobs follow.', fx: { sub: 2, card: 'sub' } },
     { l: 'I’ll get to it', r: 'Somebody else got to it.', fx: { card: 'sub' } }] },
-  { id: 'inspector', w: 3, need: s => ['remodel', 'mold'].includes(s.career) && !s.flags.register && s.bigUnreg, who: ['male-c', 'State investigator'], t: 'You took on a job of $2,000 or more without being registered, and somebody reported it. It smells like Rick’s cologne in here.', o: [
-    { l: 'Own up and fix it', r: 'You lose two days and pay for the mess. Get registered at the State Office.', fx: { cash: -600, days: -2, card: 'register' } },
+  { id: 'inspector', w: 3, need: s => ['remodel', 'mold'].includes(s.career) && !s.flags.register && s.bigUnreg, who: ['male-c', 'State investigator'], t: 'You took on work that needs a state contractor license or registration, and somebody reported it. It smells like Rick’s cologne in here.', o: [
+    { l: 'Own up and fix it', r: 'You lose two days and pay for the mess. Get set up at the State Office.', fx: { cash: -600, days: -2, card: 'register' } },
     { l: 'Claim it was two small jobs', r: 'Splitting a job to dodge the rule is in the rulebook too. It goes worse.', fx: { cash: -1200, days: -2, rep: -.3, card: 'register' } }] },
   { id: 'nofood', w: 5, need: s => s.career === 'food' && !s.flags.food && s.done > 0, once: false, gap: 5, who: ['female-e', 'Health inspector'], t: '“Lovely tacos. Where’s your license?”', o: [
     { l: 'I don’t have one yet', r: 'You’re closed for the week, and you throw out the food.', fx: { cash: -450, days: -4, card: 'food' } },

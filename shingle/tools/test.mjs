@@ -1,8 +1,9 @@
 // Plays whole years with simple bots: a careful owner should usually make it, a careless one usually shouldn't.
-import { CAREERS, EVENTS, CARDS } from '../data.js'; import * as S from '../sim.js';
+import { CAREERS, EVENTS, CARDS, STATES, cardFor } from '../data.js'; import * as S from '../sim.js';
 for (const e of EVENTS) for (const o of e.o) for (const c of [o.fx, ...(o.odds || []).map(x => x[2])]) if (c?.card && !CARDS[c.card]) throw Error('missing card ' + c.card);
-function play(id, seed, kind) { const smart = kind === 'careful', avg = kind === 'average';
-  const s = S.newGame({ career: id, name: 'T', hero: 'worker', owner: 'x', seed });
+const CODES = Object.keys(STATES);
+function play(id, seed, kind, state) { const smart = kind === 'careful', avg = kind === 'average';
+  const s = S.newGame({ career: id, name: 'T', hero: 'worker', owner: 'x', seed, state });
   if (smart) { S.act(s, 'llc'); S.act(s, 'ein'); S.act(s, 'bank'); S.act(s, 'gl'); s.reqs.forEach(r => S.act(s, r)); S.act(s, 'tax', .22); S.act(s, 'profile'); } else { S.act(s, 'sole'); S.act(s, 'profile'); if (avg) { S.act(s, 'gl'); S.act(s, 'bank'); s.reqs.forEach(r => S.act(s, r)); } }
   while (!s.over) {
     const ev = S.rollEvent(s); if (ev) S.choose(s, ev, smart ? 0 : Math.floor(S.rnd(s) * ev.o.length));
@@ -14,5 +15,10 @@ function play(id, seed, kind) { const smart = kind === 'careful', avg = kind ===
   } return s;
 }
 let bad = 0; // targets: careful 80%+, average 30-90%, careless under 50%
-for (const c of CAREERS) { const row = [c.id.padEnd(8)]; for (const kind of ['careful', 'average', 'careless']) { const N = 300, r = []; for (let i = 0; i < N; i++) r.push(play(c.id, i * 7919 + 1, kind)); const live = r.filter(s => s.over === 'year'), up = r.map(s => S.grade(s).up).sort((a, b) => a - b); const L = live.length / N; if (kind === 'careful' ? L < .8 : kind === 'average' ? L < .3 || L > .9 : L > .5) bad++; row.push(`${kind} survive ${(L * 100).toFixed(0)}% median ${up[N >> 1] | 0} jobs ${(r.reduce((a, s) => a + s.done, 0) / N).toFixed(0)} rep ${(r.reduce((a, s) => a + s.rep, 0) / N).toFixed(1)} |`); } console.log(row.join(' ')); }
+for (const c of CAREERS) { const row = [c.id.padEnd(8)]; for (const kind of ['careful', 'average', 'careless']) { const N = 306, r = []; for (let i = 0; i < N; i++) r.push(play(c.id, i * 7919 + 1, kind, CODES[i % 51])); const live = r.filter(s => s.over === 'year'), up = r.map(s => S.grade(s).up).sort((a, b) => a - b); const L = live.length / N; if (kind === 'careful' ? L < .8 : kind === 'average' ? L < .3 || L > .9 : L > .5) bad++; row.push(`${kind} survive ${(L * 100).toFixed(0)}% median ${up[N >> 1] | 0} jobs ${(r.reduce((a, s) => a + s.done, 0) / N).toFixed(0)} rep ${(r.reduce((a, s) => a + s.rep, 0) / N).toFixed(1)} |`); } console.log(row.join(' ')); }
+// every state: the rules read well, and a careful remodeler can make it
+for (const k of CODES) {
+  for (const id in CARDS) { const c = cardFor(id, { state: k }); if (/undefined|NaN|null/.test(c.b + c.s) && c.s) throw Error(k + ' ' + id + ': ' + c.b); }
+  const N = 60; let up = 0; for (let i = 0; i < N; i++) up += play('remodel', i * 104729 + 7, 'careful', k).over === 'year'; if (up / N < .75) { bad++; console.log(k, 'careful remodeler survives only', Math.round(up / N * 100) + '%'); }
+}
 console.log(bad ? bad + ' balance targets missed' : 'balance ok'); process.exitCode = bad ? 1 : 0;
