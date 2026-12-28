@@ -5,6 +5,7 @@ import { built, grained } from './surface.js';
 import { boxUV } from './util.js';
 import { finish } from './finish.js';
 import { armoury } from './arms.js';
+import { unpack } from './unpack.js';
 const TEX = ['planks', 'brick', 'iron', 'tiles', 'grass', 'dirt', 'sand', 'ash', 'rock', 'leather'];
 export async function loadAssets(progress) {
   const cib = globalThis.createImageBitmap; globalThis.createImageBitmap = undefined; // makes the model loader decode textures through <img>, which works under stricter page policies
@@ -12,7 +13,7 @@ export async function loadAssets(progress) {
   const track = p => { jobs.push(p); return p.then(r => { progress(++done / jobs.length); return r; }); };
   const wait = [];
   for (const n of TEX) for (const k of ['d', 'n']) wait.push(track(tl.loadAsync(`assets/tex/${n}_${k}.webp`)).then(t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k === 'd') t.colorSpace = T.SRGBColorSpace; A.tex[n + '_' + k] = t; }));
-  const load = f => track(gl.loadAsync(`assets/${f}.glb`));
+  const load = f => track(fetch(`assets/${f}.glb`).then(r => { if (!r.ok) throw Error('could not load ' + f); return r.arrayBuffer(); }).then(unpack).then(b => gl.parseAsync(b, 'assets/')));
   wait.push(load('anims').then(g => g.animations.forEach(c => A.clips[c.name] = c)), load('fighter_a').then(g => A.fighterA = g.scene), load('fighter_b').then(g => A.fighterB = g.scene));
   for (const f of ['guns', 'weapons', 'props', 'trees']) wait.push(load(f).then(g => { g.scene.updateMatrixWorld(true); for (const o of g.scene.children) A.parts[o.name] = flatten(o); }));
   await Promise.all(wait); globalThis.createImageBitmap = cib;

@@ -10,6 +10,7 @@
 | Sound effects | [Kenney](https://kenney.nl) and [OpenGameArt](https://opengameart.org) CC0 packs | CC0 |
 | Trees | generated with [EZ-Tree](https://github.com/dgreenheck/ez-tree) | MIT |
 | Rendering | [three.js](https://threejs.org) | MIT |
+| Unpacking models in older browsers | [fflate](https://github.com/101arrowz/fflate) | MIT |
 | Ambient occlusion | [N8AO](https://github.com/N8python/n8ao) | CC0 |
 
 Game design, characters, map, names, HUD and code are original to this project.

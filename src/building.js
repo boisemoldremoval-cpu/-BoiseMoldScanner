@@ -118,7 +118,8 @@ export class Building {
     if (p.age < 1) { const s = 1 - Math.pow(1 - p.age, 3); pieceMatrix(p, p.m, .55 + .45 * s); c.lerp(new T.Color(1.5, 1.5, 1.5), (1 - s) * .5); }
     p.inst.pool.set(p.inst, p.m, c);
   }
-  cycleEdit(p) { if (p.kind !== 'wall' || !EDITS.includes(p.edit)) return false; p.edit = EDITS[(EDITS.indexOf(p.edit) + 1) % 3]; this.colliders(p); this.render(p); this.version++; this.audio?.at('equip', p.cx, p.cy, p.cz, .6); return true; }
+  cycleEdit(p) { if (p.kind !== 'wall' || !EDITS.includes(p.edit)) return false; return this.setEdit(p, EDITS[(EDITS.indexOf(p.edit) + 1) % 3]); }
+  setEdit(p, edit) { p.edit = edit; this.colliders(p); this.render(p); this.version++; this.audio?.at('equip', p.cx, p.cy, p.cz, .6); return true; }
   damage(p, d) {
     if (p.dead) return; p.hp -= d; p.flash = 1; this.anim.add(p);
     if (p.hp <= 0) this.destroy(p); else this.shade(p);

@@ -25,7 +25,7 @@ export function finish(m) { const n = m.name; if (/^(gunsteel|gunbrass|worksteel
 let clo;
 let fea; export function feather() { // a cock feather: pale quill, barbs that sweep towards the tip and split where they have been ruffled
   if (fea) return fea; const W = 128, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), gap = []; for (let i = 0; i < 9; i++) gap.push([Math.random() < .5 ? -1 : 1, .12 + Math.random() * .8, .006 + Math.random() * .012]);
-  for (const s of [-1, 1]) for (let i = 0; i < 620; i++) { const t = i / 620, g = gap.some(q => q[0] === s && Math.abs(q[1] - t) < q[2]), fluff = t < .14, len = 60 * Math.pow(Math.sin(Math.min(1, t * 1.25 + .10) * Math.PI * .5), .6) * Math.pow(Math.max(0, 1 - Math.pow(t, 5)), .5) * (.93 + Math.random() * .1) * (g ? .45 : 1), y = H * (.98 - t * .9), up = fluff ? (Math.random() - .3) * 46 : 34 + 16 * t; const k = .55 + Math.random() * .6; x.strokeStyle = `rgba(${150 * k | 0},${26 * k | 0},${34 * k | 0},${fluff ? .5 : .95})`; x.lineWidth = fluff ? .7 : 1.25; x.beginPath(); x.moveTo(W / 2, y); x.quadraticCurveTo(W / 2 + s * len * .55, y - up * .35, W / 2 + s * len, y - up); x.stroke(); }
+  for (const s of [-1, 1]) for (let i = 0; i < 620; i++) { const t = i / 620, g = gap.some(q => q[0] === s && Math.abs(q[1] - t) < q[2]), fluff = t < .14, len = 60 * Math.pow(Math.sin(Math.min(1, t * 1.25 + .10) * Math.PI * .5), .6) * Math.pow(Math.max(0, 1 - Math.pow(t, 5)), .5) * (.93 + Math.random() * .1) * (g ? .45 : 1), y = H * (.98 - t * .9), up = fluff ? (Math.random() - .3) * 46 : 34 + 16 * t; const k = .55 + Math.random() * .6; x.strokeStyle = `rgba(${170 * k | 0},${170 * k | 0},${170 * k | 0},${fluff ? .5 : .95})`; x.lineWidth = fluff ? .7 : 1.25; x.beginPath(); x.moveTo(W / 2, y); x.quadraticCurveTo(W / 2 + s * len * .55, y - up * .35, W / 2 + s * len, y - up); x.stroke(); }
   x.strokeStyle = '#c9a98a'; x.lineCap = 'round'; for (let i = 0; i < 30; i++) { x.lineWidth = 4.5 * (1 - i / 32); x.beginPath(); x.moveTo(W / 2, H * (1 - i / 30 * .95)); x.lineTo(W / 2, H * (1 - (i + 1) / 30 * .95)); x.stroke(); } fea = new T.CanvasTexture(c); fea.colorSpace = T.SRGBColorSpace; fea.anisotropy = 8; return fea;
 }
 export const weaveMap = () => clothMap();
@@ -53,7 +53,7 @@ export function innerShadow() { // skin casts from just under its surface, so a 
 }
 // kind: '' only swings, 'cloth' | 'hide' | 'skin' also get surface depth. marks: face landmarks in the bind pose
 const FOLDS = `
-uniform vec3 uJoint[4];uniform vec4 uFlex;uniform float uSuit;uniform float uCuff;
+uniform vec3 uJoint[4];uniform vec4 uFlex;uniform float uSuit;uniform float uCuff;uniform vec4 uWear;uniform vec4 uLegs;
 vec3 crease(vec3 P,vec3 N,float h){vec3 X=dFdx(P),Y=dFdy(P),a=cross(Y,N),b=cross(N,X);float d=dot(X,a);return normalize(abs(d)*N-sign(d)*(dFdx(h)*a+dFdy(h)*b)+N*1e-12);}
 float cre(float s,float a,float k,float w){return pow(.5+.5*sin(s*k+w),1.7)*(.55+.45*sin(a*2.+w*.6+1.));}
 float folds(vec3 p,vec3 n,float nz){ // creases gather inside the elbows and knees, fan out from the armpits and hips, and stack above the boots
@@ -122,12 +122,12 @@ vec3 tri(float k){vec3 w=pow(abs(normalize(vBn)),vec3(4.));w/=w.x+w.y+w.z;return
 vec3 fin=tri(5.5),big=tri(1.9);float nearK=1.-smoothstep(2.5,9.,vViewPosition.z);
 ${suit ? `float fh=folds(vBp,vBn,big.b-.5);diffuseColor.rgb*=mix(.84,1.12,smoothstep(.0002,.0040,fh))*.95;
 #ifdef USE_MAP
-if(uSuit>.5){vec2 w=vMapUv;float tr=max(step(.539,w.x)*step(w.x,.727)*step(w.y,.512),step(.305,w.x)*step(w.x,.482)*step(.466,w.y));float ln=abs(fract(w.x*72.)-.5),fw=fwidth(w.x*72.);vec3 leg=diffuseColor.rgb*vec3(.62,.66,.74)+vec3(.010);leg=mix(leg,vec3(.30,.255,.19),(1.-smoothstep(.045,.045+fw*1.2,ln))*.42*clamp(.25/max(fw,.01),.25,1.));vec3 jk=diffuseColor.rgb*vec3(1.22,1.10,.98)*(.86+.30*smoothstep(.45,.9,fin.r))*mix(vec3(1.),vec3(1.10,.98,.86),big.b);diffuseColor.rgb=mix(max(diffuseColor.r,diffuseColor.g)<.2?jk:diffuseColor.rgb,leg,tr);}
+if(uSuit>.5){vec2 w=vMapUv;float tr=max(step(.539,w.x)*step(w.x,.727)*step(w.y,.512),step(.305,w.x)*step(w.x,.482)*step(.466,w.y));float ln=abs(fract(w.x*72.)-.5),fw=fwidth(w.x*72.);vec3 leg=diffuseColor.rgb*vec3(.62,.66,.74)+vec3(.010);leg=mix(leg,vec3(.30,.255,.19),(1.-smoothstep(.045,.045+fw*1.2,ln))*.42*clamp(.25/max(fw,.01),.25,1.));vec3 jk=diffuseColor.rgb*vec3(1.22,1.10,.98)*(.86+.30*smoothstep(.45,.9,fin.r))*mix(vec3(1.),vec3(1.10,.98,.86),big.b);jk=mix(jk,uWear.rgb*dot(jk,vec3(.3,.6,.1))*7.,uWear.a);diffuseColor.rgb=mix(max(diffuseColor.r,diffuseColor.g)<.2?jk:diffuseColor.rgb,leg,tr);}
 else if(vBp.y>1.02){ // shirting: fine stripes woven straight along every pattern piece
 vec2 w=vMapUv;float sl=step(.53,w.x)*step(.55,w.y),co=max(step(.04,w.x)*step(w.x,.142)*step(.25,w.y)*step(w.y,.52),step(.435,w.x)*step(w.x,.48)*step(.28,w.y)*step(w.y,.56));float t=max(sl,co)>.5?w.y*118.:abs(vBp.x)>.195?w.x*118.:asin(clamp(vBp.x/.205,-1.,1.))*.205*92.,fw=fwidth(t),d=abs(fract(t)-.5),e=abs(fract(t+.5)-.5);
 float a1=(1.-smoothstep(.13-fw*.6,.13+fw*.6,d))*clamp(.5/max(fw,.01),.0,1.),a2=(1.-smoothstep(.035-fw*.6,.035+fw*.6,e))*clamp(.3/max(fw,.01),0.,1.);
-diffuseColor.rgb=mix(mix(vec3(.60,.53,.42),vec3(.19,.045,.045),a1*.86),vec3(.30,.22,.15),a2*.7)*mix(.84,1.12,smoothstep(.0002,.0040,fh));}
-else{float lm=dot(diffuseColor.rgb,vec3(.333));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.082,.043,.024)*(.8+.3*big.b),.72*step(vBp.y,1.0));}
+diffuseColor.rgb=mix(mix(vec3(.60,.53,.42),mix(vec3(.19,.045,.045),uWear.rgb,uWear.a),a1*.86),vec3(.30,.22,.15),a2*.7)*mix(.84,1.12,smoothstep(.0002,.0040,fh));}
+else{float lm=dot(diffuseColor.rgb,vec3(.333));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.082,.043,.024),uLegs.rgb,uLegs.a)*(.8+.3*big.b),.72*step(vBp.y,1.0));}
 #endif
 ` : ''}diffuseColor.rgb*=mix(1.,.62+.72*fin.r,.35+.65*nearK)*${suit ? '(.7+.42*big.g)' : '(.86+.17*big.g)'}*(.92+.16*big.b);float mud=(1.-smoothstep(.04,.62,vBp.y+(big.b-.5)*.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.082,.052)*(.7+.6*fin.r),mud*.6);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {float hh=big.g*${suit ? '.006' : '.011'}+fin.r*.0007*nearK+0.;normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(hh),dFdy(hh)),faceDirection);${suit ? 'normal=crease(-vViewPosition,normal,fh*mix(1.,.6,smoothstep(3.,12.,vViewPosition.z)));' : ''}}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.12-.2*big.b,.3,1.);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);reflectedLight.indirectDiffuse+=diffuseColor.rgb*rim*.5*ambientLightColor+diffuseColor.rgb*rim*.05;}');
