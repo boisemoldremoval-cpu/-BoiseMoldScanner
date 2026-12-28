@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'; import fs from 'fs';
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const p = await (await b.newContext({ viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true })).newPage();
+await p.addInitScript(() => { try { localStorage.setItem('rb-tour', '1'); } catch (e) {} });
 const errs = []; p.on('pageerror', e => errs.push(e.message));
 const html = fs.readFileSync(process.argv[2], 'utf8').replace('\nboot();\n', '\nwindow.__ctx = ctx; window.__MUS = MUS; window.__SND = SND; boot();\n');
 await p.route('https://rb.test/', r => r.fulfill({ contentType: 'text/html', body: html })); await p.goto('https://rb.test/');
