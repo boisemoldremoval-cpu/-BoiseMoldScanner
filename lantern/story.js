@@ -7,12 +7,12 @@ const HERO = {
   theo: { name: "Theo", full: "Theo Pepper", era: "Galilee", home: "lake", col: "#ffd27a", from: 2 },
   nia: { name: "Nia", full: "Nia Brooks", era: "Jerusalem", home: "gate", col: "#a8e6b0", from: 5 }
 };
-const NAMES = { gran: "Gran June", keeper: "Innkeeper Asa", mary: "Mary", joseph: "Joseph", eli: "Eli", eli2: "Old Eli", angel: "Angel", jesus: "Jesus", peter: "Peter", boy: "Micah", bart: "Bartimaeus", zac: "Zacchaeus", magda: "Mary Magdalene", thomas: "Thomas", roman: "Roman soldier", woolly: "Woolly", biscuit: "Biscuit", goose: "Crumbs", narr: "Storyteller" };
+const NAMES = { gran: "Gran June", keeper: "Innkeeper Asa", mary: "Mary", joseph: "Joseph", eli: "Eli", eli2: "Old Eli", angel: "Angel", jesus: "Jesus", peter: "Peter", boy: "Micah", bart: "Bartimaeus", zac: "Zacchaeus", magda: "Mary Magdalene", thomas: "Thomas", roman: "Roman soldier", woolly: "Woolly", biscuit: "Biscuit", goose: "Crumbs", narr: "Storyteller", dan: "Dan" };
 const CH = {
   narr: { h: 0, color: "#ffe9b8", pitch: 120 }, poppy: { h: 178, color: "#ffb0c8", pitch: 330 }, theo: { h: 170, color: "#ffd98a", pitch: 260 }, nia: { h: 188, color: "#b6f2be", pitch: 300 }, gran: { h: 226, color: "#d8c8ff", pitch: 200 },
   keeper: { h: 226, color: "#ffc09a", pitch: 130 }, mary: { h: 226, color: "#bfe0ff", pitch: 260 }, joseph: { h: 246, color: "#e8d0a8", pitch: 120 }, eli: { h: 182, color: "#ffe45e", pitch: 280 }, eli2: { h: 240, color: "#ffe45e", pitch: 110 },
   angel: { h: 268, color: "#fff6c0", pitch: 220 }, jesus: { h: 250, color: "#ffffff", pitch: 130 }, peter: { h: 250, color: "#9fe8ff", pitch: 105 }, boy: { h: 160, color: "#ffd0f0", pitch: 320 }, bart: { h: 240, color: "#e6c0ff", pitch: 125 }, zac: { h: 176, color: "#8fffe0", pitch: 230 },
-  magda: { h: 230, color: "#ffc0c8", pitch: 250 }, thomas: { h: 246, color: "#c8f29a", pitch: 125 }, roman: { h: 252, color: "#ffb0a0", pitch: 100 }, woolly: { h: 116, color: "#ffffff", pitch: 260 }, biscuit: { h: 196, color: "#e8d0b0", pitch: 90 }, goose: { h: 116, color: "#ffffff", pitch: 520 }
+  dan: { h: 240, color: "#ffd0a0", pitch: 140 }, magda: { h: 230, color: "#ffc0c8", pitch: 250 }, thomas: { h: 246, color: "#c8f29a", pitch: 125 }, roman: { h: 252, color: "#ffb0a0", pitch: 100 }, woolly: { h: 116, color: "#ffffff", pitch: 260 }, biscuit: { h: 196, color: "#e8d0b0", pitch: 90 }, goose: { h: 116, color: "#ffffff", pitch: 520 }
 };
 const ITEM = {
   scroll: ["old scroll", "An old, old promise from God, written on a scroll. The words have come loose!"],
@@ -278,7 +278,7 @@ async function storm(h) {
     delete S.f.sc_sleep; draw(); await wait(900); await quote("jesus", "still"); delete S.f.sc_storm; draw(); calmDown(); await wait(1800); await say("theo", "It stopped."); await say("theo", "It just... stopped. He TALKED to it, and it stopped."); await quote("jesus", "afraid"); await quote("peter", "obey"); }, ["theo"]);
   delete S.f.sc_sleep; delete S.f.sc_storm; set("storm"); await found("waves"); }
 
-const INTRO = async () => {
+let INTRO = async () => {
   await cut("attic", "A rainy day at Gran's", async () => {
     await say("gran", "Mind the boxes, my loves. This attic hasn't been tidied since I had knees."); await say("poppy", "What's THIS? Is it treasure? I bet it's treasure!"); await say("theo", "Is it a snack?"); await say("nia", "It's a lantern. Item forty-one."); await say("gran", "Ah. That's the Story Lantern. My gran gave it to me."); await say("gran", "When you open this old Bible beside it, it lets you step into the stories."); await say("nia", "All right, then. I've got a question. Who IS Jesus?");
     await say("gran", "Oh, Nia. That's the best question in the whole attic."); await say("gran", "I could tell you. But I think you'd rather find out."); await say("poppy", "Me first! I'm seven and three QUARTERS!"); sfx("zap"); shake(); await say("theo", "She's gone. She left her sock."); await say("gran", "She's in Bethlehem, dear. On a very special night."); }, ["poppy", "theo", "nia"]);

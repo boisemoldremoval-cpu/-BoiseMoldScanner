@@ -179,26 +179,26 @@ async function finale() {
   await cut("attic", "The best question", async () => { await say("gran", "Beautiful. Now, here's a thing. One day, Jesus asked his friends that very same question."); await say("narr", V("whoami")); await say("nia", "What did they say?"); await say("gran", "Peter answered first. Of course he did."); await say("narr", V("messiah")); await say("gran", "And he still asks everybody. So, what about you?");
     if (!zip) await choose([["He's God's Son. And he's my friend.", async () => say("gran", "Oh, that makes my old heart sing.")], ["He's the Savior. He came to find me.", async () => say("gran", "He did, sweetheart. He really did.")], ["I'm still finding out.", async () => say("gran", "That's a very good answer. Keep looking. He loves being found.")]]);
     await say("theo", "Is he still around? I miss him already."); await say("gran", "The last thing he told his friends in Matthew's book is my favorite of all."); await say("narr", V("always")); await say("poppy", "Always? Even at the dentist?"); await say("gran", "ESPECIALLY at the dentist."); }, ["poppy", "theo", "nia"]);
-  set("won"); ending(); }
+  await goodNews(); await say("gran", "And here's the best bit. This story isn't only for you. It's for giving away."); await quote("narr", "nations"); await think("sendout"); await talkAbout(6); set("won"); ending(); }
 
 // ---------- chapters
-const chapterNow = s => s.f.cross ? 6 : s.f.zacDone && s.f.sees ? 5 : s.f.sheep ? 4 : s.f.storm ? 3 : s.f.born && s.f.read ? 2 : 1;
-const CHAPTER = { 1: "A Promise and a Baby", 2: "The Storm That Listened", 3: "Bread, Fish and One Lost Sheep", 4: "The Road to Jericho", 5: "The King on the Donkey", 6: "The Empty Tomb" };
+let chapterNow = s => s.f.cross ? 6 : s.f.zacDone && s.f.sees ? 5 : s.f.sheep ? 4 : s.f.storm ? 3 : s.f.born && s.f.read ? 2 : 1;
+let CHAPTER = { 1: "A Promise and a Baby", 2: "The Storm That Listened", 3: "Bread, Fish and One Lost Sheep", 4: "The Road to Jericho", 5: "The King on the Donkey", 6: "The Empty Tomb" };
 const moveTo = (h, r, x) => { S.hero = h; S.at[h] = [r, x, 430]; snap = true; draw(); save(); };
-const SCENE = {
+let SCENE = {
   2: async () => { await cut("attic", "Meanwhile, in the attic", async () => { await say("poppy", "I MET HIM! I met Jesus! He held my FINGER!"); await say("gran", "And that baby grew up, Poppy. He learned to walk, and to talk, and to build things with Joseph."); await say("gran", "When he was about thirty, he started telling everyone about God. And people followed him everywhere."); await say("theo", "Is it my turn? I've packed a sandwich."); sfx("zap"); await say("nia", "He's gone. He left a trail of crumbs."); }, ["poppy", "theo", "nia"]); if (!has("crust") && !S.f.goose) S.inv.theo.push("crust"); moveTo("theo", "lake", 560); await say("theo", "Ooh, a beach! And I've eaten nearly all my sandwich already."); await say("gran", "Look for Jesus, Theo. And say hello to Peter. If you need something from Poppy's story, tap her picture."); },
   3: async () => { moveTo("theo", "lake", 1000); await say("gran", "Everybody heard what Jesus could do. The next time he sat down on a hillside, thousands of people came to listen."); await say("theo", "It's up that path! I can hear them! I can hear their TUMMIES!"); },
   4: async () => { moveTo("theo", "meadow", 1080); await say("gran", "He's on the move again, dear. He's walking down the road to Jericho."); await say("theo", "Wait for me! I've got short legs and a full tummy!"); },
   5: async () => { await cut("attic", "Nia's turn", async () => { await say("theo", "He fed EVERYBODY, Gran! And there were leftovers!"); await say("nia", "I've made a list of who he might be. A teacher. A doctor. A king. I'd like to check."); await say("gran", "Then you'd better go to Jerusalem. Take your notebook."); await say("poppy", "Say hi to him from me!"); sfx("zap"); }, ["poppy", "theo", "nia"]); moveTo("nia", "gate", 170); await say("nia", "Jerusalem. Population: extremely busy. I'll start by talking to Peter."); },
   6: async () => { await cut("garden", "Sunday morning", async () => { await say("narr", "On the third day, very early, while it was still dark, somebody came to the garden."); }, []); moveTo("nia", "garden", 180); await say("nia", "The birds are up. And there's somebody crying. I'll go and see if she's all right."); }
 };
-const SKIT = [
+let SKIT = [
   ["goat", s => s.f.pillow, () => cut("town", "Back at the inn", async () => { await say("keeper", "Good news! The man got out of my soup pot!"); await say("keeper", "Bad news. The goat got in."); })],
   ["turns", s => s.f.sees && !s.f.zacDone, () => cut("attic", "Back in the attic", async () => { await say("poppy", "Is Theo STILL there? Has he got a goose? I heard a goose."); await say("nia", "He's helping people. He's got crumbs on his chin and he's helping people."); await say("gran", "That's how it usually goes, dear. You spend time with Jesus, and it rubs off."); }, ["poppy", "nia"])]
 ];
 
 // ---------- what to do next, in order. The hints read this list.
-const STEP = [
+let STEP = [
   { ok: s => s.f.metAsa, by: "poppy", room: "town", act: "talk keeper", hint: "That busy innkeeper looks like he needs to tell somebody something. Talk to Asa." },
   { ok: s => s.f.scroll, by: "poppy", room: "town", act: "take scroll", hint: "There's an old scroll sticking out of the clay jar in Bethlehem. Pick it up." },
   { ok: s => s.f.read, by: "poppy", room: "town", item: "scroll", self: 1, hint: "Read the scroll! Tap it in your pockets, then tap Poppy's own picture." },
@@ -246,7 +246,7 @@ const STEP = [
   { ok: s => s.f.told, by: "nia", room: "garden", act: "look tomb", hint: "Look inside the open tomb." },
   { ok: s => s.f.won, by: "nia", room: "upper", act: "talk thomas", hint: "Go back to the upstairs room, and tell Thomas the good news." }
 ];
-const GOAL = {
+let GOAL = {
   1: [["Read God's old promise", s => s.f.read], ["Get the stable ready for a baby", s => s.f.wrapped], ["Tell somebody the good news", s => s.f.born]],
   2: [["Help Peter get the boat ready", s => s.f.net && s.f.soft], ["Cross the lake with Jesus", s => s.f.storm]],
   3: [["Find some food for the crowd", s => s.f.fedAll], ["Find the one lost sheep", s => s.f.sheep]],
@@ -254,20 +254,20 @@ const GOAL = {
   5: [["Fetch the donkey for the King", s => s.f.colt], ["Welcome the King", s => s.f.king], ["Bring water and a towel", s => s.f.washed], ["Stay close to Peter", s => s.f.cross]],
   6: [["Find out why Mary is crying", s => s.f.metMagda], ["Look inside the tomb", s => s.f.told], ["Tell Thomas", s => s.f.believes]]
 };
-const LEADS = {
+let LEADS = {
   1: [["Shift a sheep off the hay", s => s.f.hay], ["Find something to wrap a baby in", s => s.f.cloth]], 2: [["Move a goose", s => s.f.goose], ["Borrow a pillow from Bethlehem", s => s.f.pillow]],
   3: [["Ask a boy about his lunch", s => s.f.askedBoy || s.f.lunch], ["Find a basket", s => s.f.basket]], 4: [["Find a step for a short man", s => s.f.up || s.f.down]], 5: [["Borrow a donkey's favorite snack from Theo", s => s.f.clover]], 6: [["Collect three clues", s => s.f.told]]
 };
-const nudgeOf = q => `${HERO[q.by].name} could help somebody ${{ hills: "up on the hill", town: "in Bethlehem", stable: "in the stable", lake: "by the lake", meadow: "on the green hillside", road: "on the Jericho road", gate: "by the city gate", upper: "in the upstairs room", garden: "in the garden" }[q.room]}.`;
+const nudgeOf = q => `${HERO[q.by].name} could help somebody ${{ hills: "up on the hill", town: "in Bethlehem", stable: "in the stable", lake: "by the lake", meadow: "on the green hillside", road: "on the Jericho road", gate: "by the city gate", upper: "in the upstairs room", garden: "in the garden", camp: "by the fire", trees: "by the olive trees", shore: "on the beach, long before", loft: "in the attic" }[q.room]}.`;
 
 // ---------- what the children find out about Jesus: [title, in a child's words, verse]
-const DISCO = {
+let DISCO = {
   promised: ["The Promised One", "God promised to send Jesus, hundreds of years before he was born.", "ruler"], immanuel: ["God With Us", "Jesus is God, come to be with us. He started out as small as we did.", "immanuel"], savior: ["The Savior", "Jesus came to rescue us, and the good news is for everybody.", "savior"],
   waves: ["Lord of Wind and Waves", "Jesus is in charge of everything, even storms. When we're scared, we can trust him.", "still"], bread: ["The Bread of Life", "Jesus gives us what we need most of all. With him, a little is enough.", "bread"], shepherd: ["The Good Shepherd", "Jesus knows every one of us, and he looks for us when we're lost.", "shepherd"],
   light: ["The Light of the World", "Jesus helps us see. With him, we're not in the dark.", "light"], seeker: ["The Friend Who Finds You", "Jesus loves people that nobody else likes. He came to find them, and to change them.", "lost"], king: ["The Gentle King", "Jesus is the King. He didn't come to fight. He came in peace.", "hosanna"],
   servant: ["The King Who Serves", "Jesus showed his love by helping. He asks us to love each other the same way.", "love"], gave: ["The One Who Gave Himself", "Jesus died for us, so we can be forgiven. That's how much God loves us.", "world"], alive: ["Alive!", "Jesus didn't stay dead. He's alive, today and forever!", "risen"], god: ["My Lord and My God", "We can't see Jesus the way Thomas did, but we can still believe in him.", "notseen"]
 };
-const GAGS = { choir: "Conducted a sheep choir", marsh: "Toasted a mitten", fluff: "Lost an arm in a sheep", star: "Tried to pick up a star", inn: "Counted the goats", earsies: "Wore a donkey's ears", palace: "Looked for a trumpet guy", nest: "Became an egg", fish: "Ran out of arms", bush: "Knocked on a bush", echo: "Met a polite echo", tug: "Lost a tug-of-war to a donkey", bird: "Offended a bird", nap: "Tested a pillow", hat: "Wore a fishy hat" };
+let GAGS = { choir: "Conducted a sheep choir", marsh: "Toasted a mitten", fluff: "Lost an arm in a sheep", star: "Tried to pick up a star", inn: "Counted the goats", earsies: "Wore a donkey's ears", palace: "Looked for a trumpet guy", nest: "Became an egg", fish: "Ran out of arms", bush: "Knocked on a bush", echo: "Met a polite echo", tug: "Lost a tug-of-war to a donkey", bird: "Offended a bird", nap: "Tested a pillow", hat: "Wore a fishy hat" };
 
 // ---------- small talk
 const SHRUG = {

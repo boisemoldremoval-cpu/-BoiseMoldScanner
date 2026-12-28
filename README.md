@@ -11,6 +11,16 @@ Both are made for phones, need nothing installed, and share the same 3D engine. 
 
 Gran June has an old lantern in her attic. When it lights up, Poppy, Theo and Nia step into the story and help out: a bed of hay in Bethlehem, a boat in a storm, one boy's lunch, one lost sheep, a man up a tree, a king on a donkey, a basin and a towel, a quiet hill, and an empty tomb. Each quest ends with something the children found out about Jesus, and the verse it comes from.
 
+**The Storytellers' Fire** is a second storyline, started with "Campfire stories" on the title page and kept in its own saved game. Mary, Peter, Bartimaeus, Zacchaeus, Mary Magdalene and Thomas sit round a campfire, and each has a story about Jesus to tell. But each one is stuck with a silly problem, and the way out always takes items from three times: Poppy at the campfire, Theo on the same beach long before, and Nia in Gran's attic today. Every solved problem opens a story, a small story game and a verse to learn by heart.
+
+**Things a child has to look up and think about** run through both storylines:
+
+- **Forgetful friends.** Eleven times, somebody loses a bit of their own story (the name of an angel, the place where Jesus died, how many fish were in the net) and will not part with an item until the player has found it. The game says where to look in a real Bible, not what it says there. "Help me" explains how to find the place, then gives the answer a letter at a time.
+- **My journal.** After a discovery, one question with no wrong answer, something to look for in the Bible and something to try. A tree grows with every one. It is saved on that phone only.
+- **The children's journals** and **Things to talk about**: what Poppy, Theo and Nia wrote down, and a question to talk over after every chapter.
+- **The good news.** Each storyline ends with the gospel in five beads, each with its verse, a page that sorts what is true from what is mixed up, a gentle question that nobody has to answer, and passing it on to somebody else.
+- **Bigger words**: a switch on the title page and in the menu for bigger text and more time to read.
+
 - **Jesus and the angel only speak words from the Bible.** Every verse is in `lantern/verses.js` and nowhere else, and the test fails if either of them says anything that is not in that file.
 - The children, their animals and the jokes are made up. The scene at the cross has no jokes and no puzzles.
 - Nothing can be lost or spoiled, every puzzle has a "Help me" button, and there is always a hint.
@@ -27,10 +37,13 @@ Scripture taken from the Holy Bible, NEW INTERNATIONAL VERSION®, NIV® Copyrigh
 |---|---|
 | `lantern/verses.js` | Every line of Scripture, with its reference, in both versions |
 | `lantern/story.js`, `story2.js` | The six chapters: places, things, dialogue, scenes, quests and hints |
+| `lantern/fire.js`, `fire3d.js` | The campfire storyline: its places, item puzzles, six stories and story games, and how they look |
+| `lantern/bible.js` | The look-it-up puzzles and the journal |
+| `lantern/gospel.js` | The good news, passing it on, the children's journals, talking points and bigger words |
 | `lantern/gestures.js` | How people act: gestures for each person and each verse, waiting poses, and the big scenes |
 | `lantern/puzzles.js` | The hands-on puzzles, the "I found out" pages and the quest map |
 | `lantern/cast3d.js`, `rooms3d.js`, `items3d.js` | People and animals, the 12 places, and the things in your pockets, all modelled in code |
-| `lantern/test.js` | Plays the game automatically: `ONLY=solve` checks the rules, `ONLY=play` taps through the whole story on phone screens, `ONLY=look` checks every screen size, `ONLY=talk` checks the talking |
+| `lantern/test.js` | Plays the game automatically: `ONLY=solve` checks the rules, `ONLY=play` taps through the whole story on phone screens (`WORLD=fire` for the campfire storyline), `ONLY=look` checks every screen size, `ONLY=talk` checks the talking |
 
 The other files do the same jobs as in `game/`, below.
 

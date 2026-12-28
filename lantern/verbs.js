@@ -1,7 +1,7 @@
 // Nine verbs, and which of them fits what.
 "use strict";
 const SAME = { "take lamp": "look", "use cart": "take", "open cart": "take", "use scroll": "take", "open scroll": "take", "use hay": "take", "use pillow": "take", "use cloth": "take", "pull cloth": "take", "use basket": "take", "open basket": "take", "use rope": "take", "pull rope": "take", "use clover": "take", "pull clover": "take", "use crate": "take", "use palm": "take", "pull palm": "take", "use basin": "take", "use jug": "take", "use towel": "take", "pull towel": "take", "push inn": "use", "talk inn": "use", "take manger": "use", "push bushes": "use", "open bushes": "use", "pull bushes": "use", "use mary": "talk", "use joseph": "talk", "use keeper": "talk", "use eli": "talk", "use peter": "talk", "use boy": "talk", "use eli2": "talk", "use magda": "talk", "use thomas": "talk", "use sheepfold": "talk", "take fire": "use", "push boat": "use", "take ox": "use", "use bird": "talk", "talk tomb": "look", "talk star": "take", "use star": "take", "take woolly": "use", "pull stone": "push", "use stone": "push", "take flowers": "look", "use wall": "talk", "take net": "use", "talk manger": "look", "take biscuit": "use", "use window": "open", "talk boat": "look" };
-for (const r in ROOM) for (const p of ROOM[r].spots) if (p.edge) SAME["open " + p.id] = SAME["walk " + p.id] = "use";
+Object.assign(SAME, LATER); for (const r in ROOM) for (const p of ROOM[r].spots) if (p.edge) SAME["open " + p.id] = SAME["walk " + p.id] = "use";
 const means = (v, id) => DO[`${v} ${id}`] ? v : SAME[`${v} ${id}`] || v;
 const HINGE = {}, HSND = {}, isOpen = () => false, hinges = () => {}; // nothing here has a lid that stays open
 

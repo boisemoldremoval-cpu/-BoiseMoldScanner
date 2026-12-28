@@ -3,7 +3,7 @@
 "use strict";
 const $ = id => document.getElementById(id), KEY = "story-lantern-1";
 const VERBS = [["give", "Give"], ["take", "Pick up"], ["use", "Use"], ["open", "Open"], ["look", "Look at"], ["push", "Push"], ["close", "Close"], ["talk", "Talk to"], ["pull", "Pull"], ["walk", "Walk to"]], VKEY = { g: "give", p: "take", u: "use", o: "open", l: "look", s: "push", c: "close", t: "talk", y: "pull", w: "walk" };
-const fresh = () => ({ v: 2, hero: "poppy", at: { poppy: ["town", 470, 430], theo: ["lake", 560, 430], nia: ["gate", 170, 430] }, inv: { poppy: [], theo: [], nia: [] }, f: {}, gags: {}, seen: {}, open: {}, chap: 1, started: false });
+const fresh = () => ({ v: 2, camp: CAMP, hero: "poppy", at: CAMP ? { poppy: ["camp", 640, 440], theo: ["shore", 560, 440], nia: ["loft", 690, 440] } : { poppy: ["town", 470, 430], theo: ["lake", 560, 430], nia: ["gate", 170, 430] }, inv: { poppy: [], theo: [], nia: [] }, f: {}, gags: {}, seen: {}, open: {}, chap: CAMP ? 7 : 1, started: false }), SLOT = () => CAMP ? KEY + "-fire" : KEY;
 let S = fresh(), verb = null, held = null, busy = false, playing = false, hover = null, fast = false, zip = false;
 let view = null, cast = [], skip = null, talking = null, walkTok = null, pointer = null, dragged = false, playT = 0;
 const cam = { x: 0, z: 1, shake: 0 }, size = { w: 960, h: 480, k: 1, vw: 960 };
@@ -11,10 +11,10 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches, log = [], 
 
 const has = i => Object.values(S.inv).some(v => v.includes(i)), holder = i => Object.keys(S.inv).find(h => S.inv[h].includes(i));
 const room = () => view || S.at[S.hero][0], val = v => typeof v === "function" ? v(S) : v;
-const spots = (r = room()) => ROOM[r].spots.filter(p => !p.if || p.if(S)), era = () => ROOM[room()].era, wx = h => base(S.at[h][0]) + S.at[h][1], wait = ms => fast || zip ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+const spots = (r = room()) => PLAYERS && r === view ? [...ROOM[r].spots.filter(p => !p.actor && !p.edge && p.v !== "take" && p.id !== "lantern" && !PLAYERS.some(q => q.id === p.id) && (!p.if || p.if(S))), ...PLAYERS] : ROOM[r].spots.filter(p => !p.if || p.if(S)), era = () => ROOM[room()].era, wx = h => base(S.at[h][0]) + S.at[h][1], wait = ms => fast || zip ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), can = () => !fast && !still && playing && !zip;
 
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage may be blocked */ } }
+function save() { try { localStorage.setItem(SLOT(), JSON.stringify(S)); } catch (e) { /* storage may be blocked */ } }
 function set(f) { S.f[f] = true; draw(); save(); }
 function give(h, i) { S.inv[h].push(i); sfx("pick"); draw(); fly(i, h); save(); }
 function lose(i) { lost(i); for (const h in S.inv) S.inv[h] = S.inv[h].filter(x => x !== i); held = null; draw(); save(); }
@@ -38,12 +38,12 @@ function line() {
 
 // ---------- talking
 async function say(who, text) {
-  if (fast) { log.push(`${who}: ${text}`); return; } if (zip) return;
+  if (fast) { if (!CH[who]) throw Error("nobody is called " + who); log.push(`${who}: ${text}`); return; } if (zip) return;
   talking = who; const s = $("say"); s.textContent = text; if (REFS.has(text)) { const c = document.createElement("cite"); c.textContent = REFS.get(text); s.append(c); } s.classList.toggle("word", REFS.has(text)); s.style.color = CH[who].color; s.hidden = false; $("live").textContent = `${HERO[who]?.name || NAMES[who]}: ${text}`; camera();
-  const act = perform(who, text), t0 = performance.now(); let over = false, finish; const done = new Promise(r => finish = () => { over = true; r(); }), read = 1200 + text.length * 52; let timer = 0; skip = finish;
+  const act = perform(who, text), t0 = performance.now(); let over = false, finish; const done = new Promise(r => finish = () => { over = true; r(); }), read = (1200 + text.length * 52) * (EASY ? 1.6 : 1); let timer = 0; skip = finish;
   speak(who, text).then(ms => { if (over) return; const left = () => Math.max(300, read - (performance.now() - t0)), tok = speaking;
     if (ms && tok?.device) { const last = performance.now() + ms * 1.8; const peek = () => { timer = !tok.on || performance.now() > last ? setTimeout(finish, left()) : setTimeout(peek, 150); }; peek(); } // the phone's own voice says when it has finished
-    else timer = setTimeout(finish, ms ? ms + 260 : left()); });
+    else timer = setTimeout(finish, ms ? ms + (EASY ? 1300 : 260) : left()); });
   await done; clearTimeout(timer); hush(); skip = null; talking = null; s.hidden = true; act(); await wait(90);
 }
 const GENTLE = { jesus: 1, angel: 1, mary: 1, roman: 1 }; // no clowning from these
@@ -98,7 +98,7 @@ async function run_(fn) { return run(fn); }
 async function run(fn) { // one uninterruptible action, then the next chapter if this finished one
   if (busy) return; busy = true; walkTok = null; document.body.classList.add("busy");
   const was = GOAL[S.chap]?.map(([, ok]) => ok(S)) || [], ch = S.chap;
-  try { await fn(); if (!fast) GOAL[ch]?.forEach(([t, ok], i) => { if (!was[i] && ok(S)) { toast(`Quest done: ${t}`); sfx("silly"); } }); if (playing) await skits(); const n = chapterNow(S); if (n > S.chap && playing) { S.chap = n; save(); await card(CHAPTER[n], `Chapter ${n}`); await wait(350); await SCENE[n]?.(); } }
+  try { await fn(); if (!fast) GOAL[ch]?.forEach(([t, ok], i) => { if (!was[i] && ok(S)) { toast(`Quest done: ${t}`); sfx("silly"); } }); if (playing) await skits(); const n = chapterNow(S); if (n > S.chap && playing) { const was_ = S.chap; S.chap = n; save(); await talkAbout(was_); await card(CHAPTER[n], `Chapter ${n}`); await wait(350); await SCENE[n]?.(); } }
   finally { if (can()) release(heroA[S.hero]); verb = held = hover = null; busy = false; document.body.classList.remove("busy"); draw(); save(); }
 }
 async function act(v, id, item, fastFeet, r = S.at[S.hero][0]) {
@@ -173,24 +173,29 @@ addEventListener("keydown", e => {
 $("spotBtn").onclick = reveal; $("sound").onclick = () => { if (!muted && ac?.state !== "running") audio(); else setMute(!muted); soundLabel(); };
 let hintAt = "", hintN = 0; $("menuBtn").onclick = () => { $("chap").textContent = `Chapter ${S.chap}: ${CHAPTER[S.chap]}`; questMap(); const d = STEP.filter(q => q.ok(S)).length; $("prog").style.width = d / STEP.length * 100 + "%"; $("gagline").textContent = `Silly things found: ${Object.keys(S.gags).length} of ${Object.keys(GAGS).length}`; $("hintText").textContent = ""; $("hintBtn").textContent = "Give me a hint"; $("restart").textContent = "Start over"; $("goto").innerHTML = $("map").innerHTML; $("menu").hidden = false; $("menu").scrollTop = 0; $("menuClose").focus({ preventScroll: true }); };
 $("goto").onclick = async e => { const n = e.target.closest("button")?.dataset.r; if (!n) return; $("menuClose").click(); if (!busy && n !== room() && await walk(640, 432, true, n)) save(); };
-$("viewBtn").onclick = () => { setView(turned ? "up" : "side"); $("menu").hidden = true; }; $("classicBtn").onclick = () => { verbsOn = !verbsOn; keep("lantern-words", verbsOn ? "1" : "0"); $("menu").hidden = true; resize(); draw(); };
+$("newsBtn").onclick = () => { if (busy) return; $("menu").hidden = true; run(async () => { await tried(beads()); await tried(facts()); await think("invite"); }); }; $("viewBtn").onclick = () => { setView(turned ? "up" : "side"); $("menu").hidden = true; }; $("classicBtn").onclick = () => { verbsOn = !verbsOn; keep("lantern-words", verbsOn ? "1" : "0"); $("menu").hidden = true; resize(); draw(); };
 $("turn").onclick = e => { const v = e.target.closest("button")?.dataset.view; if (v) setView(v); };
 $("menuClose").onclick = () => { $("menu").hidden = true; if (!skip) hush(); }; $("hintBtn").onclick = () => { const k = nextStep()?.hint || ""; if (k !== hintAt) { hintAt = k; hintN = 0; } const t = hintBox(!hintN++); $("hintText").textContent = t; $("hintBtn").textContent = "Tell me more"; tell("gran", t); };
 $("restart").onclick = () => { if ($("restart").textContent !== "Really start over?") { $("restart").textContent = "Really start over?"; return; } if (busy) { $("restart").textContent = "Finish the scene first"; return; } $("menu").hidden = true; begin(true); };
-$("playBtn").onclick = () => begin(true); $("cont").onclick = () => begin(false); $("again").onclick = () => begin(true);
+const kept = () => { try { const s = JSON.parse(localStorage.getItem(SLOT())); return s && s.started && s.at && s.inv ? s : null; } catch (e) { return null; } };
+const load_ = s => { S = Object.assign(fresh(), s); for (const k in S.f) if (k.startsWith("sc_") || k === "cross_") delete S.f[k]; };
+const enterWorld = (c, isNew) => { world(c); const s = isNew ? null : kept(); if (s) load_(s); return begin(!s); };
+$("playBtn").onclick = () => enterWorld(false, true); $("cont").onclick = () => enterWorld(false); $("again").onclick = () => begin(true); $("fireBtn").onclick = () => enterWorld(true); $("fire2").onclick = () => enterWorld(true);
+$("homeBtn").onclick = () => { if (busy) { $("homeBtn").textContent = "Finish the scene first"; return; } save(); hush(); $("menu").hidden = true; playing = false; walkTok = null; front(); posterOn(); resize(); };
+function front() { const was = CAMP; world(false); const s = kept(); $("cont").hidden = !s; $("playBtn").textContent = s ? "New game" : "Play"; world(true); $("fireBtn").textContent = kept() ? "Back to the campfire" : "Campfire stories"; world(was); $("homeBtn").textContent = "Title page"; $("title").hidden = false; }
 
 async function begin(isNew) {
   audio(); hush(); $("title").hidden = $("end").hidden = true; posterOff(); playing = true; snap = true; verb = held = null; resize();
   if (!isNew) { draw(); return; }
-  S = fresh(); S.started = true; draw(); save(); await run(async () => { await card("The Story Lantern"); await card(CHAPTER[1], "Chapter 1"); await wait(300); await INTRO(); }); if (S.chap === 1) toast(document.body.classList.contains("touch") ? verbsOn ? "Pick a verb, then tap something. Or just tap, and the lit verb happens." : "Tap to do things. Hold for the icon ring. Your pockets are in the corner." : "Pick a verb, then click something. The right button does the lit verb.");
+  S = fresh(); S.started = true; draw(); save(); await run(async () => { await card("The Story Lantern"); await card(CHAPTER[S.chap], `Chapter ${S.chap}`); await wait(300); await INTRO(); }); if (S.chap === 1 || S.chap === 7) toast(document.body.classList.contains("touch") ? verbsOn ? "Pick a verb, then tap something. Or just tap, and the lit verb happens." : "Tap to do things. Hold for the icon ring. Your pockets are in the corner." : "Pick a verb, then click something. The right button does the lit verb.");
 }
 $("notice2").textContent = NOTICE[BIBLE];
-function ending() { const n = Object.keys(S.gags).length; $("endGags").textContent = `You found ${n} of ${Object.keys(GAGS).length} silly things, and all ${Object.keys(DISCO).length} things about Jesus.`; $("notice").textContent = NOTICE[BIBLE]; S = fresh(); save(); playing = false; $("end").hidden = false; endSound(); $("again").focus({ preventScroll: true }); }
+function ending() { const n = Object.keys(S.gags).length; $("endGags").textContent = `You found ${n} of ${Object.keys(GAGS).length} silly things, and all ${Object.keys(DISCO).length} things about Jesus.`; $("notice").textContent = NOTICE[BIBLE]; document.querySelectorAll("#end [data-w]").forEach(e => e.hidden = (e.dataset.w === "fire") !== CAMP); $("again").textContent = CAMP ? "Hear them again" : $("again").dataset.t ||= $("again").textContent; S = fresh(); save(); playing = false; $("end").hidden = false; endSound(); $("again").focus({ preventScroll: true }); }
 
 function start(d) {
-  let saved = d && d.S; if (!saved) try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { saved = null; }
-  if (saved && saved.started && saved.at && saved.inv) { S = Object.assign(fresh(), saved); for (const k in S.f) if (k.startsWith("sc_")) delete S.f[k]; $("cont").hidden = false; $("playBtn").textContent = "New game"; }
-  if (gl) { portraits(); icons3d(); } if (d && d.playing) { $("title").hidden = true; playing = true; } else posterOn(); resize(); draw();
+  let saved = d && d.S; if (saved?.camp) world(true); if (!saved) saved = kept();
+  if (saved && saved.started && saved.at && saved.inv) { load_(saved); $("cont").hidden = false; $("playBtn").textContent = "New game"; }
+  if (gl) { portraits(); icons3d(); } if (d && d.playing) { $("title").hidden = true; playing = true; } else { front(); posterOn(); } resize(); draw();
   let last = performance.now(), nap = 0; (function loop(t) { const now = t || last, dt = Math.min(50, Math.max(1, now - last)); last = now;
     if (gl && !fast) { if (poster && !$("title").hidden) posterStep(dt, now); else if (playing || !$("end").hidden) { camera(dt); fidget(now); frame3(dt, now); if ((nap += dt) > 100) { nap = 0; hotMove(); } } } requestAnimationFrame(loop); })(); window.READY = true;
   for (const m of INTRO.toString().matchAll(/say\("(\w+)", "([^"]+)"/g)) { const n = vidx.get(lineHash(m[1] + "|" + m[2])); if (n !== undefined) chunk(n); } // the opening's voices, ready before Play is pressed

@@ -94,6 +94,6 @@ const book = () => Object.keys(DISCO).map(d => S.f["d_" + d] ? `<li><b>${DISCO[d
 async function skits() { for (const [k, on_, fn] of SKIT) if (!S.f["skit_" + k] && on_(S)) { S.f["skit_" + k] = true; save(); if (playing) await fn(); return; } }
 function questMap() {
   const n = S.chap, road = Object.keys(CHAPTER).map(c => `<li class="${c < n ? "done" : c == n ? "now" : ""}"><i>${c < n ? "✓" : c}</i><span>${c <= n ? CHAPTER[c] : "?"}</span></li>`).join(""), row = ([t, ok], k) => `<li class="${ok(S) ? "done" : ""} ${k}">${val(t)}</li>`;
-  $("road").innerHTML = road; $("goals").innerHTML = GOAL[n].map(g => row(g, "goal")).join("") + LEADS[n].map(g => row(g, "lead")).join(""); $("book").innerHTML = book();
+  $("road").innerHTML = road; $("goals").innerHTML = GOAL[n].map(g => row(g, "goal")).join("") + LEADS[n].map(g => row(g, "lead")).join(""); $("book").innerHTML = book(); journal();
 }
 const goalNow = () => { const g = GOAL[S.chap]?.find(([, ok]) => !ok(S)); return g ? `Quest: ${g[0]}` : "Tap anything to get going"; };
