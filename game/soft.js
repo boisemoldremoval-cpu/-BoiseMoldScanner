@@ -12,7 +12,7 @@ const under = (g, skip) => { const L = []; (function go(o) { for (const c of o.c
 function limber(A) { // called once, when somebody has just been put together and is still standing straight
   if (A.jelly) return jelly(A); const o = A.fit, X = A.soft = {}; A.root.updateMatrixWorld(true);
   for (const [n, a] of A.arms.entries()) for (const h of a.hand.children) { const parts = h.children.filter(m => m.userData.parts?.some(p => p[1] !== undefined)); if (!parts.length) continue; const S_ = n ? -1 : 1, inf = [0, 0, 0, 0]; for (const m of parts) { const who = []; for (const [c, f] of m.userData.parts) for (let i = 0; i < c; i++) who.push(f); soften(m, h, fingers(S_, who), inf); } (X.hands ||= [])[n] = { inf, now: [.2, .1, .1, 0], v: [0, 0, 0, 0] }; }
-  if (!o) return; const { w, h, d, cy, my, sy } = o, F_ = A.face, eyes = [...F_.eyes.map(e => e.g.parent), ...F_.brows.map(b => b.g)];
+  if (KIN[A.who]) { A.fit = null; return KIN[A.who](A); } if (!o) return; const { w, h, d, cy, my, sy } = o, F_ = A.face, eyes = [...F_.eyes.map(e => e.g.parent), ...F_.brows.map(b => b.g)];
   const fr = z => sm(0, .4 * d, z), cheek = (x, y) => gs1(Math.abs(x), w * .6, w * .27) * gs1(y, cy - .2 * h, .22 * h), corner = (x, y) => gs1(Math.abs(x), w * .42, w * .2) * gs1(y, my, .12 * h);
   const HEAD = [(x, y, z) => { const a = sm(my + .01 * h, my - .2 * h, y) * sm(-.7 * d, .15 * d, z); return a ? [-x * .08 * a, -.17 * h * a, -.05 * d * a] : null; }, // jaw
     (x, y, z) => { const f = fr(z); if (!f) return null; const c = cheek(x, y) * f, k = corner(x, y) * f, s = sgn(x, w * .06); return [s * (.05 * w * c + .07 * w * k), .07 * h * c + .045 * h * k, .1 * d * c]; }, // smile
