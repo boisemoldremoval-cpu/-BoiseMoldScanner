@@ -628,7 +628,8 @@ THEMES.dam.lampI = 1; THEMES.lab.lampI = .78; THEMES.bunker.lampI = 1.35;
 THEMES.dam.lamp = 0xffe2b8; THEMES.lab.lamp = 0xe2fff0; THEMES.bunker.lamp = 0xffc78a;
 THEMES.dam.grade = { tint: [.97, 1, 1.04], sat: 1.04, con: 1.05, exp: 1.0 };
 THEMES.lab.grade = { tint: [.98, 1.01, .99], sat: .96, con: 1.05, exp: .95 };
-THEMES.bunker.grade = { tint: [1.02, 1, .95], sat: 1.0, con: 1.05, exp: 1.12 };
+THEMES.bunker.grade = { tint: [1.02, 1, .95], sat: 1.0, con: 1.05, exp: 1.22 };
+THEMES.lab.splash = .16; THEMES.bunker.splash = .4;
 const SURF = { // Enhanced-mode surface response per texture
   concreteDam: { rough: .9, bump: .1 }, metal: { metal: .4, rough: .5, bump: .12 }, ground: { rough: .95, bump: .12 }, labTile: { rough: .35, bump: .08 }, tile: { rough: .3, bump: .06 },
   ceilPanel: { rough: .8, bump: .08 }, bunker: { metal: .3, rough: .55, bump: .12 }, brick: { rough: .95, bump: .3 }, grate: { metal: .45, rough: .5, bump: .3 }, ceilDark: { metal: .3, rough: .7, bump: .1 },
@@ -1111,6 +1112,7 @@ function buildLevel(m) {
       } else { const fx = new THREE.Mesh(fixGeo, basic(red ? 0xff5040 : th.lamp)); fx.position.set(wx, H - .04, wz); scene.add(fx); }
     }
   }
+  if (HQ && !th.outdoor && G.lamps.length) lampSplashes(th, H);
   // entities
   const D = G.diff;
   for (let z = 0; z < G.Hh; z++) for (let x = 0; x < G.W; x++) {
@@ -1146,13 +1148,32 @@ const DRESS = {   // [model, weight, mode, height in metres (default: the model'
   lab: [['shelves', 2.6, 0, 1.95], ['shelves2', 1.4], ['cardboard', 3, 'stack'], ['pcrate', .9, 'stack'], ['toolchest', 1.1], ['desk', 1.6], ['utilbox', .8], ['powerbox', 1.4, 'wall']],
   bunker: [['milcrate', 1.6], ['wcrate', 2.4, 'stack'], ['shelves2', 1.6], ['shelves', 1.2, 0, 1.95], ['generator', 1.5], ['toolchest', 1.3], ['desk', 1.1], ['utilbox', 1.2], ['powerbox', 1.6, 'wall'], ['jerrycan', 1, 'cluster'], ['cardboard', 1.2, 'stack']],
 };
-let FIX_HOUSING = null, FIX_MAT = null;
+let FIX_HOUSING = null, FIX_MAT = null, SPLASH_TEX = null;
+function lampSplashes(th, H) {
+  if (!SPLASH_TEX) { SPLASH_TEX = ['f', 'w'].map(k => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const gr = k === 'f' ? g.createRadialGradient(64, 64, 0, 64, 64, 64) : g.createRadialGradient(64, -10, 0, 64, -10, 140);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }); }
+  const mk = (tex, op) => new THREE.MeshBasicMaterial({ map: tex, color: th.lamp, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const fl = [], wl = [], mt = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3(), ps = new V3();
+  for (const l of G.lamps) { if (l.red) continue; fl.push([l.x, l.z]);
+    const cx = Math.floor(l.x / S), cz = Math.floor(l.z / S);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = cellAt(cx + dx, cz + dz); if (n && n.wall) wl.push([l.x + dx * (S / 2 - .012), l.z + dz * (S / 2 - .012), Math.atan2(-dx, -dz)]); } }
+  const pg = new THREE.PlaneGeometry(1, 1);
+  const fi = new THREE.InstancedMesh(pg, mk(SPLASH_TEX[0], th.splash || .22), fl.length);
+  fl.forEach(([x, z], i) => { q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); fi.setMatrixAt(i, mt.compose(ps.set(x, .012, z), q, sc.set(5.2, 5.2, 1))); });
+  fi.frustumCulled = false; fi.renderOrder = 2; scene.add(fi);
+  if (wl.length) { const wi = new THREE.InstancedMesh(pg, mk(SPLASH_TEX[1], (th.splash || .22) * .8), wl.length);
+    wl.forEach(([x, z, yaw], i) => { q.setFromEuler(new THREE.Euler(0, yaw, 0)); wi.setMatrixAt(i, mt.compose(ps.set(x, H * .55, z), q, sc.set(3.4, H * 1.1, 1))); });
+    wi.frustumCulled = false; wi.renderOrder = 2; scene.add(wi); }
+}
 // static props are drawn instanced: one draw per model part per 12 m block, blocks out of view are skipped
 const PB = new Map(), PCH = 18;
-function batchAdd(grp, noShadow) {
+const PROP_MAT = { milcrate: 'wood', wcrate: 'wood', cardboard: 'card', pcrate: 'plastic', barrier: 'stone', jerrycan: 'metal', generator: 'metal', powerbox: 'metal', desk: 'metal', toolchest: 'metal', shelves: 'metal', shelves2: 'metal', utilbox: 'metal', ammobox: 'metal', fluor: 'metal' };
+function batchAdd(grp, noShadow, kind) {
   grp.updateMatrixWorld(true); const ck = Math.floor(grp.position.x / PCH) + ',' + Math.floor(grp.position.z / PCH);
   grp.traverse(o => { if (!o.isMesh) return; const k = o.geometry.uuid + '|' + o.material.uuid + '|' + ck;
-    let e = PB.get(k); if (!e) PB.set(k, e = { geo: o.geometry, mat: o.material, ck, sh: !noShadow, m: [] }); e.m.push(o.matrixWorld.clone()); });
+    let e = PB.get(k); if (!e) PB.set(k, e = { geo: o.geometry, mat: o.material, ck, sh: !noShadow, pm: PROP_MAT[kind] || 'metal', m: [] }); e.m.push(o.matrixWorld.clone()); });
 }
 function batchBuild() {
   const C = new Map(), b = new THREE.Box3();
@@ -1160,7 +1181,7 @@ function batchBuild() {
     const im = new THREE.InstancedMesh(e.geo, e.mat, e.m.length); e.m.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false;
     if (HQ) { im.castShadow = e.sh; im.receiveShadow = true; }
     let c = C.get(e.ck); if (!c) { c = { grp: new THREE.Group(), box: new THREE.Box3(), sphere: new THREE.Sphere(), meshes: [] }; C.set(e.ck, c); scene.add(c.grp); }
-    c.grp.add(im); if (e.sh) c.meshes.push(im);
+    im.userData.pmat = e.pm; c.grp.add(im); if (e.sh) c.meshes.push(im);
     if (!e.geo.boundingBox) e.geo.computeBoundingBox(); e.m.forEach(m => c.box.union(b.copy(e.geo.boundingBox).applyMatrix4(m)));
   }
   PB.clear(); G.propChunks = [...C.values()];
@@ -1182,7 +1203,7 @@ function dressLevel(m) {
   const place = (n, wx, wz, yaw, y, solid) => {
     const pm = propModel(n, HT[n]); if (!pm) return null;
     pm.grp.position.set(wx, y || 0, wz); pm.grp.rotation.y = yaw; pm.grp.children[0].position.x -= pm.off.x; pm.grp.children[0].position.z -= pm.off.z;
-    batchAdd(pm.grp);
+    batchAdd(pm.grp, false, n);
     if (solid) { const w = pm.size.x, d = pm.size.z, r = Math.min(w, d) / 2 + .05, n2 = Math.max(1, Math.round(w / (r * 2))), ax = Math.cos(yaw), az = -Math.sin(yaw);
       for (let i = 0; i < n2; i++) { const t = n2 === 1 ? 0 : (i / (n2 - 1) - .5) * (w - r * 2); G.props.push({ x: wx + ax * t, z: wz + az * t, r }); } }
     return pm;
@@ -1210,7 +1231,7 @@ function dressLevel(m) {
       for (let i = 0; i < k; i++) { const it = 'cardboard', u = (i + .5) / Math.max(1, k) - .5 + (rnd() - .5) * .12, bw = sz.x * .82;
         const pm = propModel(it, it === 'cardboard' ? .26 + rnd() * .05 : .22); if (!pm) break;
         pm.grp.position.set(wx + lx * u * bw, hy, wz + lz * u * bw); pm.grp.rotation.y = yaw + (rnd() - .5) * .5 + (rnd() < .5 ? Math.PI / 2 : 0); pm.grp.children[0].position.x -= pm.off.x; pm.grp.children[0].position.z -= pm.off.z;
-        batchAdd(pm.grp); }
+        batchAdd(pm.grp, false, it); }
     }
   }
 }
@@ -2055,6 +2076,7 @@ function shoot(o, d, dmg, src, pierce, tracerFrom) {
   for (const h of hits) {
     const ud = h.object.userData;
     if (ud.actor) { if (ud.actor.dead) continue; const fr = src === 'player' && modernOn() && G.player && WEAPONS[G.player.weapon].falloff; hitActor(ud.actor, ud.zone, fr ? dmg * clamp(1 - (h.distance - fr) / (fr * 2), .6, 1) : dmg, d, h.point, src); consumed = !pierce; }
+    else if (ud.shoot && ud.shoot.kind === 'prop') { propHit(ud.pmat, h, src); consumed = true; }
     else if (ud.shoot) { damageShootable(ud.shoot, dmg, h.point, src); burst(h.point, 0xffd070, 4, 4, 9, .3); flip(h.point, 'fx_sparks_0', 3, .8, .25, true); consumed = true; }
     if (consumed) return true;
   }
@@ -2067,6 +2089,17 @@ function shoot(o, d, dmg, src, pierce, tracerFrom) {
     if (Math.random() < .12) sfx('ricochet', p);
   }
   return false;
+}
+function propHit(pm, h, src) {   // what a bullet does to a prop depends on what it is made of
+  const n = new V3(0, 1, 0);
+  if (h.face) { if (h.instanceId != null) { const m = new THREE.Matrix4(); h.object.getMatrixAt(h.instanceId, m); n.copy(h.face.normal).transformDirection(m); } else n.copy(h.face.normal).transformDirection(h.object.matrixWorld); }
+  const p = h.point.clone().addScaledVector(n, .03);
+  if (pm === 'metal') { burst(p, 0xffd070, 6, 4.5, 9, .3); flip(p, 'fx_sparks_0', 3, .6, .22, true); sfx('spark', p, .5); }
+  else if (pm === 'wood') { burst(p, 0x8a6236, 7, 3, 9, .5); smoke(p, 1, .22, .5, 0x9a8466, .12, .3); if (src === 'player') sfx('impact', p, .5); }
+  else if (pm === 'card') { burst(p, 0xc9a874, 5, 2, 9, .5); smoke(p, 1, .2, .5, 0xb8a888, .1, .22); if (src === 'player') sfx('impact', p, .35); }
+  else if (pm === 'plastic') { burst(p, 0xe8a020, 4, 2.6, 9, .4); if (src === 'player') sfx('impact', p, .4); }
+  else { burst(p, 0xb8b0a0, 5, 2.5, 9, .4); smoke(p, 1, .3, .7, 0x8f897f, .18, .4); if (src === 'player') sfx('impact', p, .6); }
+  if (pm !== 'plastic') addDecal(h.point, n, null, pm === 'card' ? .1 : .12);
 }
 function damageShootable(s, dmg, p, src) {
   if (s.dead) return; s.hp -= dmg; sfx('spark', s.pos, .6);
@@ -2653,7 +2686,7 @@ if (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window) setupTo
 //  3D first-person weapons: Quaternius "Ultimate Gun Pack" models (CC0) held in modelled hands
 // =====================================================================
 const GUNCOL = { Black: [0x161719, .2, .5], Metal: [0x34363a, .85, .5], LightMetal: [0x55595e, .9, .46], DarkMetal: [0x222325, .8, .4], Grey: [0x2e3134, .6, .48], Wood: [0x262624, 0, .72], DarkWood: [0x1e1e1d, 0, .75] };
-const GUNCOL_OVR = { krait: { LightMetal: [0x8c9096, .6, .32], Metal: [0x6c7076, .6, .36] } };
+const GUNCOL_OVR = { krait: { LightMetal: [0xb4b8bc, .9, .24], Metal: [0x5c6066, .85, .34], Black: [0x1a1b1d, .1, .62] }, rattler: { Black: [0x26282b, .1, .66], Grey: [0x3a3d41, .3, .58], Metal: [0x2c2e31, .85, .42], DarkMetal: [0x1c1d1f, .8, .36] } };
 const FP_SKIN = 0x8d6352, FP_GLOVE = 0x2f2c28, FP_KNUCKLE = 0x1d1c1a, FP_CUFF = 0x26241f;
 const fpCamo = () => { const t = camoTex('camo_player', MILP.player.cols); return HQ ? addDetail(new THREE.MeshStandardMaterial({ map: t, roughness: .95, metalness: 0, side: THREE.DoubleSide }), 'fabric') : new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }); };
 const fp3dOn = () => !!(ART.guns && save.opts.fpStyle !== 'art');
@@ -2681,7 +2714,8 @@ function gunTexMat(id, enemy) {
 function gunMat(id, name) {
   if (name === 'Tex') return gunTexMat(id, false);
   const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5];
-  const m = HQ ? new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough }) : new THREE.MeshLambertMaterial({ color: c });
+  const m = HQ ? new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough })
+    : metal > .5 ? new THREE.MeshPhongMaterial({ color: c, specular: new THREE.Color(c).lerp(new THREE.Color(0xffffff), .35).multiplyScalar(.6), shininess: 70 * (1 - rough) + 10 }) : new THREE.MeshLambertMaterial({ color: c });
   m.userData.metal = metal; if (HQ) addDetail(m, name === 'Black' || /Wood/.test(name) ? 'polymer' : 'metal'); return m;
 }
 function fpMat(c, rough, kind) {
@@ -3173,11 +3207,18 @@ function addOptics(gun, id, M) {
   if (id === 'ks7') {      // rail, holographic sight and weapon light
     const D = ART.guns.ks7, dy = D.opticDY || 0, Mb = n => D.tex ? fpMat(n === 'Black' ? 0x141518 : 0x202124, .5, 'polymer') : M(n);
     if (!D.noRail) { add(milBox(.034, .07, .13), M('Black'), 0, .107, -.11); add(milBox(.03, .012, .22), M('DarkMetal'), 0, .147, -.11); }
-    add(milBox(.046, .024, .075), Mb('Black'), 0, .165 + dy, -.11);       // housing
-    for (const s of [-1, 1]) add(milBox(.006, .042, .056), Mb('Black'), s * .021, .197 + dy, -.115);
-    add(milBox(.048, .006, .058), Mb('Black'), 0, .219 + dy, -.115);
-    add(new THREE.PlaneGeometry(.036, .036), glass, 0, .197 + dy, -.135);
-    add(new THREE.RingGeometry(.0068, .0078, 32), red, 0, .197 + dy, -.134); add(new THREE.CircleGeometry(.0011, 12), red, 0, .197 + dy, -.134);
+    // a 30 mm tube red-dot on a low mount: open tube, lens rings, windage and brightness turrets, a single dot
+    const tm = Mb('Black').clone(); tm.side = THREE.DoubleSide; const cy = .197 + dy, seg = HQ ? 28 : 14;
+    add(milBox(.026, .02, .05), Mb('Black'), 0, cy - .027, -.115);                                   // mount
+    add(milBox(.034, .008, .03), Mb('Black'), 0, cy - .038, -.115);                                  // rail clamp
+    add(new THREE.CylinderGeometry(.0185, .0185, .074, seg, 1, true), tm, 0, cy, -.115, Math.PI / 2);   // tube
+    for (const z of [-.078, -.152]) add(new THREE.CylinderGeometry(.0205, .0205, .009, seg, 1, true), tm, 0, cy, z, Math.PI / 2);   // lens bells
+    for (const z of [-.0735, -.1565]) { const r = add(new THREE.RingGeometry(.0158, .0207, seg), tm, 0, cy, z); r.rotation.y = z > -.1 ? 0 : Math.PI; }
+    add(new THREE.CylinderGeometry(.0075, .0075, .012, 14), Mb('Black'), 0, cy + .022, -.115);         // elevation turret
+    add(new THREE.CylinderGeometry(.0075, .0075, .012, 14), Mb('Black'), .022, cy, -.115).rotation.z = Math.PI / 2;   // windage turret
+    add(new THREE.CircleGeometry(.0162, seg), glass, 0, cy, -.08);
+    add(new THREE.CircleGeometry(.0162, seg), new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide }), 0, cy, -.15);   // coated objective
+    add(new THREE.CircleGeometry(.0013, 12), red, 0, cy, -.134); add(new THREE.CircleGeometry(.0034, 16), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: .18, depthWrite: false }), 0, cy, -.1341);
     const lx = D.noRail ? .043 : .032, lz = D.noRail ? -.25 : -.37;
     const lt = add(new THREE.CylinderGeometry(.011, .011, .07, HQ ? 12 : 8), Mb('Black'), lx, .102, lz, Math.PI / 2);
     add(new THREE.CircleGeometry(.009, 12), new THREE.MeshBasicMaterial({ color: 0xdfe8ff }), lx, .102, lz - .036).rotation.y = Math.PI;
