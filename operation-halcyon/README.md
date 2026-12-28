@@ -40,4 +40,3 @@ Level materials (`pbr_*`: colour, normal and roughness/metal maps), the HDRI lig
 The first-person weapon models (`model_guns.json`) are converted from Quaternius's "Ultimate Gun Pack" ([OpenGameArt](https://opengameart.org/content/low-poly-guns-pack)), CC0 (public domain): Pistol_2 with Silencer_Short, Pistol_5, SubmachineGun_2 and AssaultRifle_2. They were rescaled, split into moving parts (slide, magazine, bolt) and recoloured. The first-person arms and hands are modelled in code. Options › "Weapons in view" switches back to the painted weapon art.
 
 The fonts in the app icon and trailer title cards are Oswald (SIL Open Font License) and Special Elite (Apache 2.0), from Google Fonts.
- and trailer cards: Oswald (SIL Open Font License) and Special Elite (Apache 2.0), from Google Fonts.
