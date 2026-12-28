@@ -831,7 +831,7 @@ const lam = (color, map, o) => {
 // =====================================================================
 //  Uploaded artwork: assets/<name>.webp. Anything missing keeps the built-in look.
 // =====================================================================
-const ASSET_LIST = ["human_face", "human_face_n", "human_eye", "human_mask", "human_cloth_n", "human_cloth_ao", "char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
+const ASSET_LIST = ["gun_m4_c", "gun_m4_n", "gun_m4_orm", "human_face", "human_face_n", "human_eye", "human_mask", "human_cloth_n", "human_cloth_ao", "char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
 const ART = { img: {}, tex: {}, env: {}, models: {}, ready: false, loading: null };
 const artOn = () => save.opts.art !== false;
 function loadArt() {
@@ -2487,9 +2487,24 @@ function gunGeo(d) {
   const pi = new Int16Array(bin(d.p)), ni = new Int8Array(bin(d.n)), P = new Float32Array(pi.length), N = new Float32Array(ni.length);
   for (let i = 0; i < pi.length; i++) P[i] = pi[i] / 20000;
   for (let i = 0; i < ni.length; i++) N[i] = ni[i] / 127;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return creaseNormals(g);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  if (d.uv) { const ui = new Uint16Array(bin(d.uv)), U = new Float32Array(ui.length); for (let i = 0; i < ui.length; i++) U[i] = ui[i] / 65535; g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); return g; }   // scanned-detail models keep their own normals
+  return creaseNormals(g);
+}
+// guns with their own material maps (colour, normal, roughness/metalness)
+const GTEX = {};
+function gunTexMat(id, enemy) {
+  const k = id + (enemy ? 'e' : 'v') + (HQ ? 'h' : 'l'); if (GTEX[k]) return GTEX[k];
+  const t = ART.guns[id].tex, tx = (n, srgb) => { const x = artTex('gun_' + t + '_' + n); if (x) { x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; if (srgb) x.encoding = THREE.sRGBEncoding; x.needsUpdate = true; } return x; };
+  let m;
+  if (HQ) { const orm = tx('orm');   // anodised aluminium / phosphate steel: a coated finish, mostly dielectric with sharp edge highlights
+    m = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.55, 1.55, 1.6), map: tx('c', true), normalMap: tx('n'), roughnessMap: orm, metalnessMap: orm, roughness: .85, metalness: .32 });
+    m.userData.metal = .32; addDetail(m, 'metal', .6); }
+  else m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tx('c', true) });
+  return GTEX[k] = m;
 }
 function gunMat(id, name) {
+  if (name === 'Tex') return gunTexMat(id, false);
   const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5];
   const m = HQ ? new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough }) : new THREE.MeshLambertMaterial({ color: c });
   m.userData.metal = metal; if (HQ) addDetail(m, name === 'Black' || /Wood/.test(name) ? 'polymer' : 'metal'); return m;
@@ -2550,7 +2565,7 @@ function placeHand(h, pos, xAxis, yAxis, armDir) {
 const GRIPS = {   // hand placement per weapon, gun space (metres; grip at the origin, barrel along -z)
   pistol: { r: [[.031, .002, .07], [0, -.97, .26], [0, -.26, -.97], [.42, -.55, .72]], l: [[-.036, -.012, .062], [0, -.97, .26], [0, -.26, -.97], [-.5, -.55, .67]] },
   rattler: { r: [[.033, -.02, .075], [0, -.97, .2], [0, -.2, -.97], [.42, -.55, .72]], l: [[-.036, -.03, -.17], [0, 0, 1], [1, 0, 0], [-.55, -.62, .55]] },
-  ks7: { r: [[.03, -.012, .07], [0, -.96, .28], [0, -.28, -.96], [.42, -.55, .72]], l: [[-.036, .022, -.32], [0, 0, 1], [1, 0, 0], [-.5, -.6, .62]] },
+  ks7: { r: [[.03, -.012, .07], [0, -.96, .28], [0, -.28, -.96], [.42, -.55, .72]], l: [[-.036, .03, -.25], [0, 0, 1], [1, 0, 0], [-.5, -.6, .62]] },
 };
 const POSE = {
   grip: [[[1.45, 1.5, .75]], [-.15, .75, .75, .2, .15]],        // wrapped round a grip
@@ -2820,16 +2835,17 @@ function addOptics(gun, id, M) {
     return .186;
   }
   if (id === 'ks7') {      // rail, holographic sight and weapon light
-    add(milBox(.034, .07, .13), M('Black'), 0, .107, -.11);
-    add(milBox(.03, .012, .22), M('DarkMetal'), 0, .147, -.11);
-    add(milBox(.046, .024, .075), M('Black'), 0, .165, -.11);       // housing
-    for (const s of [-1, 1]) add(milBox(.006, .042, .056), M('Black'), s * .021, .197, -.115);
-    add(milBox(.048, .006, .058), M('Black'), 0, .219, -.115);
-    add(new THREE.PlaneGeometry(.036, .036), glass, 0, .197, -.135);
-    add(new THREE.RingGeometry(.0068, .0078, 32), red, 0, .197, -.134); add(new THREE.CircleGeometry(.0011, 12), red, 0, .197, -.134);
-    const lt = add(new THREE.CylinderGeometry(.011, .011, .07, HQ ? 12 : 8), M('Black'), .032, .102, -.37, Math.PI / 2);
-    add(new THREE.CircleGeometry(.009, 12), new THREE.MeshBasicMaterial({ color: 0xdfe8ff }), .032, .102, -.406).rotation.y = Math.PI;
-    return .197;
+    const D = ART.guns.ks7, dy = D.opticDY || 0, Mb = n => D.tex ? fpMat(n === 'Black' ? 0x141518 : 0x202124, .5, 'polymer') : M(n);
+    if (!D.noRail) { add(milBox(.034, .07, .13), M('Black'), 0, .107, -.11); add(milBox(.03, .012, .22), M('DarkMetal'), 0, .147, -.11); }
+    add(milBox(.046, .024, .075), Mb('Black'), 0, .165 + dy, -.11);       // housing
+    for (const s of [-1, 1]) add(milBox(.006, .042, .056), Mb('Black'), s * .021, .197 + dy, -.115);
+    add(milBox(.048, .006, .058), Mb('Black'), 0, .219 + dy, -.115);
+    add(new THREE.PlaneGeometry(.036, .036), glass, 0, .197 + dy, -.135);
+    add(new THREE.RingGeometry(.0068, .0078, 32), red, 0, .197 + dy, -.134); add(new THREE.CircleGeometry(.0011, 12), red, 0, .197 + dy, -.134);
+    const lx = D.noRail ? .043 : .032, lz = D.noRail ? -.25 : -.37;
+    const lt = add(new THREE.CylinderGeometry(.011, .011, .07, HQ ? 12 : 8), Mb('Black'), lx, .102, lz, Math.PI / 2);
+    add(new THREE.CircleGeometry(.009, 12), new THREE.MeshBasicMaterial({ color: 0xdfe8ff }), lx, .102, lz - .036).rotation.y = Math.PI;
+    return .197 + dy;
   }
   return null;
 }
@@ -2846,7 +2862,7 @@ function gunMesh(id, M, opts = {}) {
 }
 // enemy weapons from the same models (enemy gun space has the barrel along +z)
 const EGM = {};
-function enemyGunMat(id, name) { const k = (HQ ? 'h' : 'l') + id + name; if (!EGM[k]) { const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5]; EGM[k] = milMat(c, name === 'Black' || /Wood/.test(name) ? 'polymer' : 'metal', rough, null, Math.min(metal, .6)); } return EGM[k]; }
+function enemyGunMat(id, name) { if (name === 'Tex') return gunTexMat(id, true); const k = (HQ ? 'h' : 'l') + id + name; if (!EGM[k]) { const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5]; EGM[k] = milMat(c, name === 'Black' || /Wood/.test(name) ? 'polymer' : 'metal', rough, null, Math.min(metal, .6)); } return EGM[k]; }
 function gunModel3(type) {
   const id = type === 'pistol' ? 'pk9' : type, D = ART.guns[id]; if (!D) return null;
   const o = new THREE.Group(), r = gunMesh(id, n => enemyGunMat(id, n), { noSilencer: true, cache: true }); r.g.rotation.y = Math.PI; o.add(r.g);
