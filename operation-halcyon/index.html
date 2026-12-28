@@ -1410,7 +1410,7 @@ function buildRig(st, v) {
   const lids = null;
   const rig = { lids, slim, group, meshes, hat, parts: { legL, legR, upper, head, armL, armR, shinL: shins[0], shinR: shins[1], foreL: fores[0], foreR: fores[1] } };
   const bodyMeshes = [];
-  if (mil && humanOn()) group.traverse(o => { if (!o.isMesh) return; for (let p = o; p; p = p.parent) if (p === hat) return; bodyMeshes.push(o); });
+  if (mil && (humanOn() || rbOn())) group.traverse(o => { if (!o.isMesh) return; for (let p = o; p; p = p.parent) if (p === hat) return; bodyMeshes.push(o); });
   if (mil) milGear(rig, mk, MP, B, v);
   if (bodyMeshes.length) humanize(rig, st, v, MP, bodyMeshes);
   return rig;
@@ -2877,6 +2877,8 @@ function gunModel3(type) {
 // ---------- Realistic soldiers: MakeHuman CC0 body, shaped per person, skinned to the game's joints (Enhanced) ----------
 // The old block body stays in place, invisible, as the hit shapes; helmets, vests and kit sit on top as before.
 const humanOn = () => !!(HQ && ART.human && save.opts.people !== 'classic');
+// the scanned soldiers show in both graphics modes (phones start in Retro)
+const rbOn = () => !!(ART.soldiers && Object.keys(ART.soldiers).length && save.opts.people !== 'classic');
 const HUM = { geo: {}, attr: null, mats: {} };
 function humDec(s, T) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); }
 function humShared() {
@@ -2998,7 +3000,7 @@ function rbSoldier(rig, st, v, MP, bodyMeshes) {
   return mesh;
 }
 function humanize(rig, st, v, MP, bodyMeshes) {
-  if (ART.soldiers && Object.keys(ART.soldiers).length && save.opts.people !== 'mh') return rbSoldier(rig, st, v, MP, bodyMeshes);
+  if (rbOn() && save.opts.people !== 'mh') return rbSoldier(rig, st, v, MP, bodyMeshes);
   const vn = humVariant(st, v), VA = ART.human.variants[vn], J = VA.joints, P = rig.parts, g = rig.group;
   // move the rig's joints to where this person's joints are, so every animation bends at the right place
   const set = (o, w, parentW) => o.position.set(w[0] - parentW[0], w[1] - parentW[1], w[2] - parentW[2]);
@@ -3772,7 +3774,7 @@ function renderWatch() {
     <div class="row"><label for="oArt">Uploaded artwork</label><input id="oArt" type="checkbox" ${artOn() ? 'checked' : ''}></div>
     <div class="row"><label for="oModern">Combat rules</label><select id="oModern"><option value="1" ${save.opts.modern !== false ? 'selected' : ''}>Modern (sprint, slide, health recovers)</option><option value="0" ${save.opts.modern === false ? 'selected' : ''}>Classic</option></select></div>
     <div class="row"><label for="oAssist">Aim assist</label><select id="oAssist"><option value="auto" ${save.opts.assist == null ? 'selected' : ''}>Touch screens</option><option value="on" ${save.opts.assist === true ? 'selected' : ''}>Always</option><option value="off" ${save.opts.assist === false ? 'selected' : ''}>Off</option></select></div>
-    <div class="row"><label for="oPeople">People</label><select id="oPeople"><option value="real" ${save.opts.people !== 'classic' ? 'selected' : ''}>Realistic (Enhanced)</option><option value="classic" ${save.opts.people === 'classic' ? 'selected' : ''}>Classic</option></select></div>
+    <div class="row"><label for="oPeople">People</label><select id="oPeople"><option value="real" ${save.opts.people !== 'classic' ? 'selected' : ''}>Realistic</option><option value="classic" ${save.opts.people === 'classic' ? 'selected' : ''}>Classic</option></select></div>
     <div class="row"><label for="oFp">Weapons in view</label><select id="oFp"><option value="3d" ${save.opts.fpStyle !== 'art' ? 'selected' : ''}>3D models</option><option value="art" ${save.opts.fpStyle === 'art' ? 'selected' : ''}>Painted art</option></select></div>
     <div class="row"><label for="oSpr">Drawn weapons</label><input id="oSpr" type="checkbox" ${save.opts.sprites !== false ? 'checked' : ''}></div>
     <div class="row"><label for="oPix">Low-res 240p (Retro)</label><input id="oPix" type="checkbox" ${save.opts.pixel ? 'checked' : ''}></div>`;
