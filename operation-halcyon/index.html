@@ -851,6 +851,9 @@ function loadArt() {
   }), new Promise(res => {   // scanned-quality soldiers (Microsoft Rocketbox, MIT)
     const url = (window.__ART && __ART.model_soldiers) || 'assets/model_soldiers.json';
     fetch(url).then(r => r.json()).then(j => { ART.soldiers = j; res(); }, () => res());
+  }), new Promise(res => {   // first-person arms and the pistol (Rocketbox, MIT)
+    const url = (window.__ART && __ART.model_fparms) || 'assets/model_fparms.json';
+    fetch(url).then(r => r.json()).then(j => { ART.fparms = j; res(); }, () => res());
   }), new Promise(res => {   // motion capture for the scanned soldiers (Rocketbox, MIT)
     const url = (window.__ART && __ART.model_motion) || 'assets/model_motion.json';
     fetch(url).then(r => r.json()).then(j => { ART.motion = j; res(); }, () => res());
@@ -1837,7 +1840,8 @@ function playerFire() {
   if (p.mag[id] <= 0) { if (p.ammo[w.ammo] > 0) startReload(); else { sfx('click'); p.fireCD = .25; } return; }
   if (!cheatOn('ammo')) p.mag[id]--;
   G.stats.shots++;
-  sfx(w.sound); p.kick = 1; p.recoil += w.kick; p.flash = .05; p.bloom = Math.min(1, p.bloom + .25);
+  sfx(w.sound); p.kick = 1; p.recoil += w.kick;
+  { const RC = RECOIL[p.weapon] || RECOIL.pk9, ak = p.aim ? .8 : 1; p.rcPV = (p.rcPV || 0) + w.kick * 9 * RC.cam * ak * rand(.85, 1.15); p.rcYV = (p.rcYV || 0) + rand(-1, 1) * w.kick * 3.2 * RC.side; p.rcRV = (p.rcRV || 0) + rand(-1, 1) * w.kick * 4 * RC.roll; } p.flash = .05; p.bloom = Math.min(1, p.bloom + .25);
   if (HQ) vmEffects(id);
   if (!w.silenced) { G.flashLight.position.copy(camera.position); G.flashLight.intensity = 1.6; G.flashLight.distance = 8; }
   let d = aimDir();
@@ -2584,15 +2588,143 @@ const POSE = {
   grenade: [[[1.0, 1.15, .75]], [.2, .6, .8, .3, .2]],
 };
 function applyPose(h, name, trigger) {
+  h.userData.pose = name; h.userData.trigger = !!trigger;
   const [f, t] = POSE[name]; const fingers = [0, 1, 2, 3].map(i => f[0]); if (trigger) fingers[0] = POSE.trigger; poseHand(h, fingers, t);
+}
+// ---------- Real first-person arms (Rocketbox soldier, MIT): sleeves, gloves and every finger joint ----------
+// The old procedural hands stay as invisible targets, so every grip, reload and punch keeps its keyframes; each frame the
+// real arms reach them with two-bone IK (shoulder anchored off-screen, elbow hanging down and out), the forearm takes half
+// of the wrist twist so the glove doesn't candy-wrap, and the fingers curl to the same grip poses joint by joint.
+const fpArmsOn = () => !!(ART.fparms && ART.fparms.arms && save.opts.fpArms !== 'classic');
+const VCAM_FOV = 58, VMF = 1.6, VCAM_FOV_REAL = 2 * Math.atan(Math.tan(VCAM_FOV * Math.PI / 360) / VMF) * 180 / Math.PI;
+const FPA = { rig: null };
+const FP_SHOULDER = { R: [.19, -.23, .03], L: [-.19, -.23, .03] }, FP_POLE = { R: [.7, -1, .05], L: [-.7, -1, .05] };   // real-world metres from the eye
+function fpArmMat() {
+  if (FPA.mat) return FPA.mat; const id = ART.fparms.armsId, T = n => humTexture('rb_' + id + '_body_' + n, n === 'c');
+  const m = new THREE.MeshStandardMaterial({ map: T('c'), normalMap: T('n'), roughness: .92, metalness: 0, skinning: true });   // matte cotton ripstop; the scan's specular map reads as gloss
+  const cs = MILP.player.cols.map(c => new THREE.Color(c)).sort((a, b) => a.getHSL({}).l - b.getHSL({}).l);
+  const pal = [cs[0], cs[1], cs[Math.min(3, cs.length - 1)], cs[cs.length - 1]].map(c => c.clone().convertSRGBToLinear());
+  m.onBeforeCompile = sh => { sh.uniforms.rbPal = { value: pal };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float glove; varying float vGlove;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlove = glove;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rbPal[4]; varying float vGlove;')
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 texelColor = mapTexelToLinear(texture2D(map, vUv));
+  { vec3 t = texelColor.rgb; float L = dot(t, vec3(.2126, .7152, .0722)), x = clamp((sqrt(L) - .18) / .55, 0., 1.);
+    vec3 c = x < .34 ? mix(rbPal[0], rbPal[1], x / .34) : x < .67 ? mix(rbPal[1], rbPal[2], (x - .34) / .33) : mix(rbPal[2], rbPal[3], (x - .67) / .33);
+    float cl = max(dot(c, vec3(.2126, .7152, .0722)), 1e-4); vec3 camo = c / cl * mix(L, cl, .35) * 1.3; camo = mix(vec3(dot(camo, vec3(.2126, .7152, .0722))), camo, .62);
+    vec3 glv = mix(vec3(L), t, .45) * vec3(.62, .6, .56);   // worn dark leather gloves
+    texelColor.rgb = mix(camo, glv, smoothstep(.45, .8, vGlove)); }
+  diffuseColor *= texelColor;
+#endif`); };
+  m.customProgramCacheKey = () => 'fparm'; m.userData.rim = 1;
+  return FPA.mat = m;
+}
+function fpArmSide(sd) {
+  const F = ART.fparms, A = F.arms[sd], g = new THREE.BufferGeometry();
+  g.setIndex(new THREE.BufferAttribute(humDec(A.index, Uint16Array), 1));
+  g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(humDec(A.pos, Int16Array), v => v / F.q), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(humDec(A.nrm, Int8Array), v => v / 127), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(humDec(A.uv, Uint16Array), v => v / 65535), 2));
+  const si = humDec(A.si, Uint8Array), sw = Float32Array.from(humDec(A.sw, Uint8Array), v => v / 255), gl = new Float32Array(A.n);
+  const isGlove = A.bones.map(b => /Hand|Finger/.test(b.name)); for (let i = 0; i < A.n; i++) for (let k = 0; k < 4; k++) if (isGlove[si[i * 4 + k]]) gl[i] += sw[i * 4 + k];
+  g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setAttribute('glove', new THREE.BufferAttribute(gl, 1));
+  const W = A.bones.map(b => ({ p: new V3(...b.pos), q: new THREE.Quaternion(...b.quat) }));
+  const bones = A.bones.map((b, k) => { const bn = new THREE.Bone(); bn.name = b.name; const pa = b.parent >= 0 ? W[b.parent] : null;
+    if (pa) { const iq = pa.q.clone().invert(); bn.position.copy(W[k].p).sub(pa.p).applyQuaternion(iq); bn.quaternion.copy(iq.multiply(W[k].q)); } else { bn.position.copy(W[k].p); bn.quaternion.copy(W[k].q); }
+    return bn; });
+  const grp = new THREE.Group(); bones.forEach((bn, k) => (A.bones[k].parent >= 0 ? bones[A.bones[k].parent] : grp).add(bn)); grp.updateMatrixWorld(true);
+  const mesh = new THREE.SkinnedMesh(g, fpArmMat()); mesh.frustumCulled = false; grp.add(mesh); mesh.bind(new THREE.Skeleton(bones), mesh.matrixWorld);
+  const ix = n => A.bones.findIndex(b => b.name === n), U = ix('UpperArm'), Fo = ix('Forearm'), Hn = ix('Hand');
+  const along = new V3(...A.along), across = new V3(...A.across), palm = sd === 'R' ? new V3().crossVectors(along, across) : new V3().crossVectors(across, along);
+  // hand frame as the game defines it: x = index -> little, y = along the fingers, z = x cross y
+  const x = across.clone().normalize(), z = new V3().crossVectors(x, along).normalize(), y = new V3().crossVectors(z, x);
+  const frame = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  const r = { sd, grp, mesh, bones, W, U, Fo, Hn, la: W[Fo].p.distanceTo(W[U].p), lb: W[Hn].p.distanceTo(W[Fo].p),
+    uDir: W[Fo].p.clone().sub(W[U].p).normalize(), fDir: W[Hn].p.clone().sub(W[Fo].p).normalize(), handL: W[Hn].q.clone().invert().multiply(frame), fingers: [] };
+  // the elbow hinge at rest: forearm flexes toward the front of the body (+z)
+  r.hinge = new V3().crossVectors(r.uDir, new V3(0, 0, 1)).normalize(); if (r.hinge.lengthSq() < .1) r.hinge.set(sd === 'R' ? -1 : 1, 0, 0);
+  for (let f = 0; f <= 4; f++) { const ch = [`Finger${f}`, `Finger${f}1`, `Finger${f}2`].map(ix); const segs = [];
+    ch.forEach((k, j) => { if (k < 0) return; const nx = ch[j + 1] >= 0 ? W[ch[j + 1]].p.clone().sub(W[k].p).normalize() : (segs.length ? segs[segs.length - 1].dirW : along.clone());
+      const axW = new V3().crossVectors(nx, palm).normalize(); segs.push({ k, dirW: nx, axis: axW.clone().applyQuaternion(W[k].q.clone().invert()), rest: bones[k].quaternion.clone() }); });
+    r.fingers.push(segs); }
+  r.thumbDirH = r.fingers[0][0].dirW.clone().applyQuaternion(W[Hn].q.clone().invert());   // thumb direction in hand-bone space at rest
+  return r;
+}
+function fpArmsRig() {
+  if (FPA.rig) return FPA.rig; const R = fpArmSide('R'), L = fpArmSide('L'), root = new THREE.Group(); root.add(R.grp, L.grp); vScene.add(root);
+  return FPA.rig = { root, R, L };
+}
+const _ik = { q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), q3: new THREE.Quaternion(), m: new THREE.Matrix4(), v1: new V3(), v2: new V3(), v3: new V3(), v4: new V3() };
+function basisQ(a, b, out) { const c = _ik.v4.crossVectors(a, b).normalize(), b2 = new V3().crossVectors(c, a); return out.setFromRotationMatrix(_ik.m.makeBasis(a, b2, c)); }
+// reach one arm to a hand target (an Object3D placed like the old hands), all in view space
+function fpArmSolve(A, tgt, shoulder, pole, k) {
+  const B = A.bones, wrist = new V3().setFromMatrixPosition(tgt.matrixWorld), tq = new THREE.Quaternion(); tgt.matrixWorld.decompose(_ik.v1, tq, _ik.v2);
+  const S = new V3(...shoulder).multiplyScalar(k), la = A.la * k, lb = A.lb * k, reach = (la + lb) * .995; let d = wrist.clone().sub(S); if (d.length() > reach) S.copy(wrist).addScaledVector(d.normalize(), -reach);
+  d = wrist.clone().sub(S); const dl = Math.max(1e-4, d.length()), dn = d.clone().divideScalar(dl);
+  const cosA = clamp((la * la + dl * dl - lb * lb) / (2 * la * dl), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
+  const pv = new V3(...pole); pv.addScaledVector(dn, -pv.dot(dn)); if (pv.lengthSq() < 1e-6) pv.set(0, -1, 0); pv.normalize();
+  const E = S.clone().addScaledVector(dn, la * cosA).addScaledVector(pv, la * sinA);
+  const u = E.clone().sub(S).normalize(), f = wrist.clone().sub(E).normalize();
+  let h = new V3().crossVectors(u, f); if (h.lengthSq() < 1e-6) h.crossVectors(u, pv); h.normalize();
+  // upper arm and forearm: map (rest direction, rest hinge) onto (new direction, new hinge)
+  const Qu = basisQ(u, h, new THREE.Quaternion()).multiply(basisQ(A.uDir, A.hinge, new THREE.Quaternion()).invert()).multiply(A.W[A.U].q);
+  let Qf = basisQ(f, h, new THREE.Quaternion()).multiply(basisQ(A.fDir, A.hinge, new THREE.Quaternion()).invert()).multiply(A.W[A.Fo].q);
+  const Qh = tq.clone().multiply(A.handL.clone().invert());
+  // half of the wrist's twist about the forearm goes into the forearm
+  const carry = Qf.clone().multiply(A.W[A.Fo].q.clone().invert()).multiply(A.W[A.Hn].q), Rr = Qh.clone().multiply(carry.invert());
+  const pr = new V3(Rr.x, Rr.y, Rr.z).projectOnVector(f), tw = new THREE.Quaternion(pr.x, pr.y, pr.z, Rr.w).normalize(); if (tw.w < 0) tw.set(-tw.x, -tw.y, -tw.z, -tw.w);
+  Qf = new THREE.Quaternion().slerp(tw, .5).multiply(Qf);
+  B[A.U].position.copy(S).divideScalar(k); B[A.U].quaternion.copy(Qu);
+  B[A.Fo].quaternion.copy(Qu.clone().invert().multiply(Qf)); B[A.Hn].quaternion.copy(Qf.clone().invert().multiply(Qh));
+  // fingers: the grip pose's curls, joint by joint; the thumb aims where the old hand's thumb pointed, then curls
+  const ud = tgt.userData, P = POSE[ud.pose || 'grip'] || POSE.grip, fing = P[0][0], th = P[1];
+  A.fingers.forEach((segs, fi) => segs.forEach((sg, j) => { let c;
+    if (fi === 0) c = j === 0 ? 0 : th[2 + j]; else { const fp = fi === 1 && ud.trigger ? POSE.trigger : fing; c = fp[j] * (fi === 4 ? 1.06 : 1); }
+    B[sg.k].quaternion.copy(sg.rest).multiply(_ik.q1.setFromAxisAngle(sg.axis, c * .92)); }));
+  { const t0 = A.fingers[0][0], ps = A.sd === 'R' ? 1 : -1, want = new V3(th[0], th[1], -ps * th[2]).normalize().applyQuaternion(A.handL);   // hand-frame vector -> hand-bone space
+    // rotate the thumb's root in hand space from its rest direction toward the wanted one (70%, the rest comes from the curls)
+    const restLocal = A.W[A.Hn].q.clone().invert().multiply(A.W[t0.k].q), dirRest = A.thumbDirH.clone(), sw = new THREE.Quaternion().setFromUnitVectors(dirRest, want);
+    B[t0.k].quaternion.copy(new THREE.Quaternion().slerp(sw, .7).multiply(restLocal)); }
+}
+function fpArmsUpdate() {
+  const rig = FPA.rig, ud = vmCur && vmCur.userData;
+  if (!rig) return; const show = !!(ud && ud.v3 && vmCur.visible && fpArmsOn() && ud.rh); rig.root.visible = show; if (!show) return;
+  vmCur.updateMatrixWorld(true); const k = ud.vmk || 1; rig.root.scale.setScalar(k);
+  rig.R.grp.visible = true; fpArmSolve(rig.R, ud.rh, FP_SHOULDER.R, FP_POLE.R, k);
+  if (ud.lh && ud.lh.visible) { rig.L.grp.visible = true; fpArmSolve(rig.L, ud.lh, FP_SHOULDER.L, FP_POLE.L, k); } else rig.L.grp.visible = false;
+}
+// the scanned pistol (Rocketbox, MIT) for the PK-9, split into frame and slide
+function rbPistolMat(enemy) {
+  const k = 'pist' + (enemy ? 'e' : 'v'); if (RB.mats[k]) return RB.mats[k]; const t = ART.fparms.pistol.tex, T = n => humTexture('rb_' + t + '_' + n, n === 'c');
+  const m = new THREE.MeshStandardMaterial({ map: T('c'), normalMap: T('n'), roughnessMap: T('r'), roughness: 1, metalness: .35, color: new THREE.Color(1.25, 1.25, 1.3) });
+  m.userData.metal = .35; return RB.mats[k] = m;
+}
+function rbPistolGeo(part) {
+  const F = ART.fparms, D = F.pistol[part], k = 'pg' + part; if (RB.geo[k]) return RB.geo[k]; const g = new THREE.BufferGeometry();
+  g.setIndex(new THREE.BufferAttribute(humDec(D.index, Uint16Array), 1));
+  g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(humDec(D.pos, Int16Array), v => v / F.q), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(humDec(D.nrm, Int8Array), v => v / 127), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(humDec(D.uv, Uint16Array), v => v / 65535), 2));
+  return RB.geo[k] = g;
+}
+const rbPistolOn = () => !!(ART.fparms && ART.fparms.pistol && save.opts.fpArms !== 'classic');
+function rbPistol(enemy) {
+  const g = new THREE.Group(), parts = {}; for (const pn of ['body', 'slide']) { const grp = new THREE.Group(), m = new THREE.Mesh(rbPistolGeo(pn), rbPistolMat(enemy)); grp.add(m); g.add(grp); parts[pn] = grp; }
+  return { g, parts };
 }
 function buildVM3(id) {
   const root = new THREE.Group(), gun = new THREE.Group(); root.add(gun); const muzzle = new THREE.Object3D(); const ud = root.userData;
   ud.v3 = true; ud.gun = gun; ud.parts = {}; ud.id = id;
   const D = ART.guns[id];
-  if (D) {
+  if (D && id === 'pk9' && rbPistolOn()) {   // scanned pistol, the PK-9's suppressor on the new muzzle
+    const PD = ART.fparms.pistol, RP = rbPistol(false); gun.add(RP.g); ud.parts = RP.parts;
+    const GM = gunMesh(id, n => gunMat(id, n)); if (GM.parts.silencer) { const sl = GM.parts.silencer; GM.g.remove(sl); sl.position.set(...PD.silencerAt); gun.add(sl); ud.parts.silencer = sl; }
+    muzzle.position.set(...PD.muzzle); ud.sightY = PD.sightY; ud.rbPistol = true;
+  } else if (D) {
     const GM = gunMesh(id, n => gunMat(id, n)); gun.add(GM.g); ud.parts = GM.parts; ud.optic = GM.optic;
     muzzle.position.set(...D.muzzle); ud.sightY = GM.sightY;
+  }
+  if (D) {
     if (!ud.parts.mag) {   // pistols: a magazine inside the grip that drops out on reload
       const mg = new THREE.Group(), m = new THREE.Mesh(HQ ? rbox(.021, .085, .033, .004, 2) : new THREE.BoxGeometry(.021, .085, .033), gunMat(id, 'Black'));
       mg.add(m); m.position.y = -.0425; mg.position.set(0, .03, .003); mg.rotation.x = -.27; gun.add(mg); ud.parts.mag = mg;
@@ -2620,6 +2752,9 @@ function buildVM3(id) {
   }
   gun.add(muzzle); ud.muzzle = muzzle; root.visible = false; vScene.add(root);
   root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  if (fpArmsOn()) { fpArmsRig(); for (const h of [ud.rh, ud.lh]) if (h) h.children.forEach(c => c.visible = false); ud.vmk = 1 / VMF; gun.scale.setScalar(ud.vmk);
+    if (id === 'fists') for (const h of [ud.rh, ud.lh]) { h.position.z *= VMF; h.position.y *= .72; h.position.x *= .85; }   // fists are placed by distance, not by gun size: keep their depth
+    if (ud.punchHome) ud.punchHome.copy(ud.punch.position); }
   return root;
 }
 // reflections follow the mission's HDRI; without one, metal falls back to a satin finish so it doesn't go black
@@ -2631,28 +2766,52 @@ function vmEnv(root) {
     m.needsUpdate = true; });
 }
 // animation: springs for recoil, sway and bob; keyed reload; slide/bolt cycling
+// per-weapon recoil character: back = push into the shoulder, rise = muzzle flip, side = yaw jitter, roll = cant, snap = how fast it returns
+const RECOIL = { pk9: { back: .9, rise: 1.35, side: .55, roll: .7, snap: 1.25, cam: 1.0, ads: .16 }, rattler: { back: .65, rise: .55, side: .85, roll: .45, snap: 1.4, cam: .55, ads: .2 },
+  ks7: { back: 1.15, rise: .7, side: .4, roll: .35, snap: 1.0, cam: .8, ads: .26 }, krait: { back: 1.7, rise: 2.6, side: .7, roll: 1.1, snap: .75, cam: 1.3, ads: .22 } };
+// animation: springs for recoil, sway and bob; keyed reload; slide/bolt cycling
 function updateVM3(dt) {
-  const p = G.player, ud = vmCur.userData, gun = ud.gun, w = WEAPONS[p.weapon] || {};
-  const s = p.vm3 || (p.vm3 = { z: 0, vz: 0, rx: 0, vrx: 0, ry: 0, vry: 0, x: 0, vx: 0, aimK: 0, sx: 0, sy: 0, yaw: p.yaw, pitch: p.pitch, shotT: 9, kick: 0 });
-  if (p.kick > s.kick + .3) {   // a shot was fired this frame
-    const kw = clamp((w.kick || .05) / .05, .6, 2.6);
-    s.vz += 2.4 * kw; s.vrx += 7 * kw * rand(.85, 1.15); s.vry += rand(-1, 1) * 1.6 * kw; s.vx += rand(-.2, .4) * kw; s.shotT = 0;
+  const p = G.player, ud = vmCur.userData, gun = ud.gun, w = WEAPONS[p.weapon] || {}, RC = RECOIL[p.weapon] || RECOIL.pk9;
+  if (!ud.hip) { vmCur.visible = false; return; }   // an empty viewmodel (no weapon)
+  const s = p.vm3 || (p.vm3 = { z: 0, vz: 0, rx: 0, vrx: 0, ry: 0, vry: 0, rz: 0, vrz: 0, x: 0, vx: 0, aimK: 0, aimT: 0, sx: 0, vsx: 0, sy: 0, vsy: 0, lry: 0, vlry: 0, lrx: 0, vlrx: 0, tilt: 0, yaw: p.yaw, pitch: p.pitch, shotT: 9, kick: 0, px: p.pos.x, pz: p.pos.z });
+  dt = Math.min(dt, 1 / 30);   // springs stay stable through a slow frame
+  const aimNow = !!(p.aim && !ud.fists && !ud.throwable);
+  if (p.kick > s.kick + .3) {   // a shot was fired this frame: impulses into the springs, gentler when shouldered and aimed
+    const kw = clamp((w.kick || .05) / .05, .6, 2.6), ak = 1 - s.aimK * .55;
+    s.vz += 2.6 * kw * RC.back * ak; s.vrx += 7.5 * kw * RC.rise * rand(.85, 1.15) * ak; s.vry += rand(-1, 1) * 1.8 * kw * RC.side; s.vrz += rand(-1, 1) * 2.2 * kw * RC.roll * ak;
+    s.vx += rand(-.2, .45) * kw * ak; s.shotT = 0;
   }
   s.kick = p.kick; s.shotT += dt;
-  const K = 260, C = 26; const spring = (k, v) => { s[v] += (-K * s[k] - C * s[v]) * dt; s[k] += s[v] * dt; };
-  spring('z', 'vz'); spring('rx', 'vrx'); spring('ry', 'vry'); spring('x', 'vx');
+  // position snaps back fast; rotation settles slower, so each shot reads as a punch then a recovery
+  const spring = (k, v, K, C) => { s[v] += (-K * s[k] - C * s[v]) * dt; s[k] += s[v] * dt; };
+  const Kp = 420 * RC.snap, Cp = 2 * Math.sqrt(Kp) * .8, Kr = 190 * RC.snap, Cr = 2 * Math.sqrt(Kr) * .62;
+  spring('z', 'vz', Kp, Cp); spring('x', 'vx', Kp, Cp); spring('rx', 'vrx', Kr, Cr); spring('ry', 'vry', Kr, Cr); spring('rz', 'vrz', Kr, Cr);
+  // sway: the gun has weight, so it lags behind the look (rotation) and drifts the other way (position), then springs back
   const dyaw = angDiff(s.yaw, p.yaw), dpit = p.pitch - s.pitch; s.yaw = p.yaw; s.pitch = p.pitch;
-  const yv = dt > 0 ? dyaw / dt : 0, pv = dt > 0 ? dpit / dt : 0;
-  s.sx = lerp(s.sx, clamp(yv * .006, -.025, .025), Math.min(1, dt * 7)); s.sy = lerp(s.sy, clamp(-pv * .005, -.018, .018), Math.min(1, dt * 7));
-  s.aimK = lerp(s.aimK, p.aim && !ud.fists && !ud.throwable ? 1 : 0, Math.min(1, dt * 11));
-  const mv = Math.min(1, p.speedNow / 5) * (1 - s.aimK * .75), ph = p.walkPhase || 0, br = Math.sin(performance.now() / 1000 * 1.6) * .0025 * (1 - s.aimK * .8);
+  const yv = dt > 0 ? dyaw / dt : 0, pv = dt > 0 ? dpit / dt : 0, swk = 1 - s.aimK * .65;
+  const tsx = clamp(yv * .006, -.028, .028) * swk, tsy = clamp(-pv * .005, -.02, .02) * swk, tly = clamp(yv * .022, -.09, .09) * swk, tlx = clamp(pv * .016, -.06, .06) * swk;
+  const follow = (k, v, t, K, C) => { s[v] += (K * (t - s[k]) - C * s[v]) * dt; s[k] += s[v] * dt; };
+  follow('sx', 'vsx', tsx, 120, 15); follow('sy', 'vsy', tsy, 120, 15); follow('lry', 'vlry', tly, 90, 12); follow('lrx', 'vlrx', tlx, 90, 12);
+  // strafing cants the gun into the move; walking forward/back adds nothing
+  const vx = (p.pos.x - s.px) / Math.max(dt, 1e-3), vz = (p.pos.z - s.pz) / Math.max(dt, 1e-3); s.px = p.pos.x; s.pz = p.pos.z;
+  const side = vx * Math.cos(p.yaw) - vz * Math.sin(p.yaw);
+  s.tilt = lerp(s.tilt, clamp(-side * .014, -.07, .07) * (1 - s.aimK * .7), Math.min(1, dt * 6));
+  // aiming: eased in and out over the weapon's own time, rather than an exponential snap
+  s.aimT = clamp(s.aimT + (aimNow ? 1 : -1) * dt / (RC.ads || .22), 0, 1); s.aimK = s.aimT * s.aimT * (3 - 2 * s.aimT);
+  const mid = Math.sin(s.aimT * Math.PI) * (aimNow ? 1 : .6);   // a little dip and cant on the way to the eye
+  const t = performance.now() / 1000;
+  const mv = Math.min(1, p.speedNow / 5) * (1 - s.aimK * .8), ph = p.walkPhase || 0, idle = 1 - Math.min(1, p.speedNow / 2);
+  const br = (Math.sin(t * 1.6) * .0025 + Math.sin(t * .7) * .0012) * (1 - s.aimK * .8);
   // hip and aimed positions; aimed puts the sights on the free-aim reticle
-  const tf = Math.tan(vCam.fov * Math.PI / 360), az = ud.adsZ || -.27;
+  const tf = Math.tan(VCAM_FOV * Math.PI / 360), az = ud.adsZ || -.27;
   const ax = (p.rx + (p.swX || 0)) * -az * tf * vCam.aspect, ay = (p.ry + (p.swY || 0)) * -az * tf - (ud.sightY || 0);
   let x = lerp(ud.hip[0], ax, s.aimK), y = lerp(ud.hip[1], ay, s.aimK), z = lerp(ud.hip[2], az, s.aimK);
-  x += Math.cos(ph) * .011 * mv + s.sx + s.x * .02; y += -Math.abs(Math.sin(ph)) * .012 * mv + br + s.sy;
+  // walking: a figure-eight, the low point on each footfall
+  x += Math.cos(ph) * .011 * mv + s.sx + s.x * .02; y += -Math.abs(Math.sin(ph)) * .013 * mv + br + s.sy - mid * .012;
   z += s.z * .03;
-  let rx = s.rx * .05 + (p.aim ? Math.atan2(ay + (ud.sightY || 0), -az) * s.aimK : 0), ry = s.ry * .02 + (p.aim ? -Math.atan2(ax, -az) * s.aimK : 0), rz = (ud.fists ? 0 : -.04) * (1 - s.aimK) + Math.cos(ph) * .015 * mv;
+  let rx = s.rx * .05 + s.lrx + Math.atan2(ay + (ud.sightY || 0), -az) * s.aimK + Math.sin(t * 1.6) * .004 * idle * (1 - s.aimK),
+    ry = s.ry * .02 - s.lry + -Math.atan2(ax, -az) * s.aimK + Math.sin(t * .8) * .006 * idle * (1 - s.aimK) + Math.sin(ph) * .01 * mv,
+    rz = (ud.fists ? 0 : -.04) * (1 - s.aimK) + Math.cos(ph) * .015 * mv + s.rz * .03 + s.tilt + s.lry * .35 - mid * .06;
   // reload
   const mag = ud.parts && ud.parts.mag, lh = ud.lh;
   if (mag) { mag.position.copy(ud.magHome); mag.rotation.x = ud.magRot; mag.visible = true; }
@@ -2685,7 +2844,7 @@ function updateVM3(dt) {
   if (ud.throwable && p.punchT > 0) { const k = 1 - p.punchT / .35; const wind = k < .4 ? k / .4 : Math.max(0, 1 - (k - .4) / .2); const fw = k < .4 ? 0 : Math.sin(Math.min(1, (k - .4) / .45) * Math.PI); y += wind * .1 - fw * .05; z += wind * .1 - fw * .25; rx -= wind * .8 - fw * .4; gun.visible = k < .55; }
   else gun.visible = true;
   if (p.dead) y -= .5;
-  vmCur.position.set(x, y, z); gun.rotation.set(rx, ry, rz);
+  const kx = ud.vmk || 1; vmCur.position.set(x * kx, y * kx, z); gun.rotation.set(rx, ry, rz);
   vmCur.visible = true;
 }
 
@@ -2873,8 +3032,8 @@ const EGM = {};
 function enemyGunMat(id, name) { if (name === 'Tex') return gunTexMat(id, true); const k = (HQ ? 'h' : 'l') + id + name; if (!EGM[k]) { const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5]; EGM[k] = milMat(c, name === 'Black' || /Wood/.test(name) ? 'polymer' : 'metal', rough, null, Math.min(metal, .6)); } return EGM[k]; }
 function gunModel3(type) {
   const id = type === 'pistol' ? 'pk9' : type, D = ART.guns[id]; if (!D) return null;
-  const o = new THREE.Group(), r = gunMesh(id, n => enemyGunMat(id, n), { noSilencer: true, cache: true }); r.g.rotation.y = Math.PI; o.add(r.g);
-  const mz = id === 'pk9' ? [0, .065, -.17] : D.muzzle; o.userData.muzzle = new V3(-mz[0], mz[1], -mz[2] + .03);
+  const rb = id === 'pk9' && rbPistolOn(), o = new THREE.Group(), r = rb ? rbPistol(true) : gunMesh(id, n => enemyGunMat(id, n), { noSilencer: true, cache: true }); r.g.rotation.y = Math.PI; o.add(r.g);
+  const mz = rb ? ART.fparms.pistol.muzzleBare : id === 'pk9' ? [0, .065, -.17] : D.muzzle; o.userData.muzzle = new V3(-mz[0], mz[1], -mz[2] + .03);
   return o;
 }
 
@@ -3140,7 +3299,7 @@ function vmEffects(id) {
   sp.position.copy(mz); vScene.add(sp); G.vfx.push({ sp, t: 0, dur: .7, scale: .1, s0: .6, grow: 2.2, op: .28, rise: .12, drift: new V3(.05, 0, -.05) });
   if (id !== 'krait') {
     const sh = new THREE.Mesh(boxGeo(.011, .011, .032), lam(0xc8a040, null, { metal: .85, rough: .3 }));
-    sh.position.copy(vmCur.localToWorld(new V3(.03, .05, -.04))); vScene.add(sh);
+    sh.position.copy(vmCur.localToWorld(new V3(.03, .05, -.04))); if (vmCur.userData.vmk) sh.scale.setScalar(vmCur.userData.vmk); vScene.add(sh);
     G.vfx.push({ mesh: sh, t: 0, dur: .7, v: new V3(rand(.8, 1.3), rand(1, 1.5), rand(-.1, .3)), spin: rand(12, 22) });
   }
   if (WEAPONS[id].silenced) return;
@@ -3151,6 +3310,7 @@ function setViewModel(id) {
   if (vmCur) vmCur.visible = false;
   if (fp3dOn()) { const k = '3' + id; vmCur = VM[k] || (VM[k] = buildVM3(id)); vmEnv(vmCur); }
   else vmCur = VM[id] || (VM[id] = buildVM(id));
+  { const fov = vmCur.userData.vmk ? VCAM_FOV_REAL : VCAM_FOV; if (vCam.fov !== fov) { vCam.fov = fov; vCam.updateProjectionMatrix(); } }
   vmCur.visible = true; vmFlash.scale.setScalar(WEAPONS[id] && WEAPONS[id].silenced ? .1 : id === 'krait' ? .3 : .22);
   vmFlash.parent && vmFlash.parent.remove(vmFlash); vmCur.userData.muzzle.add(vmFlash);
 }
@@ -3256,7 +3416,7 @@ function drawWeaponSprite(p, w, h) {
 function updateViewModel(dt) {
   const p = G.player; if (!vmCur) return;
   if (vmCur.userData.v3) {
-    updateVM3(dt); p.kick = Math.max(0, p.kick - dt * 9); vFlash.intensity = Math.max(0, vFlash.intensity - dt * 40);
+    updateVM3(dt); fpArmsUpdate(); p.kick = Math.max(0, p.kick - dt * 9); vFlash.intensity = Math.max(0, vFlash.intensity - dt * 40);
     if (G.vfx.length) G.vfx = updFx(G.vfx, dt, vScene);
     vmFlash.visible = p.flash > 0 && !vmCur.userData.fists && !vmCur.userData.throwable; if (vmFlash.visible) { vmFlash.material.rotation = rand(0, 6); const mf = artFrames('fx_muzzle_flash_0', 3); if (mf) vmFlash.material.map = pick(mf); }
     return;
@@ -3516,6 +3676,8 @@ function updatePlayer(dt) {
   const p = G.player;
   p.fireCD -= dt; p.flash -= dt; p.hurt = Math.max(0, (p.hurt || 0) - dt); p.barsT -= dt; p.weaponNameT = (p.weaponNameT || 0) - dt; p.punchT = Math.max(0, p.punchT - dt); p.hitT = Math.max(0, (p.hitT || 0) - dt);
   p.bloom = Math.max(0, p.bloom - dt * 2); p.recoil = Math.max(0, p.recoil - dt * .6);
+  { const d = Math.min(dt, 1 / 30), K = 140, C = 2 * Math.sqrt(K) * .75;   // camera kick springs (pitch, yaw, roll)
+    for (const [k, v] of [['rcP', 'rcPV'], ['rcY', 'rcYV'], ['rcR', 'rcRV']]) { p[v] = (p[v] || 0) + (-K * (p[k] || 0) - C * (p[v] || 0)) * d; p[k] = (p[k] || 0) + p[v] * d; } }
   if (p.switchT > 0) p.switchT -= dt;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) finishReload(); }
   const w = WEAPONS[p.weapon];
@@ -3560,7 +3722,7 @@ function cameraFromPlayer(dt) {
   if (p.dead) { const k = Math.min(1, p.deathT / 1.4); roll = k * .9; eyeDrop = k * (p.eye - .35); }
   camera.position.y -= eyeDrop;
   if (p.slideT > 0) roll += Math.sin(Math.min(1, (.72 - p.slideT) / .2) * Math.PI / 2) * .07;
-  camera.rotation.set(p.pitch + p.recoil * .8 + rand(-1, 1) * G.shake * .05, p.yaw + rand(-1, 1) * G.shake * .05, roll);
+  camera.rotation.set(p.pitch + p.recoil * .45 + (p.rcP || 0) + rand(-1, 1) * G.shake * .05, p.yaw + (p.rcY || 0) + rand(-1, 1) * G.shake * .05, roll + (p.rcR || 0));
   const fovT = p.aim ? 48 : 70 + 7 * (p.sprintK || 0) + (p.slideT > 0 ? 5 : 0); camera.fov = lerp(camera.fov, fovT, Math.min(1, dt * 8)); camera.updateProjectionMatrix();
 }
 function updateMisc(dt) {
@@ -3906,7 +4068,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
