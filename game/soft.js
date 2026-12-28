@@ -10,7 +10,7 @@ function soften(m, root, F, infl) { // F: each shape as a function of where a po
 const under = (g, skip) => { const L = []; (function go(o) { for (const c of o.children) { if (skip.includes(c)) continue; if (c.isMesh && c.geometry.attributes.fin) L.push(c); go(c); } })(g); return L; };
 
 function limber(A) { // called once, when somebody has just been put together and is still standing straight
-  const o = A.fit, X = A.soft = {}; A.root.updateMatrixWorld(true);
+  if (A.jelly) return jelly(A); const o = A.fit, X = A.soft = {}; A.root.updateMatrixWorld(true);
   for (const [n, a] of A.arms.entries()) for (const h of a.hand.children) { const parts = h.children.filter(m => m.userData.parts?.some(p => p[1] !== undefined)); if (!parts.length) continue; const S_ = n ? -1 : 1, inf = [0, 0, 0, 0]; for (const m of parts) { const who = []; for (const [c, f] of m.userData.parts) for (let i = 0; i < c; i++) who.push(f); soften(m, h, fingers(S_, who), inf); } (X.hands ||= [])[n] = { inf, now: [.2, .1, .1, 0], v: [0, 0, 0, 0] }; }
   if (!o) return; const { w, h, d, cy, my, sy } = o, F_ = A.face, eyes = [...F_.eyes.map(e => e.g.parent), ...F_.brows.map(b => b.g)];
   const fr = z => sm(0, .4 * d, z), cheek = (x, y) => gs1(Math.abs(x), w * .6, w * .27) * gs1(y, cy - .2 * h, .22 * h), corner = (x, y) => gs1(Math.abs(x), w * .42, w * .2) * gs1(y, my, .12 * h);
@@ -58,3 +58,37 @@ Actor.prototype.act = function (dt, t) {
   if ((this.dartT = (this.dartT || 0) - dt) < 0) { const far = this.vis ? .16 : .1; this.dartT = Math.random() < .3 ? rand(90, 260) : rand(500, 2300); this.dart = Math.random() < .45 ? [0, 0] : [rand(-far, far), rand(-far * .5, far * .4)]; }
   if (this.stance && (this.leanT = (this.leanT ?? rand(1500, 7000)) - dt) < 0 && !this.vis && !this.walk) { this.leanT = rand(4500, 10000); this.stance = -this.stance; } this.leanK = towards(this.leanK ?? this.stance ?? 0, this.stance || 0, dt, 260);
 };
+
+// ---------- Moldred: one big helping of jelly. Every part of him rides the same wobble, so eyes, brows and crown stay stuck on.
+function jelly(A) {
+  const H = A.head, F_ = A.face, wet = A.jelly === "wet", up = y => clamp(y / 1.15, 0, 1.4) ** 1.5, my = .25, front = z => sm(.05, .5, z), calm = (x, y, z) => 1 - .75 * gs1(x, 0, .6) * gs1(y, my, .3) * front(z);
+  const wave = (x, y, z, f) => { const k = .05 * f * sm(-.05, .3, y) * calm(x, y, z), l = Math.hypot(x, y * .6, z) || 1; return [x / l * k, y / l * k * .4, z / l * k]; }, B_ = [
+    (x, y) => [.42 * up(y), -.05 * up(y) * sgn(x, .3), 0], (x, y) => [0, -.03 * up(y), .34 * up(y)], // leaning
+    (x, y) => { const q = clamp(y, -.1, 1.3), b = Math.sin(Math.PI * clamp((y + .12) / 1.25, 0, 1)); return [x * .3 * b, -.4 * q, x * 0 + .0]; }, // squashed (negative: stretched tall)
+    (x, y, z) => wave(x, y, z, Math.sin(y * 7 + x * 1.6)), (x, y, z) => wave(x, y, z, Math.cos(y * 7 + x * 1.6)), // two halves of a travelling ripple
+    (x, y) => [.2 * Math.sin(Math.PI * 1.6 * clamp(y / 1.1, 0, 1.2)) * sm(0, .2, y), 0, 0], // an S bend
+    (x, y, z) => { const a = sm(my + .02, my - .24, y) * front(z) * gs1(x, 0, .75); return [-x * .06 * a, .13 * sm(-.3, .0, y) + .05 * sm(.1, .4, y) - .035 * a, .05 * a]; }, // jaw: the chin drops, and everything above rears up so the dish never hides it
+    (x, y, z) => { const f = front(z), c = gs1(Math.abs(x), .62, .24) * gs1(y, .42, .2) * f, k = gs1(Math.abs(x), .42, .2) * gs1(y, my, .13) * f, s = sgn(x, .06); return [s * (.04 * c + .06 * k), .08 * c + .05 * k, .11 * c]; }, // smile
+    (x, y, z) => { const c = gs1(Math.abs(x), .6, .27) * gs1(y, my, .25) * front(z); return [sgn(x, .06) * .12 * c, 0, .12 * c]; }, // puffed cheeks
+    (x, y, z) => { const c = gs1(x, 0, .34) * gs1(y, my - .03, .18) * front(z); return [-x * .28 * c, 0, .14 * c]; }]; // pout
+  const zq = B_[2]; B_[2] = (x, y, z) => { const d = zq(x, y); d[2] = z * .3 * Math.sin(Math.PI * clamp((y + .12) / 1.25, 0, 1)); return d; };
+  const N = B_.length, inf = new Array(N + 2).fill(0), eyes = [...F_.eyes.map(e => e.g.parent), ...F_.brows.map(b => b.g)], ride = A.ride || []; A.root.updateMatrixWorld(true);
+  for (const m of under(H, [...eyes, ...A.jigs, ...ride.map(r => r.g)])) { const who = []; for (const [c, f] of m.userData.parts) for (let i = 0; i < c; i++) who.push(f); const stalk = who.map(f => f > 9 ? A.stalks[f - 10] : null); // feelers move with the spot they grow from, and their tips whip about
+    soften(m, H, [...B_.map(f => (x, y, z, i) => stalk[i] ? f(...stalk[i]) : f(x, y, z)), (x, y, z, i) => stalk[i] ? [.3 * clamp((y - stalk[i][1]) / .4, 0, 1.2) ** 1.7, 0, 0] : null, (x, y, z, i) => stalk[i] ? [0, 0, .3 * clamp((y - stalk[i][1]) / .4, 0, 1.2) ** 1.7] : null], inf); }
+  if (F_.mesh) { const g = F_.mesh.geometry, P = g.attributes.position; g.morphAttributes.position = [...B_, () => [0, 0, 0], () => [0, 0, 0]].map(f => { const a = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) a.set(f(P.getX(i), P.getY(i), P.getZ(i)), i * 3); return new THREE.BufferAttribute(a, 3); }); g.morphTargetsRelative = true; g.boundingSphere = null; F_.mesh.updateMorphTargets(); F_.mesh.morphTargetInfluences = inf; }
+  const at = (p, o) => { o[0] = o[1] = o[2] = 0; for (let n = 0; n < N; n++) { const k = inf[n]; if (Math.abs(k) < .002) continue; const d = B_[n](p[0], p[1], p[2]); o[0] += d[0] * k; o[1] += d[1] * k; o[2] += d[2] * k; } return o; }, d = [0, 0, 0];
+  const stuck = [...eyes, ...ride.map(r => r.g)].map(g => ({ g, p: g.position.toArray(), brow: F_.brows.some(b => b.g === g) })), crown = A.jigs[0], c0 = crown.position.toArray(), J = A.J = { v: [0, 0, 0], x: [0, 0, 0], s: 0, sv: 0, rip: 0, ph: 0, lift: 0, lv: 0, top: 0 }, sw = { }, st = { }, out = [0, 0, 0], tip = [0, 0, 0], W_ = wet ? 8.6 : 12.5, dp = wet ? .085 : .17, amt = wet ? 1 : .55;
+  const MOODY = { angry: -.42, shock: -.55, sad: .55, happy: .05, sly: .14 };
+  A.slap = (x = 0, y = 1) => { st.dv && (st.dv[0] += x, st.dv[1] -= y * 1.6); J.rip = Math.min(1.6, J.rip + .8); };
+  A.extra = (a, dt, t) => { const T = clamp(dt, 4, 50) / 1000, r = a.root.position, o = a.root.parent?.position, L_ = Math.sin(a.lag * D * .5) * .9; H.rotation.x *= .35; H.rotation.z *= .3; H.scale.set(1, 1, 1);
+    trail(st, r.x + (o?.x || 0) + a.turn.position.x + L_ + a.turn.rotation.y * .35, r.y + (o?.y || 0) + a.turn.position.y + (a.body.scale.y - 1) * .8, (o?.z || 0) + r.z + Math.sin(a.pitch * D * .6) * .8, dt, W_, dp, 1, out); if (!st.p) return;
+    if (a.pop > .97 && st.dv) { st.dv[1] -= 1.1 * amt; st.dv[0] += rand(-.7, .7) * amt; J.rip = Math.min(1.5, J.rip + .45); } // every loud word lands in the belly
+    const jump = Math.abs(st.dv[0]) + Math.abs(st.dv[1]) + Math.abs(st.dv[2]); J.rip = Math.max(towards(J.rip, 0, dt, wet ? 900 : 450), Math.min(1.5, jump * .4)); J.ph += dt * .0115; J.s = towards(J.s, (MOODY[a.mood] || 0) + (a.asleep ? .5 : 0), dt, 190);
+    inf[0] = lim(out[0] / .3 * amt, 1) + Math.sin(t * .0013) * .07 * amt; inf[1] = lim(out[2] / .3 * amt, .9) + (a.talk || 0) * .16; inf[2] = lim(-out[1] / .3 * amt + J.s * .55 + Math.sin(t * .0027) * .07, .85); const w = (.22 + J.rip) * amt; inf[3] = w * Math.cos(J.ph); inf[4] = w * -Math.sin(J.ph); inf[5] = lim(-st.dv[0] * .12 * amt, .8);
+    const m = F_.cur, q = 1 - Math.exp(-dt / 45), v = a.vis; inf[6] = lerp(inf[6], clamp(m.o * (v ? 1 + (a.talk || 0) * .4 : .9), 0, 1.3), q); inf[7] = lerp(inf[7], clamp((m.s - .42) * 1.5 + (a.mood === "happy" ? .3 : 0), -.85, 1.1), q * .7); inf[8] = lerp(inf[8], (v === 4 ? .5 : 0) + (a.mood === "angry" ? .45 : 0) + (a.asleep ? .5 + .4 * br_(t, a.ph) : 0), q); inf[9] = lerp(inf[9], clamp((.72 - m.w) * 2.6, 0, 1) * (v ? 1 : .5), q);
+    trail(sw, st.p[0] + inf[0] * .45, st.p[1] - inf[2] * .4, st.p[2] + inf[1] * .35, dt, 17, .1, 1, tip); inf[10] = lim(tip[0] / .16, 1.3); inf[11] = lim(tip[2] / .16, 1.3);
+    for (const s of stuck) { at(s.p, d); s.g.position.x = s.p[0] + d[0]; s.g.position.z = s.p[2] + d[2]; s.g.position.y = (s.brow ? s.g.position.y : s.p[1]) + d[1]; }
+    at(c0, d); const top = c0[1] + d[1], vy = (top - J.top) / T; J.top = top; J.lv -= 9 * T; J.lift += J.lv * T; if (J.lift <= 0) { if (J.lv < -.7 && J.lift < -.01) J.rip = Math.min(1.5, J.rip + .15); J.lift = 0; J.lv = clamp(Math.max(-J.lv * .28, (J.vy || 0) - vy > .25 ? (J.vy || 0) * .55 : 0), 0, 1.5); } J.vy = vy; // the crown gets tossed, and lands again
+    crown.position.set(c0[0] + d[0], top + Math.min(J.lift, .3), c0[2] + d[2]); crown.rotation.set(inf[1] * .42 + J.lift * .5, 0, -inf[0] * .5 - inf[5] * .16 + J.lift * .7);
+    for (const b of ride) b.step?.(dt, t, a); };
+}
