@@ -909,7 +909,7 @@ function openMenu() {
   $("buysheet").innerHTML = '<div class="bs tmenu"><div class="olab">' + esc((CFG[ctx.tableId] || {}).name || "Table") + '</div><h3 id="bsTitle">Table menu</h3><div class="milist">' + [
     ctx.lastHand && ctx.lastHand.table === T.id ? it("lasthand", "Last hand", "Hand #" + ctx.lastHand.no) : "",
     it("history", "Hand history", "Every action this session"), it("rankings", "Hand rankings", "What beats what"),
-    it("tour", "How to play", "A quick guide to the table"), it("looks", "Table looks", "Felts, card backs, seat frames"),
+    it("replays", "Hand replays", "Watch your recent hands again"), it("tour", "How to play", "A quick guide to the table"), it("looks", "Table looks", "Felts, card backs, seat frames"),
     T.tourney ? it("blinds", "Blind levels", "Level " + (T.tourney.level + 1)) : "",
     s && canPicture() ? it("pic", ctx.avatars[ctx.me] ? "Change picture" : "Add picture") : "",
     canBot ? it("autobots", "Auto bots", T.autoBots !== false ? "On: bots come and go" : "Off") : "",
@@ -923,7 +923,8 @@ function openMenu() {
 }
 function openHistory() {
   const vis = ctx.logVis; ctx.logVis = true; ctx.logKey = ""; ctx.logBase = ""; if (ctx.T) renderLog(); ctx.logVis = vis;
-  $("buysheet").innerHTML = '<div class="bs"><div class="olab">This table</div><h3 id="bsTitle">Hand history</h3><ul class="log hist">' + $("log").innerHTML + '</ul><div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
+  $("buysheet").innerHTML = '<div class="bs"><div class="olab">This table</div><h3 id="bsTitle">Hand history</h3><ul class="log hist">' + $("log").innerHTML + '</ul><div class="bs-row">' +
+    (loadReplays().length ? '<button class="big" data-cmd="replays">▶ Replays</button>' : "") + '<button class="big raise" data-lucky-close>Close</button></div></div>';
   ctx.buyFor = null; showSheet(); const l = document.querySelector("#buysheet .hist"); if (l) l.scrollTop = l.scrollHeight;
 }
 function openRankings() {
@@ -1067,7 +1068,8 @@ function openLastHand() {
     (h.mine ? '<div class="sub">Your cards' + (h.myFold ? " (folded)" : "") + "</div>" + cards(h.mine) : "") +
     h.winners.map(w => '<div class="lh-row win"><b>' + who(w.pid) + " won " + fmt(w.amt) + "</b><span>" + (w.hand ? esc(w.hand) : "everyone else folded") + "</span>" + (w.cards ? cards(w.cards, "sm") : "") + "</div>").join("") +
     h.others.map(o => '<div class="lh-row"><b>' + who(o.pid) + " showed</b><span>" + esc(o.hand) + "</span>" + cards(o.cards, "sm") + "</div>").join("") +
-    '<div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
+    '<div class="bs-row">' + (loadReplays().some(x => x.table === h.table && x.no === h.no) ? '<button class="big" data-replay="' + esc(h.table + ":" + h.no) + '">▶ Watch replay</button>' : "") +
+    '<button class="big raise" data-lucky-close>Close</button></div></div>';
   ctx.buyFor = null; showSheet();
 }
 
@@ -1520,7 +1522,88 @@ function track(ev, xp, st) {
     const l1 = levelOf(b.xp); if (l1 > l0) { up = l1; prize = levelPrize(l1); b.balance += prize; b.received += prize; } })
     .then(ok => { if (ok && up) { sfx.win(); if (ctx.view === "table") setTimeout(() => slam("LEVEL " + up + "!", "win"), 900); flash("Level up! You reached level " + up + " and won " + fmt(prize) + " free chips."); } });
 }
+/* ---------- hand replay ---------- */
+// Each browser records the hands it watched, frame by frame, from what it could see (your own cards, and
+// whatever was shown at the end). The last 15 hands are kept on this device.
+const REPLAY_MAX = 15;
+function loadReplays() { if (ctx.replays) return ctx.replays; try { ctx.replays = JSON.parse(localStorage.getItem("rb-replays") || "[]"); } catch (e) { ctx.replays = []; } if (!Array.isArray(ctx.replays)) ctx.replays = []; return ctx.replays; }
+function recordFrame(T) {
+  if (!T || !T.seats || T.tourney && T.tourney.winner) return;
+  const live = BETTING.includes(T.phase) || T.phase === "showdown";
+  if (!live) return;
+  const r = T.result && T.phase === "showdown" ? T.result.at : 0;
+  const sig = T.handNo + "|" + T.phase + "|" + (T.logN || T.log.length) + "|" + T.board.length + "|" + r + "|" + T.toAct;
+  if (ctx.recSig === sig) return; ctx.recSig = sig;
+  let rec = ctx.rec;
+  if (!rec || rec.no !== T.handNo || rec.table !== T.id) {
+    if (rec && !rec.done) saveReplay(rec);   // a hand that ended without a showdown we saw (we left, it was aborted)
+    rec = ctx.rec = {no: T.handNo, table: T.id, name: (CFG[T.id] || {}).name || "Table", at: Date.now(), bb: T.bb, frames: [], done: false};
+  }
+  if (rec.done) return;
+  const me = T.seats.findIndex(z => z && z.pid === ctx.me), mh = me >= 0 ? myHole() : null;
+  const last = T.log[T.log.length - 1], act = last && !last.t.startsWith("#") ? (last.p ? nameOf(last.p) + " " : "") + last.t : "";
+  const f = {ph: T.phase, b: T.board.slice(), pot: potOf(T), act, to: BETTING.includes(T.phase) ? T.toAct : -1, d: T.button,
+    s: T.seats.map((z, i) => z && (z.inHand || z.shown) ? {p: z.pid, st: z.stack, bt: z.bet, f: !!z.folded, a: !!z.allIn, c: z.shown ? z.shown.slice() : i === me && mh ? mh.slice() : null} : null)};
+  if (T.result && T.phase === "showdown") f.w = T.result.winners.map(w => ({s: w.s, amt: w.amt, hand: w.hand || ""}));
+  const prev = rec.frames[rec.frames.length - 1];
+  if (prev && JSON.stringify(prev) === JSON.stringify(f)) return;
+  rec.frames.push(f); if (rec.frames.length > 80) rec.frames.splice(1, 1);
+  if (f.w) { rec.done = true; saveReplay(rec); }
+}
+function saveReplay(rec) {
+  if (!rec || rec.frames.length < 2 || rec.saved) return; rec.saved = true;
+  const names = {}; for (const f of rec.frames) for (const z of f.s) if (z) names[z.p] = z.p === ctx.me ? "You" : nameOf(z.p);
+  const L = loadReplays().filter(x => !(x.no === rec.no && x.table === rec.table));
+  L.push({no: rec.no, table: rec.table, name: rec.name, at: rec.at, bb: rec.bb, names, frames: rec.frames});
+  while (L.length > REPLAY_MAX) L.shift();
+  ctx.replays = L;
+  try { localStorage.setItem("rb-replays", JSON.stringify(L)); } catch (e) { while (L.length > 3) { L.shift(); try { localStorage.setItem("rb-replays", JSON.stringify(L)); break; } catch (e2) {} } }
+}
+function openReplays() {
+  const L = loadReplays().slice().reverse();
+  $("buysheet").innerHTML = '<div class="bs"><div class="olab">Saved on this device</div><h3 id="bsTitle">Hand replays</h3>' +
+    (L.length ? '<div class="milist">' + L.map(h => { const f = h.frames[h.frames.length - 1], w = (f.w || [])[0], wn = w && f.s[w.s] ? h.names[f.s[w.s].p] : "";
+      return '<button class="mi" data-replay="' + esc(h.table + ":" + h.no) + '"><b>▶ Hand #' + h.no + " · " + esc(h.name) + "</b><span>" + (wn ? esc(wn) + " won " + fmt(w.amt) + (w.hand ? " · " + esc(w.hand) : "") : "Unfinished hand") + "</span></button>"; }).join("") + "</div>"
+      : '<p class="sub">Play a hand and it will show up here to watch again.</p>') +
+    '<div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
+  ctx.buyFor = null; showSheet();
+}
+function openReplay(key) {
+  const h = loadReplays().find(x => x.table + ":" + x.no === key); if (!h) return flash("That replay is no longer saved.");
+  clearInterval(ctx.rpTimer); ctx.rp = {h, i: 0, play: true};
+  $("buysheet").innerHTML = '<div class="bs replay"><div class="olab">' + esc(h.name) + " · blinds " + fmt(h.bb / 2) + "/" + fmt(h.bb) + '</div><h3 id="bsTitle">Hand #' + h.no + ' replay</h3><div id="rpView"></div>' +
+    '<div class="rp-ctl"><button class="mini" data-rp="first" aria-label="Back to the start">⏮</button><button class="mini" data-rp="prev" aria-label="Step back">◀</button>' +
+    '<button class="mini gold" data-rp="play" id="rpPlay">Pause</button><button class="mini" data-rp="next" aria-label="Step forward">▶</button><button class="mini" data-rp="last" aria-label="Jump to the end">⏭</button></div>' +
+    '<div class="bs-row"><button class="big" data-rp="list">All replays</button><button class="big raise" data-lucky-close>Close</button></div></div>';
+  ctx.buyFor = null; showSheet(); drawReplay();
+  ctx.rpTimer = setInterval(() => { const r = ctx.rp; if (!r || !$("rpView") || $("buysheet").hidden) { clearInterval(ctx.rpTimer); ctx.rp = null; return; } if (!r.play) return;
+    if (r.i < r.h.frames.length - 1) { r.i++; drawReplay(); } else { r.play = false; drawReplay(); } }, 1100);
+}
+const PH_NAME = {preflop: "Pre-flop", flop: "Flop", turn: "Turn", river: "River", showdown: "Showdown"};
+function drawReplay() {
+  const r = ctx.rp, v = $("rpView"); if (!r || !v) return;
+  const h = r.h, f = h.frames[r.i], wins = new Map((f.w || []).map(w => [w.s, w]));
+  const board = [0, 1, 2, 3, 4].map(k => f.b[k] != null ? cardHTML(f.b[k], "") : '<div class="slot"></div>').join("");
+  v.innerHTML = '<div class="rp-top"><span class="rp-ph">' + (PH_NAME[f.ph] || f.ph) + '</span><span class="rp-pot">Pot <b>' + fmt(f.pot) + "</b></span></div>" +
+    '<div class="rp-board">' + board + "</div>" +
+    '<div class="rp-act" aria-live="polite">' + (f.w ? f.w.map(w => { const nm = h.names[(f.s[w.s] || {}).p] || "?"; return esc(nm) + (nm === "You" ? " win " : " wins ") + fmt(w.amt); }).map((t, k) => t + (f.w[k].hand ? " with " + esc(f.w[k].hand) : "")).join(" · ") : esc(f.act || "Cards are dealt")) + "</div>" +
+    '<ul class="rp-seats">' + f.s.map((z, i) => !z ? "" : '<li class="' + (z.f ? "fold" : "") + (i === f.to ? " to" : "") + (wins.has(i) ? " win" : "") + '">' +
+      '<span class="rp-nm">' + (i === f.d ? '<i class="rp-d">D</i>' : "") + esc(h.names[z.p] || "?") + "</span>" +
+      '<span class="rp-cards">' + (z.c ? z.c.map(c => cardHTML(c, "")).join("") : z.f ? "" : cardHTML(null, "") + cardHTML(null, "")) + "</span>" +
+      '<span class="rp-st">' + fmt(z.st) + (z.bt ? '<em>bet ' + fmt(z.bt) + "</em>" : z.f ? "<em>folded</em>" : z.a ? "<em>all-in</em>" : "") + "</span></li>").join("") + "</ul>" +
+    '<div class="rp-bar"><i style="width:' + Math.round((r.i + 1) / h.frames.length * 100) + '%"></i></div><div class="rp-step">' + (r.i + 1) + " / " + h.frames.length + "</div>";
+  const pb0 = $("rpPlay"); if (pb0) pb0.textContent = r.play ? "Pause" : r.i >= h.frames.length - 1 ? "Replay" : "Play";
+}
+function replayCmd(c) {
+  const r = ctx.rp; if (!r) return; const n = r.h.frames.length;
+  if (c === "list") { clearInterval(ctx.rpTimer); ctx.rp = null; return openReplays(); }
+  if (c === "play") { if (!r.play && r.i >= n - 1) r.i = 0; r.play = !r.play; }
+  else { r.play = false; r.i = c === "first" ? 0 : c === "last" ? n - 1 : c === "prev" ? Math.max(0, r.i - 1) : Math.min(n - 1, r.i + 1); }
+  drawReplay();
+}
+
 function noteTransitions(T, pos) {
+  try { recordFrame(T); } catch (e) {}
   const now = Date.now(), me = mySeat();
   const newHand = T.handNo !== anim.hand;
   if (newHand && anim.hand !== -1 && me >= 0 && T.seats[me].inHand && BETTING.includes(T.phase)) track({play: 1}, 1, st => { st.hands++; });
@@ -2211,6 +2294,8 @@ document.addEventListener("pointerdown", e => {
 document.addEventListener("click", async e => {
   if (e.target.closest("[data-tour-next]")) { ctx.tour.i++; return showTourStep(); }
   { const lk = e.target.closest("[data-look]"); if (lk) return pickLook(lk.dataset.look); }
+  { const rb = e.target.closest("[data-replay]"); if (rb) return openReplay(rb.dataset.replay); }
+  { const rc = e.target.closest("[data-rp]"); if (rc) return replayCmd(rc.dataset.rp); }
   if (e.target.closest("[data-looks]")) return openLooks();
   if (e.target.closest("[data-tour-skip]")) return endTour();
   if (ctx.tour && e.target.closest("#tour")) return;   // taps on the dimmed table do nothing while the guide is open
@@ -2294,6 +2379,7 @@ document.addEventListener("click", async e => {
   else if (cmd === "menu") openMenu();
   else if (cmd === "history") openHistory();
   else if (cmd === "tour") setTimeout(startTour, 250);
+  else if (cmd === "replays") setTimeout(openReplays, 50);
   else if (cmd === "looks") setTimeout(openLooks, 50);
   else if (cmd === "rankings") openRankings();
   else if (cmd === "blinds") openBlinds();
