@@ -34,12 +34,12 @@ Actor.prototype.legStep = function (dt, t) {
 // ---------- hands
 const palm = a => { const f = -a.hand.position.y + .14; return [-a.fore.position.y, f]; }, armLen = A => { const [u, f] = palm(A.arms[1]); return (u + f) * A.k; };
 const DOWN = new THREE.Vector3(), Quat = new THREE.Group().quaternion.constructor, AIMQ = new Quat(), upQ = new Quat();
-Actor.prototype.reach = function (p, i = 1, from) { if (!this.arms[i]) return; this.grabs ||= []; const g = this.grabs[i]; if (g) { g.goal = p.clone(); g.on = 1; } else this.grabs[i] = { p: (from || p).clone(), goal: p.clone(), w: 0, on: 1 }; };
+Actor.prototype.reach = function (p, i = 1, from) { if (!this.arms[i]) return; this.grabs ||= []; const g = this.grabs[i]; if (g) { g.goal = p.clone(); g.on = 1; g.sw = 0; } else this.grabs[i] = { p: (from || p).clone(), goal: p.clone(), w: 0, on: 1 }; };
 Actor.prototype.letGo = function (i) { for (const [n, g] of (this.grabs || []).entries()) if (g && (i === undefined || i === n)) g.on = 0; };
 Actor.prototype.armStep = function (dt) {
   if (!this.grabs) return; for (const [i, g] of this.grabs.entries()) { if (!g) continue; g.w = towards(g.w, g.on, dt, g.on ? 80 : 130); if (!g.on && g.w < .02) { this.grabs[i] = null; continue; } g.p.lerp(g.goal, 1 - Math.exp(-dt / 95)); const a = this.arms[i], [u, f] = palm(a);
     this.bod.updateWorldMatrix(true, false); const v = this.bod.worldToLocal(g.p.clone()).sub(a.arm.position), d = clamp(v.length(), Math.abs(u - f) + .06, (u + f) * .985), k = Math.PI - Math.acos(clamp((u * u + f * f - d * d) / (2 * u * f), -1, 1));
-    DOWN.set(0, -u - f * Math.cos(k), f * Math.sin(k)).normalize(); AIMQ.setFromUnitVectors(DOWN, v.normalize()); a.arm.quaternion.slerp(AIMQ, g.w); a.fore.rotation.x = lerp(a.fore.rotation.x, -k, g.w); a.fore.rotation.z *= 1 - g.w; a.hand.rotation.x = lerp(a.hand.rotation.x, -.25, g.w); }
+    DOWN.set(0, -u - f * Math.cos(k), f * Math.sin(k)).normalize(); AIMQ.setFromUnitVectors(DOWN, v.normalize()); if (g.sw) AIMQ.premultiply(upQ.setFromAxisAngle(v, (i ? -1 : 1) * g.sw)); a.arm.quaternion.slerp(AIMQ, g.w); a.fore.rotation.x = lerp(a.fore.rotation.x, -k, g.w); a.fore.rotation.z *= 1 - g.w; a.hand.rotation.x = lerp(a.hand.rotation.x, -.25, g.w); }
   for (const c of [this.card, this.card2]) if (c) { c.parent.updateWorldMatrix(true, false); c.quaternion.copy(c.parent.getWorldQuaternion(upQ).invert()); } // whatever is held stays the right way up
 };
 const HELD = .5; function holdItem(A, i, k = HELD) { if (!A?.grip) return; if (A.card) { A.grip.remove(A.card); free(A.card); A.card = null; } if (i) { A.card = grp(null, itemModel(i)); A.card.scale.setScalar(k / A.k); A.grip.add(A.card); } }
@@ -81,7 +81,7 @@ function lost(i) { // the thing in your hand has just been used up: somebody tak
   else { const c = C.card, at = c.getWorldPosition(V3()), k = c.getWorldScale(V3()).x, m = grp(null, itemModel(i)); holdItem(C, null); scene.add(m); m.position.copy(at); burst(d.to.clone().add(V3(0, .1, .3)), "#ffe45e", 16); tw(q => { m.position.lerpVectors(at, d.to, ease(q)); m.position.y += Math.sin(q * Math.PI) * .22; m.scale.setScalar(Math.max(.01, k * (1 - q * q))); m.rotation.z = q * 3; if (q >= 1) { scene.remove(m); free(m); } }, 380); C.letGo(); }
 }
 async function gain(i, A) { // a new thing: grab it, hold it up for a proud look, then pocket it
-  const B = deal?.n?.A, given = B?.grip && B.arms[1] && !B.asleep && deal.A === A; A.pocketing = 1;
+  A.quit();  const B = deal?.n?.A, given = B?.grip && B.arms[1] && !B.asleep && deal.A === A; A.pocketing = 1;
   if (given) { const h = before(A, 0, (SHOULDER(A) + SHOULDER(B)) / 2, armLen(A) * .8); holdItem(B, i); B.reach(h, 1, pocket_(B)); A.reach(h, 1, pocket_(A)); await wait(430); holdItem(B, null); B.letGo(); }
   holdItem(A, i); if (!A.grabs?.[1]) A.reach(chest(A), 1, pocket_(A)); A.duckTo = 0; A.feel("happy", 1700); sound("cloth", .4); if (Math.abs(A.face_) > 62) A.face_ = Math.sign(A.face_) * 42; await wait(130); const up = before(A, -.62, SHOULDER(A) + .16, .4 * A.k); A.reach(up); burst(up, "#ffe45e", 18); await wait(720);
   const c = A.card; if (c) { A.reach(pocket_(A)); const k = c.scale.x; await tw(q => c.scale.setScalar(k * (1 - ease(q) * .9)), 330, 80); if (A.card === c) holdItem(A, null); } A.letGo(); A.pocketing = 0;

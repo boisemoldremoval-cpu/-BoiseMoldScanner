@@ -18,6 +18,7 @@ A goofy point-and-click adventure in the style of the 1990s classics, told in fi
 | `game/world3d.js` | Keeps the 3D world in step with the story: camera, clicking, critters, title scene |
 | `game/sound.js` | Voices, lip sync, effects and music |
 | `game/verbs.js` | What each verb does to each thing, doors and drawers that stay open, and the lit verb |
+| `game/acting.js` | Mouths, eyes, how each person stands and walks, and their little habits |
 | `game/engine.js` | Walking, verbs, inventory, speech, cutscenes, saves, input |
 | `game/audio/` | Recorded voices (one file per stretch of story), effects and music |
 | `game/lib/` | three.js and the two fonts |
