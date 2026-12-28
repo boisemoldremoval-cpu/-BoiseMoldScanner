@@ -10232,9 +10232,9 @@ function applyPose(h, name, trigger) {
 // real arms reach them with two-bone IK (shoulder anchored off-screen, elbow hanging down and out), the forearm takes half
 // of the wrist twist so the glove doesn't candy-wrap, and the fingers curl to the same grip poses joint by joint.
 const fpArmsOn = () => !!(ART.fparms && ART.fparms.arms && save.opts.fpArms !== 'classic');
-const VCAM_FOV = 58, VMF = 1.6, VCAM_FOV_REAL = 2 * Math.atan(Math.tan(VCAM_FOV * Math.PI / 360) / VMF) * 180 / Math.PI;
+const VCAM_FOV = 58, VMF = 1.15, VCAM_FOV_REAL = 2 * Math.atan(Math.tan(VCAM_FOV * Math.PI / 360) / VMF) * 180 / Math.PI;
 const FPA = { rig: null };
-const FP_SHOULDER = { R: [.2, -.3, .02], L: [-.2, -.3, .02] }, FP_POLE = { R: [.7, -1, .05], L: [-.7, -1, .05] };   // real-world metres from the eye
+const FP_SHOULDER = { R: [.19, -.25, .06], L: [-.19, -.25, .06] }, FP_POLE = { R: [.7, -1, .05], L: [-.7, -1, .05] };   // real-world metres from the eye
 function fpArmMat() {
   if (FPA.mat) return FPA.mat; const id = ART.fparms.armsId, T = n => humTexture('rb_' + id + '_body_' + n, n === 'c');
   const m = new THREE.MeshStandardMaterial({ map: T('c'), normalMap: T('n'), roughness: .92, metalness: 0, skinning: true });   // matte cotton ripstop; the scan's specular map reads as gloss
@@ -10300,7 +10300,13 @@ function fpArmSolve(A, tgt, shoulder, pole, k, wAlign) {
   // the elbow sits there and the upper arm points from it toward the shoulder anchor, so the shoulder floats off-screen
   const along = new V3(0, 1, 0).applyQuaternion(tq), toS = S0.clone().sub(wrist).normalize();
   const fb = along.clone().negate().multiplyScalar(wAlign).addScaledVector(toS, .7).addScaledVector(new V3(0, -1, 0), .55).addScaledVector(new V3(...pole).normalize(), .15).normalize();
-  const E = wrist.clone().addScaledVector(fb, lb), S = E.clone().addScaledVector(S0.clone().sub(E).normalize(), la), pv = new V3(...pole).normalize();
+  // true two-bone IK from a fixed shoulder: the guess above only says which way the elbow points; if the hand is out of
+  // reach the shoulder rolls forward toward it (as a real one protracts) instead of the arm stretching
+  const Eh = wrist.clone().addScaledVector(fb, lb), pv = new V3(...pole).normalize(), reach = (la + lb) * .985, S = S0.clone();
+  let dv = wrist.clone().sub(S), dd = dv.length(); if (dd > reach) { S.addScaledVector(dv.normalize(), dd - reach); dv = wrist.clone().sub(S); dd = reach; }
+  dd = Math.max(dd, Math.abs(la - lb) + .002); const dir = dv.normalize(), ax0 = (la * la - lb * lb + dd * dd) / (2 * dd), hh = Math.sqrt(Math.max(0, la * la - ax0 * ax0));
+  const pn = Eh.clone().sub(S).addScaledVector(pv, la * .25); pn.addScaledVector(dir, -pn.dot(dir)); if (pn.lengthSq() < 1e-9) pn.copy(pv); pn.normalize();
+  const E = S.clone().addScaledVector(dir, ax0).addScaledVector(pn, hh);
   const u = E.clone().sub(S).normalize(), f = wrist.clone().sub(E).normalize();
   let h = new V3().crossVectors(u, f); if (h.lengthSq() < 1e-6) h.crossVectors(u, pv); h.normalize();
   // upper arm and forearm: map (rest direction, rest hinge) onto (new direction, new hinge)
@@ -10371,8 +10377,9 @@ function buildVM3(id) {
     placeHand(rh, ...G2.r); placeHand(lh, ...G2.l); gun.add(rh); gun.add(lh);
     applyPose(rh, real ? 'rgrip' : 'grip', true); applyPose(lh, GRIPS[id] && !GRIPS[id].cup ? (real ? 'runder' : 'under') : (real ? 'rcup' : 'cup'));
     ud.rh = rh; ud.lh = lh; ud.lhHome = lh.position.clone(); ud.lhQ = lh.quaternion.clone();
-    ud.hip = id === 'ks7' ? [.12, -.135, -.29] : id === 'rattler' ? [.15, -.13, -.33] : [.135, -.15, -.3];
-    ud.adsZ = id === 'ks7' ? -.2 : id === 'rattler' ? -.27 : -.27;
+    ud.hip = id === 'ks7' ? [.112, -.152, -.29] : id === 'rattler' ? [.12, -.155, -.4] : [.1, -.16, -.44];
+    ud.hipYaw = id === 'ks7' ? .07 : id === 'rattler' ? .05 : .03;   // the muzzle turned in toward the reticle, the stock out of frame
+    ud.adsZ = id === 'ks7' ? -.2 : id === 'rattler' ? -.4 : -.5;   // handguns at the end of extended arms
   } else if (id === 'fists') {
     const rh = fpHand(1), lh = fpHand(-1); applyPose(rh, 'fist'); applyPose(lh, 'fist');
     placeHand(rh, [.13, -.17, -.3], [1, -.15, 0], [-.2, .8, -.5], [.15, -.9, .4]); placeHand(lh, [-.13, -.17, -.31], [-1, -.15, 0], [.2, .8, -.5], [-.15, -.9, .4]); gun.add(rh); gun.add(lh); ud.rh = rh; ud.lh = lh; ud.punch = rh; ud.punchHome = rh.position.clone(); ud.fists = true;
@@ -10390,7 +10397,7 @@ function buildVM3(id) {
   gun.add(muzzle); ud.muzzle = muzzle; root.visible = false; vScene.add(root);
   root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   if (fpArmsOn()) { fpArmsRig(); for (const h of [ud.rh, ud.lh]) if (h) h.children.forEach(c => c.visible = false); ud.vmk = 1 / VMF; gun.scale.setScalar(ud.vmk);
-    if (id === 'fists') for (const h of [ud.rh, ud.lh]) { h.position.z *= VMF; h.position.y *= .72; h.position.x *= .85; }   // fists are placed by distance, not by gun size: keep their depth
+    if (id === 'fists') for (const h of [ud.rh, ud.lh]) { h.position.z *= 1.45; h.position.y *= .72; h.position.x *= .85; }   // fists are placed by distance, not by gun size: keep their depth
     if (ud.punchHome) ud.punchHome.copy(ud.punch.position); }
   return root;
 }
@@ -10447,7 +10454,7 @@ function updateVM3(dt) {
   x += Math.cos(ph) * .011 * mv + s.sx + s.x * .02; y += -Math.abs(Math.sin(ph)) * .013 * mv + br + s.sy - mid * .012;
   z += s.z * .03;
   let rx = s.rx * .05 + s.lrx + Math.atan2(ay + (ud.sightY || 0), -az) * s.aimK + Math.sin(t * 1.6) * .004 * idle * (1 - s.aimK),
-    ry = s.ry * .02 - s.lry + -Math.atan2(ax, -az) * s.aimK + Math.sin(t * .8) * .006 * idle * (1 - s.aimK) + Math.sin(ph) * .01 * mv,
+    ry = s.ry * .02 - s.lry + -Math.atan2(ax, -az) * s.aimK + (ud.hipYaw || 0) * (1 - s.aimK) + Math.sin(t * .8) * .006 * idle * (1 - s.aimK) + Math.sin(ph) * .01 * mv,
     rz = (ud.fists ? 0 : -.04) * (1 - s.aimK) + Math.cos(ph) * .015 * mv + s.rz * .03 + s.tilt + s.lry * .35 - mid * .06;
   // reload
   const mag = ud.parts && ud.parts.mag, lh = ud.lh;
@@ -10456,7 +10463,7 @@ function updateVM3(dt) {
   if (p.reload > 0 && p.reloadDur) {
     const t = 1 - p.reload / p.reloadDur, ease = k => k * k * (3 - 2 * k), seg = (a, b) => clamp((t - a) / (b - a), 0, 1);
     const tilt = ease(seg(0, .18)) * (1 - ease(seg(.82, 1)));
-    rz -= tilt * .5; rx += tilt * .12; y -= tilt * .025; x -= tilt * .025;
+    rz -= tilt * .5; rx += tilt * .12; y += tilt * (ud.rbPistol || !GRIPS[ud.id] ? .0 : .045); x -= tilt * .03;   // long guns come up and roll so the magazine well is in view
     if (mag) {
       const drop = seg(.16, .34), back = seg(.42, .66), seat = seg(.66, .74);
       if (t > .16 && t < .42) { mag.position.y -= drop * drop * .5; if (drop >= 1) mag.visible = false; }
