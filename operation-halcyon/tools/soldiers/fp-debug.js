@@ -17,14 +17,15 @@ const [file, out, wpn = 'pk9', views = 'fp,side,top', aim = '0', rl = '-1'] = pr
       if (+rl >= 0) { p.reloadDur = 1; p.reload = 1 - +rl; } else p.reload = 0;
       H.pauseGame(); return true; }, [wpn, v, aim, rl]);
     await page.waitForTimeout(300);
-    const url = await page.evaluate(([v, rl]) => { const H = __halcyon, G = H.G, p = G.player; H.resumeGame(); document.querySelectorAll('.menu,#pause,#pauseMenu').forEach(e => e.hidden = true);
+    const url = await page.evaluate(([v, rl, process_env_NOGUN, process_env_BRIGHT]) => { const H = __halcyon, G = H.G, p = G.player; H.resumeGame(); document.querySelectorAll('.menu,#pause,#pauseMenu').forEach(e => e.hidden = true);
       // step the viewmodel a few frames with the game loop running
       return new Promise(res => setTimeout(() => { H.pauseGame(); if (+rl >= 0) { p.reloadDur = 1; p.reload = 1 - +rl; }
         const R = H.renderer, cam = v === 'fp' ? H.vCam : new THREE.PerspectiveCamera(40, H.vCam.aspect, .01, 10);
-        if (v === 'side') { cam.position.set(.9, .05, -.15); cam.lookAt(0, -.15, -.15); } if (v === 'top') { cam.position.set(.05, .9, -.1); cam.lookAt(.05, -.1, -.12); } if (v === 'front') { cam.position.set(.1, -.05, -1.1); cam.lookAt(.05, -.15, 0); }
-        H.getVM().userData && 0; const ud = H.getVM().userData; H.fpArmsUpdate(); if (v !== 'fp') { H.vScene.updateMatrixWorld(true); }
+        if (v === 'side') { cam.position.set(.9, .05, -.15); cam.lookAt(0, -.15, -.15); } if (v === 'top') { cam.position.set(.05, .9, -.1); cam.lookAt(.05, -.1, -.12); } if (v === 'front') { cam.position.set(.1, -.05, -1.1); cam.lookAt(.05, -.15, 0); } if (v.startsWith('cu')) { const h = H.getVM().userData[v === 'cuL' || v === 'cuL2' ? 'lh' : 'rh']; const wp = new THREE.Vector3().setFromMatrixPosition(h.matrixWorld);
+          const off = { cuR: [.12, .02, .05], cuR2: [-.1, .03, -.08], cuR3: [.02, -.13, .02], cuL: [-.12, .02, .03], cuL2: [.05, -.12, -.05] }[v].map(x => x * 2.6); cam.fov = 30; cam.updateProjectionMatrix(); cam.position.set(wp.x + off[0], wp.y + off[1], wp.z + off[2]); cam.lookAt(wp.x, wp.y + .02, wp.z - .02); }
+        const ud = H.getVM().userData; H.fpArmsUpdate(); if (process_env_NOGUN) { ud.gun.children.forEach(c => { if (c !== ud.rh && c !== ud.lh) c.visible = false; }); } if (process_env_BRIGHT) H.vScene.traverse(o => { if (o.isAmbientLight) o.intensity = 1.6; }); H.vScene.updateMatrixWorld(true);
         R.setRenderTarget(null); R.autoClear = true; const bg = H.vScene.background; if (v !== 'fp') H.vScene.background = new THREE.Color(0x707880);
-        R.render(H.vScene, cam); H.vScene.background = bg; res(R.domElement.toDataURL('image/png')); }, 700)); }, [v, rl]);
+        R.render(H.vScene, cam); H.vScene.background = bg; res(R.domElement.toDataURL('image/png')); }, 700)); }, [v, rl, !!process.env.NOGUN, !!process.env.BRIGHT]);
     imgs.push(Buffer.from(url.split(',')[1], 'base64'));
   }
   imgs.forEach((im, i) => fs.writeFileSync(out.replace('.png', `_${i}.png`), im)); console.log('errors', errs.slice(0, 3)); await b.close();

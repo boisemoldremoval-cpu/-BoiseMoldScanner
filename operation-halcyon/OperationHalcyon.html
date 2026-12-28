@@ -9932,12 +9932,17 @@ function placeHand(h, pos, xAxis, yAxis, armDir) {
   h.userData.fa.quaternion.setFromUnitVectors(new V3(0, -1, 0), local);
 }
 const GRIPS = {   // hand placement per weapon, gun space (metres; grip at the origin, barrel along -z)
+  // the scanned pistol: web of the hand high under the tang, knuckle line raking down the grip, support hand wrapped over the fingers
+  rbpistol: { r: [[.03, -.018, .074], [0, -.95, .3], [0, -.3, -.95], [.42, -.55, .72]], l: [[-.034, -.03, .066], [0, -.95, .3], [-.25, -.29, -.92], [-.5, -.55, .67]] },
   pistol: { r: [[.031, .002, .07], [0, -.97, .26], [0, -.26, -.97], [.42, -.55, .72]], l: [[-.036, -.012, .062], [0, -.97, .26], [0, -.26, -.97], [-.5, -.55, .67]] },
   rattler: { r: [[.033, -.02, .075], [0, -.97, .2], [0, -.2, -.97], [.42, -.55, .72]], l: [[-.036, -.03, -.17], [0, 0, 1], [1, 0, 0], [-.55, -.62, .55]] },
   ks7: { r: [[.03, -.012, .07], [0, -.96, .28], [0, -.28, -.96], [.42, -.55, .72]], l: [[-.036, .03, -.25], [0, 0, 1], [1, 0, 0], [-.5, -.6, .62]] },
 };
 const POSE = {
   grip: [[[1.45, 1.5, .75]], [-.15, .75, .75, .2, .15]],        // wrapped round a grip
+  rgrip: [[[1.05, 1.25, .7]], [-.35, .85, .45, .15, .1]],       // real hand round a pistol or rifle grip (bigger hand, looser curl), thumb forward along the frame
+  rcup: [[[.95, 1.1, .65]], [-.3, .9, .25, .1, .05]],          // support hand over the shooting hand's fingers, thumb forward
+  runder: [[[.85, 1.0, .6]], [-.95, .3, .3, .1, .05]],         // support hand under a handguard
   trigger: [.45, .95, .55],                                   // index on the trigger
   cup: [[[1.05, 1.1, .7]], [-.15, .9, .35, .15, .1]],           // support hand cupping the grip hand
   under: [[[1.2, 1.25, .7]], [-.95, .15, .28, .1, .05]],        // under a handguard
@@ -9955,7 +9960,7 @@ function applyPose(h, name, trigger) {
 const fpArmsOn = () => !!(ART.fparms && ART.fparms.arms && save.opts.fpArms !== 'classic');
 const VCAM_FOV = 58, VMF = 1.6, VCAM_FOV_REAL = 2 * Math.atan(Math.tan(VCAM_FOV * Math.PI / 360) / VMF) * 180 / Math.PI;
 const FPA = { rig: null };
-const FP_SHOULDER = { R: [.19, -.23, .03], L: [-.19, -.23, .03] }, FP_POLE = { R: [.7, -1, .05], L: [-.7, -1, .05] };   // real-world metres from the eye
+const FP_SHOULDER = { R: [.2, -.3, .02], L: [-.2, -.3, .02] }, FP_POLE = { R: [.7, -1, .05], L: [-.7, -1, .05] };   // real-world metres from the eye
 function fpArmMat() {
   if (FPA.mat) return FPA.mat; const id = ART.fparms.armsId, T = n => humTexture('rb_' + id + '_body_' + n, n === 'c');
   const m = new THREE.MeshStandardMaterial({ map: T('c'), normalMap: T('n'), roughness: .92, metalness: 0, skinning: true });   // matte cotton ripstop; the scan's specular map reads as gloss
@@ -9968,7 +9973,7 @@ function fpArmMat() {
   vec4 texelColor = mapTexelToLinear(texture2D(map, vUv));
   { vec3 t = texelColor.rgb; float L = dot(t, vec3(.2126, .7152, .0722)), x = clamp((sqrt(L) - .18) / .55, 0., 1.);
     vec3 c = x < .34 ? mix(rbPal[0], rbPal[1], x / .34) : x < .67 ? mix(rbPal[1], rbPal[2], (x - .34) / .33) : mix(rbPal[2], rbPal[3], (x - .67) / .33);
-    float cl = max(dot(c, vec3(.2126, .7152, .0722)), 1e-4); vec3 camo = c / cl * mix(L, cl, .35) * 1.3; camo = mix(vec3(dot(camo, vec3(.2126, .7152, .0722))), camo, .62);
+    float cl = max(dot(c, vec3(.2126, .7152, .0722)), 1e-4); vec3 camo = c / cl * mix(L, cl, .35) * 1.12; camo = mix(vec3(dot(camo, vec3(.2126, .7152, .0722))), camo, .42);
     vec3 glv = mix(vec3(L), t, .45) * vec3(.62, .6, .56);   // worn dark leather gloves
     texelColor.rgb = mix(camo, glv, smoothstep(.45, .8, vGlove)); }
   diffuseColor *= texelColor;
@@ -10014,13 +10019,14 @@ function fpArmsRig() {
 const _ik = { q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), q3: new THREE.Quaternion(), m: new THREE.Matrix4(), v1: new V3(), v2: new V3(), v3: new V3(), v4: new V3() };
 function basisQ(a, b, out) { const c = _ik.v4.crossVectors(a, b).normalize(), b2 = new V3().crossVectors(c, a); return out.setFromRotationMatrix(_ik.m.makeBasis(a, b2, c)); }
 // reach one arm to a hand target (an Object3D placed like the old hands), all in view space
-function fpArmSolve(A, tgt, shoulder, pole, k) {
+function fpArmSolve(A, tgt, shoulder, pole, k, wAlign) {
   const B = A.bones, wrist = new V3().setFromMatrixPosition(tgt.matrixWorld), tq = new THREE.Quaternion(); tgt.matrixWorld.decompose(_ik.v1, tq, _ik.v2);
-  const S = new V3(...shoulder).multiplyScalar(k), la = A.la * k, lb = A.lb * k, reach = (la + lb) * .995; let d = wrist.clone().sub(S); if (d.length() > reach) S.copy(wrist).addScaledVector(d.normalize(), -reach);
-  d = wrist.clone().sub(S); const dl = Math.max(1e-4, d.length()), dn = d.clone().divideScalar(dl);
-  const cosA = clamp((la * la + dl * dl - lb * lb) / (2 * la * dl), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
-  const pv = new V3(...pole); pv.addScaledVector(dn, -pv.dot(dn)); if (pv.lengthSq() < 1e-6) pv.set(0, -1, 0); pv.normalize();
-  const E = S.clone().addScaledVector(dn, la * cosA).addScaledVector(pv, la * sinA);
+  const S0 = new V3(...shoulder).multiplyScalar(k), la = A.la * k, lb = A.lb * k;
+  // the forearm runs back in line with the hand (a straight, locked wrist), leaning a little toward the shoulder and the elbow pole;
+  // the elbow sits there and the upper arm points from it toward the shoulder anchor, so the shoulder floats off-screen
+  const along = new V3(0, 1, 0).applyQuaternion(tq), toS = S0.clone().sub(wrist).normalize();
+  const fb = along.clone().negate().multiplyScalar(wAlign).addScaledVector(toS, .7).addScaledVector(new V3(0, -1, 0), .55).addScaledVector(new V3(...pole).normalize(), .15).normalize();
+  const E = wrist.clone().addScaledVector(fb, lb), S = E.clone().addScaledVector(S0.clone().sub(E).normalize(), la), pv = new V3(...pole).normalize();
   const u = E.clone().sub(S).normalize(), f = wrist.clone().sub(E).normalize();
   let h = new V3().crossVectors(u, f); if (h.lengthSq() < 1e-6) h.crossVectors(u, pv); h.normalize();
   // upper arm and forearm: map (rest direction, rest hinge) onto (new direction, new hinge)
@@ -10037,7 +10043,7 @@ function fpArmSolve(A, tgt, shoulder, pole, k) {
   const ud = tgt.userData, P = POSE[ud.pose || 'grip'] || POSE.grip, fing = P[0][0], th = P[1];
   A.fingers.forEach((segs, fi) => segs.forEach((sg, j) => { let c;
     if (fi === 0) c = j === 0 ? 0 : th[2 + j]; else { const fp = fi === 1 && ud.trigger ? POSE.trigger : fing; c = fp[j] * (fi === 4 ? 1.06 : 1); }
-    B[sg.k].quaternion.copy(sg.rest).multiply(_ik.q1.setFromAxisAngle(sg.axis, c * .92)); }));
+    B[sg.k].quaternion.copy(sg.rest).multiply(_ik.q1.setFromAxisAngle(sg.axis, c)); }));
   { const t0 = A.fingers[0][0], ps = A.sd === 'R' ? 1 : -1, want = new V3(th[0], th[1], -ps * th[2]).normalize().applyQuaternion(A.handL);   // hand-frame vector -> hand-bone space
     // rotate the thumb's root in hand space from its rest direction toward the wanted one (70%, the rest comes from the curls)
     const restLocal = A.W[A.Hn].q.clone().invert().multiply(A.W[t0.k].q), dirRest = A.thumbDirH.clone(), sw = new THREE.Quaternion().setFromUnitVectors(dirRest, want);
@@ -10047,8 +10053,8 @@ function fpArmsUpdate() {
   const rig = FPA.rig, ud = vmCur && vmCur.userData;
   if (!rig) return; const show = !!(ud && ud.v3 && vmCur.visible && fpArmsOn() && ud.rh); rig.root.visible = show; if (!show) return;
   vmCur.updateMatrixWorld(true); const k = ud.vmk || 1; rig.root.scale.setScalar(k);
-  rig.R.grp.visible = true; fpArmSolve(rig.R, ud.rh, FP_SHOULDER.R, FP_POLE.R, k);
-  if (ud.lh && ud.lh.visible) { rig.L.grp.visible = true; fpArmSolve(rig.L, ud.lh, FP_SHOULDER.L, FP_POLE.L, k); } else rig.L.grp.visible = false;
+  rig.R.grp.visible = true; fpArmSolve(rig.R, ud.rh, FP_SHOULDER.R, FP_POLE.R, k, ud.fists ? .6 : 1);
+  if (ud.lh && ud.lh.visible) { rig.L.grp.visible = true; fpArmSolve(rig.L, ud.lh, FP_SHOULDER.L, FP_POLE.L, k, ud.fists ? .6 : ud.lh.userData.pose === 'runder' ? .3 : .75); } else rig.L.grp.visible = false;
 }
 // the scanned pistol (Rocketbox, MIT) for the PK-9, split into frame and slide
 function rbPistolMat(enemy) {
@@ -10087,9 +10093,9 @@ function buildVM3(id) {
       mg.add(m); m.position.y = -.0425; mg.position.set(0, .03, .003); mg.rotation.x = -.27; gun.add(mg); ud.parts.mag = mg;
     }
     ud.magHome = ud.parts.mag.position.clone(); ud.magRot = ud.parts.mag.rotation.x;
-    const G2 = GRIPS[id] || GRIPS.pistol, rh = fpHand(1), lh = fpHand(-1);
+    const real = fpArmsOn(), G2 = (ud.rbPistol && GRIPS.rbpistol) || GRIPS[id] || GRIPS.pistol, rh = fpHand(1), lh = fpHand(-1);
     placeHand(rh, ...G2.r); placeHand(lh, ...G2.l); gun.add(rh); gun.add(lh);
-    applyPose(rh, 'grip', true); applyPose(lh, GRIPS[id] ? 'under' : 'cup');
+    applyPose(rh, real ? 'rgrip' : 'grip', true); applyPose(lh, GRIPS[id] ? (real ? 'runder' : 'under') : (real ? 'rcup' : 'cup'));
     ud.rh = rh; ud.lh = lh; ud.lhHome = lh.position.clone(); ud.lhQ = lh.quaternion.clone();
     ud.hip = id === 'ks7' ? [.12, -.135, -.29] : id === 'rattler' ? [.115, -.13, -.3] : [.1, -.12, -.285];
     ud.adsZ = id === 'ks7' ? -.2 : id === 'rattler' ? -.25 : -.27;
