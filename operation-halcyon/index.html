@@ -559,6 +559,20 @@ const WEAPONS = {
   grenade: { name: 'Frag Grenades', thrown: true, ammo: 'grenade', rate: .9 },
 };
 const WORDER = ['fists', 'pk9', 'rattler', 'ks7', 'krait', 'grenade'];
+// ---------- armory: finishes and attachments, kept in the save ----------
+const FINISHES = { factory: { name: 'Factory' }, tan: { name: 'Desert tan', c: [0x9c8461] }, olive: { name: 'Olive drab', c: [0x5a6140] },
+  urban: { name: 'Urban camo', c: [0x8d9093, 0x50555a, 0x23262a], camo: 1 }, woodland: { name: 'Woodland camo', c: [0x646a44, 0x383c26, 0x6e5436], camo: 1 },
+  arctic: { name: 'Arctic camo', c: [0xd4d8dc, 0x939aa1, 0x575e65], camo: 1 }, gold: { name: 'Gold', c: [0xd9ad48], gold: 1 } };
+const ATTACH = { pk9: ['laser'], rattler: ['laser', 'supp'], ks7: ['laser', 'grip', 'supp'], krait: ['laser'] };
+const ATT_NAME = { laser: 'Laser sight (tighter hip fire)', grip: 'Vertical foregrip (less recoil)', supp: 'Suppressor (quiet, no flash)' };
+function armory(id) { const A = save.opts.armory || (save.opts.armory = {}); return A[id] || (A[id] = { fin: 'factory', laser: false, grip: id === 'ks7', supp: false }); }
+const attOn = (id, a) => !!(ATTACH[id] && ATTACH[id].includes(a) && armory(id)[a]);
+function applyArmory(id) {   // a suppressor changes how the gun sounds and who hears it
+  const w = WEAPONS[id]; if (!w) return; if (w.base == null) w.base = { silenced: !!w.silenced, sound: w.sound, falloff: w.falloff };
+  const sp = attOn(id, 'supp'); w.silenced = w.base.silenced || sp; w.sound = sp && !w.base.silenced ? 'silenced' : w.base.sound; w.falloff = w.base.falloff * (sp && !w.base.silenced ? .88 : 1);
+}
+for (const id in ATTACH) applyArmory(id);
+const attKick = id => attOn(id, 'grip') ? .78 : 1;
 const AMMO_MAX = { '9mm': 400, rifle: 400, magnum: 60, grenade: 12 };
 const AMMO_NAME = { '9mm': '9mm rounds', rifle: 'rifle rounds', magnum: '.50 rounds', grenade: 'grenades' };
 const GGUN = {
@@ -2072,7 +2086,7 @@ function finishReload() {
 function spreadNow(p, w) {   // cone half-angle: blooms with sustained fire and movement, tightens crouched and right down when aiming
   if (!w || !w.spread) return 0;
   const mv = clamp((p.speedNow || 0) / 5.4, 0, 1.4), ads = p.vm3 ? p.vm3.aimK || 0 : p.aim ? 1 : 0;
-  const hip = w.spread * (1 + p.bloom * 1.5 + mv * .9 + (p.slideT > 0 ? 1.2 : 0)) * (p.crouch && !(p.slideT > 0) ? .75 : 1);
+  const hip = w.spread * (1 + p.bloom * 1.5 + mv * .9 + (p.slideT > 0 ? 1.2 : 0)) * (p.crouch && !(p.slideT > 0) ? .75 : 1) * (attOn(p.weapon, 'laser') ? .75 : 1);
   return hip * lerp(1, modernOn() ? .18 + mv * .1 : .45, p.aim ? Math.max(ads, .5) : 0);
 }
 function aimDir() {
@@ -2104,8 +2118,8 @@ function playerFire() {
   if (p.mag[id] <= 0) { if (p.ammo[w.ammo] > 0) startReload(); else { sfx('click'); p.fireCD = .25; } return; }
   if (!cheatOn('ammo')) p.mag[id]--;
   G.stats.shots++;
-  sfx(w.sound); p.kick = 1; p.recoil += w.kick;
-  { const RC = RECOIL[p.weapon] || RECOIL.pk9, ak = p.aim ? .8 : 1; p.rcPV = (p.rcPV || 0) + w.kick * 9 * RC.cam * ak * rand(.85, 1.15); p.rcYV = (p.rcYV || 0) + rand(-1, 1) * w.kick * 3.2 * RC.side; p.rcRV = (p.rcRV || 0) + rand(-1, 1) * w.kick * 4 * RC.roll; } p.flash = .05; p.bloom = Math.min(1, p.bloom + .25);
+  sfx(w.sound); p.kick = 1; p.recoil += w.kick * attKick(id);
+  { const RC = RECOIL[p.weapon] || RECOIL.pk9, ak = p.aim ? .8 : 1; p.rcPV = (p.rcPV || 0) + w.kick * attKick(id) * 9 * RC.cam * ak * rand(.85, 1.15); p.rcYV = (p.rcYV || 0) + rand(-1, 1) * w.kick * 3.2 * RC.side; p.rcRV = (p.rcRV || 0) + rand(-1, 1) * w.kick * 4 * RC.roll; } p.flash = .05; p.bloom = Math.min(1, p.bloom + .25);
   if (HQ) vmEffects(id);
   if (!w.silenced) { G.flashLight.position.copy(camera.position); G.flashLight.intensity = 1.6; G.flashLight.distance = 8; }
   let d = aimDir();
@@ -2900,10 +2914,11 @@ function fpArmMat() {
   { vec3 t = texelColor.rgb; float L = dot(t, vec3(.2126, .7152, .0722)), x = clamp((sqrt(L) - .18) / .55, 0., 1.);
     vec3 c = x < .34 ? mix(rbPal[0], rbPal[1], x / .34) : x < .67 ? mix(rbPal[1], rbPal[2], (x - .34) / .33) : mix(rbPal[2], rbPal[3], (x - .67) / .33);
     float cl = max(dot(c, vec3(.2126, .7152, .0722)), 1e-4); vec3 camo = c / cl * mix(L, cl, .35) * 1.12; camo = mix(vec3(dot(camo, vec3(.2126, .7152, .0722))), camo, .42);
-    vec3 glv = mix(vec3(L), t, .45) * vec3(.62, .6, .56);   // worn dark leather gloves
+    float gx = clamp(sqrt(L) * 1.7, 0., 1.);   // tactical gloves: charcoal synthetic, the scan's own shading for seams and padding
+    vec3 glv = mix(vec3(.028, .028, .027), vec3(.115, .11, .1), smoothstep(.1, .7, gx)) * (.8 + gx * .45);
     texelColor.rgb = mix(camo, glv, smoothstep(.45, .8, vGlove)); }
   diffuseColor *= texelColor;
-#endif`); };
+#endif`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, .5, smoothstep(.45, .8, vGlove));'); };
   m.customProgramCacheKey = () => 'fparm'; m.userData.rim = 1;
   return FPA.mat = m;
 }
@@ -3046,6 +3061,8 @@ function buildVM3(id) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.011, .0018, 6, 14), gunMat(id, 'LightMetal')); ring.position.set(-.018, .05, 0); ring.rotation.y = Math.PI / 2; gun.add(ring);
     ud.hip = [.11, -.1, -.26]; ud.adsZ = -.3; ud.sightY = 0; ud.throwable = true;
   }
+  const mz0 = muzzle.position.z;
+  if (D) fitAttachments(id, ud, gun, muzzle, fpArmsOn());
   if (D && !(WEAPONS[id] || {}).silenced) {   // a flash with depth: three crossed petals blown out of the muzzle, seen from any angle
     const pg = new THREE.PlaneGeometry(1, 1); pg.translate(0, .5, 0); pg.rotateX(-Math.PI / 2);
     const pm = new THREE.MeshBasicMaterial({ map: tex('flash'), color: 0xffd8a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -3053,13 +3070,93 @@ function buildVM3(id) {
     for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(pg, pm); m.rotation.z = i * Math.PI / 3; m.scale.set(L * .42, 1, L); pet.add(m); }
     pet.visible = false; muzzle.add(pet); ud.petals = pet; ud.petalL = L;
   }
-  if (D) ud.port = new V3(.014, (ud.sightY || .06) * .5, muzzle.position.z * (GRIPS[id] && !ud.rbPistol ? .12 : .45));   // ejection port, roughly
+  if (D) ud.port = new V3(.014, (ud.sightY || .06) * .5, mz0 * (GRIPS[id] && !ud.rbPistol ? .12 : .45));   // ejection port, roughly
   gun.add(muzzle); ud.muzzle = muzzle; root.visible = false; vScene.add(root);
+  if (D) paintGun(gun, ud, armory(id).fin);
   root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   if (fpArmsOn()) { fpArmsRig(); for (const h of [ud.rh, ud.lh]) if (h) h.children.forEach(c => c.visible = false); ud.vmk = 1 / VMF; gun.scale.setScalar(ud.vmk);
     if (id === 'fists') for (const h of [ud.rh, ud.lh]) { h.position.z *= 1.45; h.position.y *= .72; h.position.x *= .85; }   // fists are placed by distance, not by gun size: keep their depth
     if (ud.punchHome) ud.punchHome.copy(ud.punch.position); }
   return root;
+}
+// ---------- attachments on the player's guns (gun space: grip at the origin, barrel along -z) ----------
+const LASER_AT = { pk9: [0, -.008, -.105, 'under'], krait: [0, .004, -.115, 'under'], rattler: [-.019, .062, -.13, 'side'], ks7: [-.026, .1, -.3, 'side'] };   // side mounts on the left, the side you see
+const SUPP = { rattler: [.017, .13], ks7: [.02, .16] }, FOREGRIP = { z: -.27, top: .028 };
+let laserTex = null;
+function fitAttachments(id, ud, gun, muzzle, real) {
+  const dark = () => { const m = gunMat(id, 'Black'); return m; }, metal = () => gunMat(id, 'DarkMetal'), sg = HQ ? 16 : 8;
+  if (attOn(id, 'supp') && SUPP[id]) {   // a can screwed on the muzzle: tube, end caps, a few grip rings
+    const [r, L] = SUPP[id], g = new THREE.Group(), mz = muzzle.position;
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, sg), metal()); tube.rotation.x = Math.PI / 2; g.add(tube);
+    for (const e of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r * .82, r, .008, sg), dark()); c.rotation.x = Math.PI / 2 * e; c.position.z = e * (L / 2 + .003); g.add(c); }
+    for (let i = 0; i < 4; i++) { const ring = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.04, r * 1.04, .004, sg), dark()); ring.rotation.x = Math.PI / 2; ring.position.z = L / 2 - .02 - i * .012; g.add(ring); }
+    g.position.set(mz.x, mz.y, mz.z - L / 2 + .004); gun.add(g); ud.parts.supp = g; mz.z -= L;
+  }
+  if (attOn(id, 'grip') && id === 'ks7') {   // vertical foregrip under the handguard; the support hand moves onto it
+    const g = new THREE.Group(), body = new THREE.Mesh(HQ ? rbox(.026, .085, .03, .008, 2) : new THREE.BoxGeometry(.026, .085, .03), dark());
+    body.position.y = -.042; body.rotation.x = .12; g.add(body);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .01, sg), metal()); cap.position.y = -.088; g.add(cap);
+    const clamp1 = new THREE.Mesh(new THREE.BoxGeometry(.03, .012, .04), metal()); clamp1.position.y = -.002; g.add(clamp1);
+    g.position.set(0, FOREGRIP.top, FOREGRIP.z); gun.add(g); ud.parts.grip = g;
+    if (ud.lh) { placeHand(ud.lh, [-.03, FOREGRIP.top - .03, FOREGRIP.z + .045], [0, -.99, .14], [0, -.14, -.99], [-.5, -.55, .67]); applyPose(ud.lh, real ? 'rgrip' : 'grip');
+      ud.lhHome = ud.lh.position.clone(); ud.lhQ = ud.lh.quaternion.clone(); }
+  }
+  if (attOn(id, 'laser') && LASER_AT[id]) {   // a laser module with a beam that fades out ahead of the gun
+    const [x, y, z, how] = LASER_AT[id], g = new THREE.Group(), w = how === 'under' ? .026 : .016, h = how === 'under' ? .02 : .022;
+    const box = new THREE.Mesh(HQ ? rbox(w, h, .048, .004, 2) : new THREE.BoxGeometry(w, h, .048), dark()); g.add(box); box.userData.noPaint = true;
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(.0035, .0035, .003, 10), new THREE.MeshBasicMaterial({ color: 0xff3a2a })); lens.rotation.x = Math.PI / 2; lens.position.set(how === 'under' ? .006 : 0, how === 'under' ? 0 : .004, -.0245); g.add(lens);
+    if (!laserTex) { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x2 = c.getContext('2d'), gr = x2.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,60,40,0)'); gr.addColorStop(.55, 'rgba(255,50,30,.45)'); gr.addColorStop(1, 'rgba(255,110,90,1)'); x2.fillStyle = gr; x2.fillRect(0, 0, 4, 128); laserTex = new THREE.CanvasTexture(c); }
+    const bm = new THREE.MeshBasicMaterial({ map: laserTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }), beam = new THREE.Group();
+    for (let i = 0; i < 2; i++) { const pg = new THREE.PlaneGeometry(.0042, 1.4); pg.translate(0, .7, 0); pg.rotateX(-Math.PI / 2); const m = new THREE.Mesh(pg, bm); m.rotation.z = i * Math.PI / 2; beam.add(m); }
+    beam.position.copy(lens.position); beam.position.z -= .002; g.add(beam);
+    g.position.set(x, y, z); gun.add(g); ud.parts.laser = g; ud.laserBeam = beam;
+    g.traverse(o => o.userData.noPaint = true);
+  }
+}
+// finishes: a paint layer over the gun's own material, keeping its shading, wear and texture detail underneath
+function paintGun(gun, ud, fin) {
+  const F = FINISHES[fin]; if (!F || !F.c) return;
+  const skip = new Set(); for (const h of [ud.rh, ud.lh, ud.petals]) if (h) h.traverse(o => skip.add(o));
+  const done = new Map();
+  gun.traverse(o => {
+    if (!o.isMesh || skip.has(o) || o.userData.noPaint || !o.material || o.material.transparent || o.material.isMeshBasicMaterial) return;
+    const m0 = o.material; if (done.has(m0)) { o.material = done.get(m0); return; }
+    const m = m0.clone(), prev = m0.onBeforeCompile, key0 = m0.customProgramCacheKey ? m0.customProgramCacheKey() : '';
+    const cols = F.c.map(c => new THREE.Color(c)); while (cols.length < 3) cols.push(cols[0]);
+    if (F.gold && m.isMeshStandardMaterial) { m.metalness = .95; m.roughness = .26; m.userData.metal = .95; }
+    m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m0, sh, r);
+      sh.uniforms.pCol0 = { value: cols[0] }; sh.uniforms.pCol1 = { value: cols[1] }; sh.uniforms.pCol2 = { value: cols[2] };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vPP; uniform vec3 pCol0, pCol1, pCol2;
+float pph(vec3 p) { p = fract(p * .3183099 + .17); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float ppn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(pph(i), pph(i + vec3(1, 0, 0)), f.x), mix(pph(i + vec3(0, 1, 0)), pph(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(pph(i + vec3(0, 0, 1)), pph(i + vec3(1, 0, 1)), f.x), mix(pph(i + vec3(0, 1, 1)), pph(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+  { float pl = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); vec3 pc = pCol0;
+    ${F.camo ? `float n1 = ppn(vPP * 26.) * .65 + ppn(vPP * 61.) * .35, n2 = ppn(vPP * 34. + 7.3) * .7 + ppn(vPP * 90.) * .3;
+    pc = mix(pCol0, pCol1, smoothstep(.47, .53, n1)); pc = mix(pc, pCol2, smoothstep(.6, .66, n2));` : ''}
+    float worn = smoothstep(.35, .7, pl);   // bright edges are bare metal showing through
+    diffuseColor.rgb = mix(pc * (.62 + pl * 1.6), diffuseColor.rgb, worn * .6); }`); };
+    m.customProgramCacheKey = () => key0 + '|paint' + (F.camo ? 'c' : 's');
+    done.set(m0, m); o.material = m;
+  });
+}
+function rebuildVM(id) { const k = '3' + id, o = VM[k]; if (o) { vScene.remove(o); delete VM[k]; } if (G.player && G.player.weapon === id && fp3dOn()) setViewModel(id); }
+// the laser's dot on whatever the gun points at
+let laserDot = null;
+function updateLaser() {
+  const p = G.player, ud = vmCur && vmCur.userData, on = !!(ud && ud.laserBeam && vmCur.visible && !p.dead && (p.sprintK || 0) < .4 && !(p.inspectT > 0) && p.switchT <= 0 && !(p.reload > 0));
+  if (ud && ud.laserBeam) ud.laserBeam.visible = on;
+  if (!laserDot) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,235,225,1)'); gr.addColorStop(.12, 'rgba(255,60,40,1)'); gr.addColorStop(.35, 'rgba(255,30,20,.45)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    laserDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true })); laserDot.renderOrder = 5; }
+  if (laserDot.parent !== scene) scene.add(laserDot);
+  laserDot.visible = false; if (!on) return;
+  const o = camera.position, d = aimDir(), h = castRay(o, d, 60); if (!h) return;
+  laserDot.position.copy(o).addScaledVector(d, h.t - .03); laserDot.scale.setScalar(.05 + h.t * .007); laserDot.material.opacity = .75 + Math.random() * .25; laserDot.visible = true;
 }
 // reflections follow the mission's HDRI; without one, metal falls back to a satin finish so it doesn't go black
 function vmEnv(root) {
@@ -3081,7 +3178,7 @@ function updateVM3(dt) {
   dt = Math.min(dt, 1 / 30);   // springs stay stable through a slow frame
   const aimNow = !!(p.aim && !ud.fists && !ud.throwable);
   if (p.kick > s.kick + .3) {   // a shot was fired this frame: impulses into the springs, gentler when shouldered and aimed
-    const kw = clamp((w.kick || .05) / .05, .6, 2.6), ak = 1 - s.aimK * .55;
+    const kw = clamp((w.kick || .05) / .05, .6, 2.6) * attKick(p.weapon), ak = 1 - s.aimK * .55;
     s.vz += 2.6 * kw * RC.back * ak; s.vrx += 7.5 * kw * RC.rise * rand(.85, 1.15) * ak; s.vry += rand(-1, 1) * 1.8 * kw * RC.side; s.vrz += rand(-1, 1) * 2.2 * kw * RC.roll * ak;
     s.vx += rand(-.2, .45) * kw * ak; s.shotT = 0;
   }
@@ -3760,7 +3857,7 @@ function drawWeaponSprite(p, w, h) {
 function updateViewModel(dt) {
   const p = G.player; if (!vmCur) return;
   if (vmCur.userData.v3) {
-    updateVM3(dt); fpArmsUpdate(); p.kick = Math.max(0, p.kick - dt * 9); vFlash.intensity = Math.max(0, vFlash.intensity - dt * 40);
+    updateVM3(dt); fpArmsUpdate(); updateLaser(); p.kick = Math.max(0, p.kick - dt * 9); vFlash.intensity = Math.max(0, vFlash.intensity - dt * 40);
     if (G.vfx.length) G.vfx = updFx(G.vfx, dt, vScene);
     { const pt = vmCur.userData.petals; if (pt) { pt.visible = p.flash > 0; if (pt.visible) { pt.rotation.z = rand(0, 6); const k = rand(.7, 1.35); pt.scale.set(rand(.8, 1.2), rand(.8, 1.2), k); } } }
     vmFlash.visible = p.flash > 0 && !vmCur.userData.fists && !vmCur.userData.throwable; if (vmFlash.visible) { vmFlash.material.rotation = rand(0, 6); const mf = artFrames('fx_muzzle_flash_0', 3); if (mf) vmFlash.material.map = pick(mf); }
@@ -4410,13 +4507,19 @@ function renderWatch() {
     <div class="row"><label for="oFp">Weapons in view</label><select id="oFp"><option value="3d" ${save.opts.fpStyle !== 'art' ? 'selected' : ''}>3D models</option><option value="art" ${save.opts.fpStyle === 'art' ? 'selected' : ''}>Painted art</option></select></div>
     <div class="row"><label for="oSpr">Drawn weapons</label><input id="oSpr" type="checkbox" ${save.opts.sprites !== false ? 'checked' : ''}></div>
     <div class="row"><label for="oPix">Low-res 240p (Retro)</label><input id="oPix" type="checkbox" ${save.opts.pixel ? 'checked' : ''}></div>`;
+  if (watchTab === 'arm') body = WORDER.filter(w => ATTACH[w] && p.has[w]).map(w => { const A = armory(w);
+      return `<div class="row"><b>${WEAPONS[w].name}</b><select data-fin="${w}">${Object.entries(FINISHES).map(([k, f]) => `<option value="${k}" ${A.fin === k ? 'selected' : ''}>${f.name}</option>`).join('')}</select></div>`
+        + ATTACH[w].map(a => `<div class="row"><label>&nbsp;&nbsp;${ATT_NAME[a]}</label><input type="checkbox" data-att="${w}:${a}" ${A[a] ? 'checked' : ''}></div>`).join(''); }).join('')
+    + `<div class="row"><span>${fp3dOn() ? 'Press I in the field to inspect your weapon.' : 'Finishes and attachments show with 3D weapons (Options).'}</span></div>`;
   if (watchTab === 'abort') body = `<p>Abort this mission? Progress in it will be lost.</p><button class="wbtn" id="wAbortYes">Abort mission</button><button class="wbtn" id="wAbortNo">Keep playing</button>`;
   W.innerHTML = `<div class="bezel"><div class="brand">DSO · FIELD CHRONOMETER</div><div class="lcd">
     <div class="clock">${fmtTime(G.time)}</div>
-    <div class="wtabs">${[['obj', 'Mission'], ['inv', 'Inventory'], ['opt', 'Options'], ['abort', 'Abort']].map(([k, n]) => `<button class="wtab ${k === watchTab ? 'on' : ''}" data-w="${k}">${n}</button>`).join('')}</div>
+    <div class="wtabs">${[['obj', 'Mission'], ['inv', 'Inventory'], ['arm', 'Armory'], ['opt', 'Options'], ['abort', 'Abort']].map(([k, n]) => `<button class="wtab ${k === watchTab ? 'on' : ''}" data-w="${k}">${n}</button>`).join('')}</div>
     ${body}<div><button class="wbtn" id="wResume">Resume ▶</button></div></div></div>`;
   W.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { watchTab = b.dataset.w; sfx('select'); renderWatch(); });
   $('#wResume').onclick = resumeGame;
+  W.querySelectorAll('[data-fin]').forEach(el => el.onchange = () => { const w = el.dataset.fin; armory(w).fin = el.value; persist(); rebuildVM(w); sfx('select'); });
+  W.querySelectorAll('[data-att]').forEach(el => el.onchange = () => { const [w, a] = el.dataset.att.split(':'); armory(w)[a] = el.checked; persist(); applyArmory(w); rebuildVM(w); sfx('select'); });
   const bind = (id, fn) => { const el = $('#' + id); if (el) el.oninput = el.onchange = () => { fn(el); persist(); }; };
   bind('oMus', el => { save.opts.music = +el.value; AU.vol(); AU.mus && (AU.mus.gain.value = save.opts.music * .15); });
   bind('oSfx', el => { save.opts.sfx = +el.value; AU.vol(); });
@@ -4448,7 +4551,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
