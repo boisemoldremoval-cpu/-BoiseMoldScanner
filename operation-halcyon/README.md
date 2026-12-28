@@ -15,6 +15,10 @@ python3 -m http.server 8000
 
 Opening `index.html` directly from disk also works, but some browsers block the art from loading that way.
 
+### Install as an app
+
+When the folder is served over https (or from `localhost`), the game can be installed like an app: on a phone, open it in the browser and choose "Add to Home Screen"; on a computer, use the install button in the address bar. It then opens full screen with its own icon, and after the first visit it runs with no internet connection.
+
 `OperationHalcyon.html` is the same game packed into one file (engine, art, lighting and models inside). It runs offline by double-clicking it, on a computer or an Android phone.
 
 ## Contents
@@ -22,6 +26,8 @@ Opening `index.html` directly from disk also works, but some browsers block the 
 - `index.html`: the whole game (engine, levels, characters, AI, menus, sound).
 - `assets/`: webp images (character skins, weapons, effects, textures, portraits, mission art), scanned `pbr_*` materials, `env_*.hdr` lighting `model_*.gltf` props and `model_guns.json` first-person guns.
 - `OperationHalcyon.html`: single-file offline build.
+- `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png`: installable app (home-screen icon, full screen, offline cache).
+- `media/OperationHalcyon-trailer.mp4`: 36-second trailer recorded from the game itself in Enhanced mode, one firefight per mission. `media/OperationHalcyon-preview.gif`: short looping clip for sharing.
 
 Missions: Vostrava Dam, Bioplant, Control. Graphics modes: Retro (240p, N64 look) and Enhanced (lighting and post-processing).
 
@@ -32,3 +38,6 @@ The enemy walk and run motion is retargeted from Mixamo motion-capture clips (vi
 Level materials (`pbr_*`: colour, normal and roughness/metal maps), the HDRI lighting (`env_*.hdr`) and the explosive barrel model (`model_barrel.gltf`) come from [Poly Haven](https://polyhaven.com) and are CC0 (public domain). They were resized for the game. Sets used: asphalt_02, concrete_block_wall, concrete_wall_006, factory_brick, green_metal_rust, long_white_tiles, metal_plate, painted_concrete, painted_concrete_02, painted_metal_shutter, rusty_metal_sheet, rusty_painted_metal, square_tiles; HDRIs fouriesburg_mountain_cloudy, abandoned_tiled_room, missile_launch_facility_01; model Barrel_01.
 
 The first-person weapon models (`model_guns.json`) are converted from Quaternius's "Ultimate Gun Pack" ([OpenGameArt](https://opengameart.org/content/low-poly-guns-pack)), CC0 (public domain): Pistol_2 with Silencer_Short, Pistol_5, SubmachineGun_2 and AssaultRifle_2. They were rescaled, split into moving parts (slide, magazine, bolt) and recoloured. The first-person arms and hands are modelled in code. Options › "Weapons in view" switches back to the painted weapon art.
+
+The fonts in the app icon and trailer title cards are Oswald (SIL Open Font License) and Special Elite (Apache 2.0), from Google Fonts.
+ and trailer cards: Oswald (SIL Open Font License) and Special Elite (Apache 2.0), from Google Fonts.
