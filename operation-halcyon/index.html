@@ -30,6 +30,18 @@ html,body{height:100%;margin:0;background:var(--desk);color:var(--hud);overflow:
 #sub b{color:#fff;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-right:.4em}
 #alarm{position:absolute;top:6%;left:50%;transform:translateX(-50%);font-family:var(--f-display);font-weight:700;font-size:clamp(16px,2.6vw,26px);letter-spacing:.3em;color:#ff4a36;text-shadow:2px 2px 0 #000;animation:blink .5s steps(1) infinite}
 @keyframes blink{50%{opacity:.15}}
+#deathCard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(40,0,0,.35),rgba(0,0,0,.82));font-family:var(--f-type);color:#eee;z-index:30;text-align:center;animation:dIn .5s ease-out}
+#deathCard[hidden]{display:none}
+#cpNote{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-family:var(--f-type);font-size:15px;letter-spacing:.35em;color:#e8dcb0;text-shadow:0 0 10px rgba(0,0,0,.9),1px 1px 0 #000;pointer-events:none;opacity:0;z-index:12}
+#cpNote.on{animation:cpIn 2.6s ease-out}
+@keyframes cpIn{0%{opacity:0;letter-spacing:.6em}12%{opacity:1;letter-spacing:.35em}75%{opacity:1}100%{opacity:0}}
+#deathCard .dk{font-size:clamp(28px,6vw,64px);letter-spacing:.12em;color:#e8e2d4;text-shadow:0 0 18px rgba(190,0,0,.6),2px 2px 0 #000}
+#deathCard .dt{margin:14px 20px 26px;max-width:560px;font-size:15px;color:#c9c3b6;opacity:.9}
+#deathCard .db{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#deathCard .dbtn{font:inherit;font-size:14px;letter-spacing:.08em;text-transform:uppercase;padding:11px 18px;background:rgba(255,255,255,.06);color:#ddd;border:1px solid rgba(255,255,255,.25);cursor:pointer}
+#deathCard .dbtn.main{background:rgba(200,170,90,.22);border-color:#c8aa5a;color:#fff}
+#deathCard .dbtn:hover{background:rgba(255,255,255,.16)}
+@keyframes dIn{from{opacity:0}to{opacity:1}}
 #introCard{position:absolute;left:6%;bottom:14%;font-family:var(--f-type);color:var(--hud);text-shadow:2px 2px 0 #000;pointer-events:none}
 #introCard .loc{font-size:clamp(13px,1.8vw,17px);opacity:.85;letter-spacing:.12em;text-transform:uppercase}
 #introCard .nm{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,6vw,64px);letter-spacing:.06em;text-transform:uppercase;line-height:1}
@@ -157,6 +169,8 @@ body.touch #sub{bottom:auto!important;top:42%!important}
   </div>
   <div id="rotate" hidden><div><div style="font-size:46px;line-height:1">&#x21BB;</div>Turn your phone sideways to play</div></div>
   <div id="engage" hidden><div>Click to take control</div></div>
+  <div id="cpNote" hidden>CHECKPOINT</div>
+  <div id="deathCard" hidden><div class="dk">KILLED IN ACTION</div><div class="dt" id="deathTip"></div><div class="db"><button class="dbtn main" id="dRetry">Retry from checkpoint <small>[R]</small></button><button class="dbtn" id="dRestart">Restart mission</button><button class="dbtn" id="dQuit">Quit</button></div></div>
   <div id="watch" hidden></div>
   <div id="menu"></div>
 </div>
@@ -2281,6 +2295,7 @@ function killActor(a, zone, dir, src) {
   a.deathType = zone === 'blast' ? 'blast' : zone === 'head' ? pick(['back', 'spin', 'back']) : pick(['crumple', 'forward', 'spin', 'back', 'crumple']);
   a.blastV = new V3(dir.x, 0, dir.z).normalize().multiplyScalar(zone === 'blast' ? 5 : 0);
   a.deathSpin = (Math.random() < .5 ? -1 : 1) * rand(3, 6);
+  try { a.rag = ragInit(a, dir, zone); } catch (e) { a.rag = null; }
   sfx(a.kind === 'scientist' ? 'scream' : 'die', a.pos);
   if (zone === 'head' && a.hat && !a.hatOff) knockHat(a, dir);
   if (src === 'player' && a.hostile) { G.stats.kills++; G.player.killT = .45; sfx(zone === 'head' ? 'killHead' : 'kill'); }
@@ -2342,7 +2357,7 @@ function followPath(a, tx, tz, speed, dt) {
 }
 
 function updateActor(a, dt) {
-  if (a.dead) { updateDeath(a, dt); if (a.rig.mc && a.deathT < 3.3) rbAnimate(a, dt); return; }
+  if (a.dead) { if (a.rag) ragUpdate(a, dt); else updateDeath(a, dt); if (a.rig.mc && a.deathT < (a.rag ? 4.2 : 3.3)) rbAnimate(a, dt); return; }
   a.flinch = Math.max(0, a.flinch - dt);
   a.firedT = (a.firedT ?? 99) + dt; a.flashT = Math.max(0, a.flashT - dt); if (a.flash) a.flash.visible = a.flashT > 0;
   let spd = 0;
@@ -2513,6 +2528,102 @@ function animate(a, dt) {
     a.gaitBob = -.37 * c; P.upper.rotation.x = .55 * c; P.head.rotation.x = .3 * c;
   } else a.cowerK = 0;
 }
+// ---------- ragdoll deaths: verlet particles on the joints, distance constraints, floor and walls ----------
+// The hit rig is posed from the particles each frame; skinned soldiers follow the hit rig.
+const RAG_J = ['pelvis', 'hipL', 'hipR', 'chest', 'shL', 'shR', 'head', 'kneeL', 'kneeR', 'footL', 'footR', 'elL', 'elR', 'haL', 'haR'];
+const RJ = Object.fromEntries(RAG_J.map((n, i) => [n, i]));
+const RAG_R = [.11, .09, .09, .12, .07, .07, .11, .06, .06, .05, .05, .05, .05, .04, .04];
+function ragInit(a, dir, zone) {
+  const P = a.parts, g = a.group; g.updateMatrixWorld(true);
+  const W = (o, x = 0, y = 0, z = 0) => o.localToWorld(new V3(x, y, z));
+  const shinL = P.shinL ? P.shinL : P.legL, shinR = P.shinR ? P.shinR : P.legR;
+  const pos = [];
+  pos[RJ.hipL] = W(P.legL); pos[RJ.hipR] = W(P.legR); pos[RJ.pelvis] = pos[RJ.hipL].clone().add(pos[RJ.hipR]).multiplyScalar(.5).add(new V3(0, .08, 0).applyQuaternion(g.quaternion));
+  pos[RJ.kneeL] = P.shinL ? W(P.shinL) : W(P.legL, 0, -.4); pos[RJ.kneeR] = P.shinR ? W(P.shinR) : W(P.legR, 0, -.4);
+  pos[RJ.footL] = W(shinL, 0, -.42); pos[RJ.footR] = W(shinR, 0, -.42);
+  pos[RJ.shL] = W(P.armL); pos[RJ.shR] = W(P.armR); pos[RJ.chest] = pos[RJ.shL].clone().add(pos[RJ.shR]).multiplyScalar(.5).add(new V3(0, -.05, 0));
+  pos[RJ.head] = W(P.head, 0, .1, 0);
+  pos[RJ.elL] = P.foreL ? W(P.foreL) : W(P.armL, 0, -.28); pos[RJ.elR] = P.foreR ? W(P.foreR) : W(P.armR, 0, -.28);
+  pos[RJ.haL] = P.foreL ? W(P.foreL, 0, -.27) : W(P.armL, 0, -.55); pos[RJ.haR] = P.foreR ? W(P.foreR, 0, -.27) : W(P.armR, 0, -.55);
+  const y0 = g.position.y; for (const q of pos) q.y = Math.max(q.y, y0 + .03);
+  // starting velocity: the body's own movement, the shot's push at the zone it hit, and the knees giving way
+  const fwd = new V3(Math.sin(a.heading), 0, Math.cos(a.heading)), d = new V3(dir.x, 0, dir.z).normalize();
+  const mv = a.mcLast ? new V3(0, 0, 0) : new V3(); if (a.speed > .3) mv.copy(fwd).multiplyScalar(Math.min(a.speed, 4.5) * .8);
+  const vel = pos.map(() => mv.clone());
+  const push = (names, k, up = 0) => names.forEach(n => vel[RJ[n]].addScaledVector(d, k).y += up);
+  if (zone === 'blast') { vel.forEach(v => v.addScaledVector(d, 5.5).add(new V3(0, 3.2, 0))); }
+  else if (zone === 'head') { push(['head'], 3.2); push(['chest', 'shL', 'shR'], 1.6); push(['pelvis'], .5); }
+  else if (zone === 'legs') { push(['kneeL', 'kneeR'], 1.2); push(['footL', 'footR'], 2.2); push(['chest', 'head'], -.6); }
+  else { push(['chest', 'shL', 'shR'], 2.2); push(['pelvis', 'hipL', 'hipR'], 1.1); push(['head'], 1.5); }
+  vel[RJ.kneeL].addScaledVector(fwd, .9); vel[RJ.kneeR].addScaledVector(fwd, .7); vel[RJ.pelvis].y -= .6;
+  const sub = 1 / 120, prev = pos.map((q, i) => q.clone().addScaledVector(vel[i], -sub));
+  const C = [], link = (x, y, k = 1, min = 0) => C.push([RJ[x], RJ[y], pos[RJ[x]].distanceTo(pos[RJ[y]]), k, min]);
+  // torso: near-rigid box, a little give through the spine
+  [['pelvis', 'hipL'], ['pelvis', 'hipR'], ['hipL', 'hipR'], ['chest', 'shL'], ['chest', 'shR'], ['shL', 'shR'], ['pelvis', 'chest']].forEach(([x, y]) => link(x, y));
+  [['hipL', 'shL'], ['hipR', 'shR'], ['hipL', 'shR'], ['hipR', 'shL'], ['hipL', 'chest'], ['hipR', 'chest']].forEach(([x, y]) => link(x, y, .35));
+  [['head', 'chest'], ['head', 'shL'], ['head', 'shR']].forEach(([x, y]) => link(x, y, .9));
+  link('head', 'pelvis', .25);
+  // limbs, with a floor on how far each can fold
+  for (const s of ['L', 'R']) { link('hip' + s, 'knee' + s); link('knee' + s, 'foot' + s); link('sh' + s, 'el' + s); link('el' + s, 'ha' + s);
+    C.push([RJ['hip' + s], RJ['foot' + s], 0, 1, .32]); C.push([RJ['sh' + s], RJ['ha' + s], 0, 1, .2]); C.push([RJ['pelvis'], RJ['knee' + s], 0, 1, .22]); }
+  return { pos, prev, C, y0, acc: 0, t: 0, rest: 0, done: false, fwd };
+}
+const _rq = new THREE.Quaternion(), _rq2 = new THREE.Quaternion(), _rm = new THREE.Matrix4(), _rx = new V3(), _ry = new V3(), _rz = new V3();
+function ragBasis(yUp, xRef, out) {   // a frame whose +y runs along a bone (child to parent) and whose +x follows a reference
+  _ry.copy(yUp).normalize(); _rx.copy(xRef).addScaledVector(_ry, -xRef.dot(_ry)); if (_rx.lengthSq() < 1e-8) _rx.set(1, 0, 0).addScaledVector(_ry, -_ry.x); _rx.normalize();
+  _rz.crossVectors(_rx, _ry); return out.setFromRotationMatrix(_rm.makeBasis(_rx, _ry, _rz));
+}
+function ragStep(R, h) {
+  const { pos, prev, C, y0 } = R, n = pos.length;
+  for (let i = 0; i < n; i++) { const q = pos[i], o = prev[i], vx = (q.x - o.x) * .995, vy = (q.y - o.y) * .995, vz = (q.z - o.z) * .995; o.copy(q); q.x += vx; q.y += vy - 9.8 * h * h; q.z += vz; }
+  for (let it = 0; it < 10; it++) {
+    for (const [i, j, L, k, min] of C) { const A = pos[i], B = pos[j]; _rx.subVectors(B, A); const d = _rx.length() || 1e-6;
+      if (min) { const m = min * (L || 1); if (L === 0) { if (d >= min) continue; } else if (d >= m) continue; }
+      const target = L === 0 ? min : L, f = (d - target) / d * .5 * k; A.addScaledVector(_rx, f); B.addScaledVector(_rx, -f); }
+    // knees bend backwards, elbows forwards (relative to the torso's facing)
+    _ry.subVectors(pos[RJ.chest], pos[RJ.pelvis]); _rz.subVectors(pos[RJ.hipR], pos[RJ.hipL]).cross(_ry).normalize();   // body forward
+    for (const s of ['L', 'R']) {
+      const kn = pos[RJ['knee' + s]], ft = pos[RJ['foot' + s]], hp = pos[RJ['hip' + s]];
+      _rx.subVectors(ft, kn); const th = new V3().subVectors(kn, hp).normalize(), fwdT = _rz.clone().addScaledVector(th, -_rz.dot(th)), d1 = _rx.dot(fwdT);
+      if (d1 > .02) { ft.addScaledVector(fwdT, -d1 * .5); kn.addScaledVector(fwdT, d1 * .25); }
+      const el = pos[RJ['el' + s]], ha = pos[RJ['ha' + s]], sh = pos[RJ['sh' + s]];
+      _rx.subVectors(ha, el); const ua = new V3().subVectors(el, sh).normalize(), fwdA = _rz.clone().addScaledVector(ua, -_rz.dot(ua)), d2 = _rx.dot(fwdA);
+      if (d2 < -.02) { ha.addScaledVector(fwdA, -d2 * .5); el.addScaledVector(fwdA, d2 * .25); }
+    }
+    for (let i = 0; i < n; i++) { const q = pos[i], r = RAG_R[i];
+      if (q.y < y0 + r) { q.y = y0 + r; const o = prev[i]; o.x += (q.x - o.x) * .55; o.z += (q.z - o.z) * .55; }   // floor, with friction
+      if (it === 9) collide(q, r, false); }
+  }
+}
+function ragUpdate(a, dt) {
+  const R = a.rag; a.deathT += dt;
+  if (!R.done) { R.acc += Math.min(dt, .05); const h = 1 / 120; while (R.acc >= h) { ragStep(R, h); R.acc -= h; }
+    let ke = 0; for (let i = 0; i < R.pos.length; i++) ke += R.pos[i].distanceToSquared(R.prev[i]);
+    R.rest = ke < 2e-7 ? R.rest + dt : 0; if (R.rest > .4 || a.deathT > 4) R.done = true; }
+  ragPose(a, R);
+}
+function ragPose(a, R) {
+  const P = a.parts, g = a.group, q = R.pos, J = RJ;
+  const right = new V3().subVectors(q[J.hipR], q[J.hipL]);
+  // pelvis frame drives the whole group (its origin sits between the feet at rest)
+  const gq = ragBasis(new V3().subVectors(q[J.chest], q[J.pelvis]), right, new THREE.Quaternion());
+  const hipY = P.legL.position.y; g.quaternion.copy(gq);
+  g.position.copy(q[J.pelvis]).addScaledVector(new V3(0, 1, 0).applyQuaternion(gq), -(hipY + .08)); g.updateMatrix();
+  const gi = gq.clone().invert(), shR = new V3().subVectors(q[J.shR], q[J.shL]);
+  const upW = ragBasis(new V3().subVectors(q[J.chest], q[J.pelvis]), shR, new THREE.Quaternion());
+  P.upper.quaternion.copy(gi).multiply(upW); P.upper.position.x = 0; P.upper.position.z = 0;
+  const ui = upW.clone().invert();
+  const seg = (part, parentWorldInv, from, to, xr) => { const w = ragBasis(new V3().subVectors(q[from], q[to]), xr, new THREE.Quaternion()); part.quaternion.copy(parentWorldInv).multiply(w); return w; };
+  const headW = ragBasis(new V3().subVectors(q[J.head], q[J.chest]), shR, _rq2); P.head.quaternion.copy(ui).multiply(headW);
+  for (const s of ['L', 'R']) {
+    const thW = seg(P['leg' + s], gi, J['hip' + s], J['knee' + s], right);
+    if (P['shin' + s]) seg(P['shin' + s], thW.clone().invert(), J['knee' + s], J['foot' + s], right);
+    const arW = seg(P['arm' + s], ui, J['sh' + s], J['el' + s], shR);
+    if (P['fore' + s]) seg(P['fore' + s], arW.clone().invert(), J['el' + s], J['ha' + s], shR);
+  }
+  g.rotation.setFromQuaternion(g.quaternion);
+  if (a.shadow) { a.shadow.position.set(q[J.pelvis].x, R.y0 + .025, q[J.pelvis].z); a.shadow.scale.set(1.1, 1.8, 1); a.shadow.rotation.z = -Math.atan2(q[J.head].x - q[J.footL].x, q[J.head].z - q[J.footL].z); }
+}
 function updateDeath(a, dt) {
   if (a.shadow) { const k = Math.min(1, a.deathT / 1.1); const f = new V3(0, 1, 0).applyEuler(a.group.rotation);
     a.shadow.position.set(a.group.position.x + f.x * .9 * k, .025, a.group.position.z + f.z * .9 * k); a.shadow.scale.set(.8 + .3 * k, .8 + 1.2 * k, 1); a.shadow.rotation.z = -a.group.rotation.y; }
@@ -2629,7 +2740,7 @@ function updateObjectives() {
     if (s !== o.status) {
       const prev = o.status; o.status = s;
       if (o.type === 'exit') continue;
-      if (s === 'done' && prev === 'pending') { addMsg(`Objective ${o.letter}: completed`); sfx('objective'); }
+      if (s === 'done' && prev === 'pending') { addMsg(`Objective ${o.letter}: completed`); sfx('objective'); setTimeout(() => saveCheckpoint(true), 600); }
       if (s === 'failed') { addMsg(`Objective ${o.letter}: FAILED`); sfx('fail'); }
     }
   }
@@ -2655,6 +2766,9 @@ addEventListener('keydown', e => {
   if (G.state === 'play') {
     if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     if (e.code === 'KeyR') startReload();
+  }
+  if (G.state === 'dead') { if (e.code === 'KeyR' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); respawnAtCheckpoint(); } return; }
+  if (G.state === 'play') {
     if (e.code === 'KeyE' || e.code === 'Space') useAction();
     if (e.code.startsWith('Digit')) { const n = +e.code.slice(5) - 1; if (WORDER[n]) switchWeapon(WORDER[n]); }
     if (e.code === 'KeyQ') cycleWeapon(1);
@@ -4001,11 +4115,27 @@ function drawHUD() {
   const wdef = WEAPONS[p.weapon];
   hx.font = '600 22px Oswald, "Arial Narrow", sans-serif'; hx.textAlign = 'right'; hx.fillStyle = '#efe8d2'; hx.shadowColor = '#000'; hx.shadowOffsetX = 2; hx.shadowOffsetY = 2;
   const bx = touchMode ? w - 80 : w - 26, by = touchMode ? 92 : h - 28;
-  if (wdef.mag) {
-    const n = p.mag[p.weapon], max = wdef.mag; const per = Math.min(max, 16); const bw = wdef.ammo === 'magnum' ? 7 : 5, bh = wdef.ammo === 'rifle' ? 16 : 12;
-    for (let i = 0; i < max; i++) { const r = Math.floor(i / per), c = i % per; hx.fillStyle = i < n ? '#e3b23c' : 'rgba(60,55,45,.6)'; hx.fillRect(bx - 70 - c * (bw + 2), by - 30 - r * (bh + 4), bw, bh); }
-    hx.fillStyle = '#efe8d2'; hx.fillText(String(p.ammo[wdef.ammo]), bx, by - 18);
-  } else if (wdef.thrown) { hx.fillText('x ' + p.ammo.grenade, bx, by - 18); }
+  {   // weapon panel: name and fire mode, a big magazine count over the reserve, a round strip, grenades alongside
+    const n = wdef.mag ? p.mag[p.weapon] : 0, max = wdef.mag || 0, res = wdef.mag ? p.ammo[wdef.ammo] : 0, low = max && n <= Math.max(1, Math.ceil(max * .25));
+    const g0 = hx.createLinearGradient(bx - 250, 0, bx + 20, 0); g0.addColorStop(0, 'rgba(0,0,0,0)'); g0.addColorStop(1, 'rgba(0,0,0,.42)');
+    hx.save(); hx.shadowColor = 'transparent'; hx.fillStyle = g0; hx.fillRect(bx - 250, by - 92, 270, 96); hx.restore();
+    hx.textAlign = 'right';
+    hx.font = '500 12px Oswald, "Arial Narrow", sans-serif'; hx.fillStyle = 'rgba(239,232,210,.78)';
+    const mode = wdef.melee ? 'MELEE' : wdef.thrown ? 'THROWN' : wdef.auto ? 'AUTO' : 'SEMI', att = ATTACH[p.weapon] ? ATTACH[p.weapon].filter(x => attOn(p.weapon, x)).map(x => ({ laser: 'LSR', grip: 'GRP', supp: 'SUP' })[x]) : [];
+    hx.fillText(`${wdef.name.toUpperCase()}   ${mode}${att.length ? '   ' + att.join(' · ') : ''}`, bx, by - 74);
+    if (wdef.mag) {
+      hx.font = '600 44px Oswald, "Arial Narrow", sans-serif'; hx.fillStyle = n === 0 ? '#ff5a40' : low ? '#ffb347' : '#f4eedc';
+      const rs = '/ ' + res; hx.font = '500 20px Oswald, "Arial Narrow", sans-serif'; const rw = hx.measureText(rs).width;
+      hx.fillStyle = res > 0 ? 'rgba(239,232,210,.72)' : '#ff5a40'; hx.fillText(rs, bx, by - 22);
+      hx.font = '600 44px Oswald, "Arial Narrow", sans-serif'; hx.fillStyle = n === 0 ? '#ff5a40' : low ? '#ffb347' : '#f4eedc'; hx.fillText(String(n), bx - rw - 8, by - 20);
+      const per = Math.min(max, 32), bw = max > 16 ? 3 : 5, bh = 9, gap = max > 16 ? 2 : 3;
+      for (let i = 0; i < Math.min(max, per); i++) { hx.fillStyle = i < n ? (low ? '#ffb347' : '#e3b23c') : 'rgba(80,74,60,.55)'; hx.fillRect(bx - (i + 1) * (bw + gap) + gap, by - 12, bw, bh); }
+    } else if (wdef.thrown) { hx.font = '600 44px Oswald, "Arial Narrow", sans-serif'; hx.fillStyle = '#f4eedc'; hx.fillText(String(p.ammo.grenade), bx, by - 20); }
+    if (!wdef.thrown && p.has.grenade) {   // lethal count to the left of the panel
+      const gx = bx - 205, gy = by - 36; hx.save(); hx.shadowColor = 'transparent'; hx.fillStyle = p.ammo.grenade > 0 ? '#9bab6a' : 'rgba(120,120,120,.5)';
+      hx.beginPath(); hx.arc(gx, gy, 7, 0, Math.PI * 2); hx.fill(); hx.fillRect(gx - 3, gy - 12, 6, 5); hx.restore();
+      hx.textAlign = 'left'; hx.font = '600 16px Oswald, sans-serif'; hx.fillStyle = '#efe8d2'; hx.fillText('x' + p.ammo.grenade, gx + 11, gy + 6); hx.textAlign = 'right'; }
+  }
   if (p.weaponNameT > 0) {   // weapon switched: icon and name centred low on screen, clear of the weapon art
     const al = Math.min(1, p.weaponNameT), ic = artImg(ICONS[p.weapon]), cx = w / 2, cy = Math.max(110, h * .14 + 50);
     hx.save(); hx.globalAlpha = al * .5; hx.fillStyle = '#05080a'; hx.fillRect(cx - 110, cy - 50, 220, 92); hx.globalAlpha = al;
@@ -4135,8 +4265,9 @@ function update(dt) {
   updateLights(dt);
   if (G.state === 'intro') { G.intro += dt; introCamera(); if (G.intro > 4.2) beginPlay(); updateDoors(dt); for (const a of G.actors) updateActor(a, dt); return; }
   G.time += dt; lockMsgT -= dt; exitMsgT -= dt;
-  if (p.dead) { p.deathT += dt; if (p.deathT > 2.6 && G.state === 'play') endMission(false); }
+  if (p.dead) { p.deathT += dt; if (p.deathT > 1.9 && G.state === 'play') showDeathCard(); }
   else updatePlayer(dt);
+  if (!p.dead && G.state === 'play') { G.cpT = (G.cpT || 0) + dt; if (G.cpT > 75 && !G.alarm.on && p.health > .5 && !G.actors.some(a => !a.dead && a.hostile && a.state === 'alert')) saveCheckpoint(true); }
   updateDoors(dt);
   for (let i = 0; i < G.actors.length; i++) updateActor(G.actors[i], dt);
   // keep living actors from stacking
@@ -4281,6 +4412,7 @@ function beginPlay() {
   camera.rotation.set(0, G.player.yaw, 0);
   G.player.weaponNameT = 2.5;
   addMsg(`Objective A: ${G.objs[0].text}`);
+  G.cp = null; saveCheckpoint(false);
   if (!touchMode && !isLocked()) $('#engage').hidden = dragLook;
 }
 function pauseGame() {
@@ -4290,6 +4422,37 @@ function pauseGame() {
   if (AU.mus) AU.mus.gain.value = save.opts.music * .15;
   watchTab = 'obj'; renderWatch(); $('#watch').hidden = false; $('#engage').hidden = true;
 }
+// ---------- checkpoints: where you come back after dying; the world keeps its progress ----------
+function saveCheckpoint(announce) {
+  const p = G.player; if (!p || p.dead || G.state !== 'play' && G.state !== 'intro') return;
+  G.cp = { pos: p.pos.clone(), yaw: p.yaw, pitch: p.pitch, health: Math.max(p.health, .75), armor: p.armor, ammo: { ...p.ammo }, mag: { ...p.mag }, has: { ...p.has }, weapon: p.weapon, keycard: p.keycard };
+  G.cpT = 0; if (announce) { addMsg('Checkpoint reached'); const el = $('#cpNote'); if (el) { el.hidden = false; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.hidden = true, 2600); } }
+}
+const DEATH_TIPS = ['Headshots drop a guard instantly, and knock helmets and hats clean off.', 'Health comes back if you stay out of the line of fire for a few seconds.',
+  'A suppressed weapon keeps guards from hearing you across the base.', 'Aim down the sights (right mouse) for tight, accurate fire; firing from the hip spreads.',
+  'Crouch (C) behind cover to steady your aim and shrink your outline.', 'Red barrels explode. Let the guards walk past one.',
+  'Security cameras raise the alarm. Shoot them out before they see you.', 'Grenades (6) clear a room you cannot see into.', 'A laser sight from the Armory tightens hip fire.'];
+function showDeathCard() {
+  G.state = 'dead'; mouseDown = false; if (isLocked()) { locked = false; document.exitPointerLock(); }
+  G.stats.deaths = (G.stats.deaths || 0) + 1;
+  $('#deathTip').textContent = pick(DEATH_TIPS); $('#dRetry').hidden = !G.cp; $('#deathCard').hidden = false;
+}
+function respawnAtCheckpoint() {
+  const p = G.player, c = G.cp; if (!c) return restartMission();
+  $('#deathCard').hidden = true;
+  Object.assign(p, { dead: false, deathT: 0, health: c.health, armor: c.armor, ammo: { ...c.ammo }, mag: { ...c.mag }, has: { ...c.has }, keycard: c.keycard, yaw: c.yaw, pitch: c.pitch,
+    reload: 0, hurt: 0, flash: 0, aim: false, sprintK: 0, inspectT: 0, punchT: 0, meleeT: 0, slideT: 0, crouch: false, recoil: 0, kick: 0, vm3: null });
+  p.pos.copy(c.pos); p.weapon = null; switchWeapon(c.weapon);
+  // the guards that were hunting you lose you; reinforcements already in the base stay where they are
+  G.alarm.on = false; G.alarm.t = 0; $('#alarm').hidden = true;
+  for (const a of G.actors) if (!a.dead && a.hostile && a.state === 'alert') { a.state = 'idle'; a.lostT = 0; a.aimT = 0; if (a.pos.distanceTo(c.pos) < 7) { a.aimT = -2; } }
+  camera.rotation.set(p.pitch, p.yaw, 0); MUS.play(G.mission.track);
+  G.state = 'play'; last = performance.now(); addMsg('Back at the checkpoint');
+  if (!touchMode) { if (dragLook) $('#engage').hidden = true; else requestLock(); }
+}
+$('#dRetry').onclick = () => { sfx('select'); respawnAtCheckpoint(); }; $('#dRestart').onclick = () => { sfx('select'); restartMission(); };
+$('#dQuit').onclick = () => { sfx('select'); $('#deathCard').hidden = true; endMission(false); };
+function restartMission() { $('#deathCard').hidden = true; startMission(G.mi, G.diff); }
 function resumeGame() {
   $('#watch').hidden = true; G.state = 'play'; AU.vol(); last = performance.now();
   if (!touchMode) { if (dragLook) $('#engage').hidden = true; else requestLock(); }
@@ -4551,7 +4714,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
