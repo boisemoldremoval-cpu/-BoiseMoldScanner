@@ -720,6 +720,31 @@ body.at-table .lower{display:none}
   #table.crowd .center .card,#table.crowd .center .slot{--cw:62px}
 }
 .dealer{z-index:4}
+/* table looks */
+.looks .lk-h{margin:14px 0 6px;font-family:var(--f-ui);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--win)}
+.lk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.lk{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 6px 8px;border-radius:12px;background:#0f0b09;border:1px solid #3a2e24;color:var(--ink);cursor:pointer;font:inherit;min-width:0}
+.lk b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lk.on{border-color:var(--win);box-shadow:0 0 0 1px var(--win),0 0 14px #e9c96b33}
+.lk.locked>span:first-child{filter:saturate(.6) brightness(.72)}
+.lk>span:not(:first-child){font-size:11.5px;line-height:1.2;text-align:center}
+.lk-on{color:var(--win)}.lk-use{color:#bfe8c9}.lk-lock{color:#bfb4a2}.lk-buy{color:#e9c96b}.lk-buy.armed{color:#111;background:var(--win);border-radius:6px;padding:2px 5px;font-weight:700}
+.lk-felt{width:64px;height:40px;border-radius:50%;background:radial-gradient(70% 72% at 50% 42%,var(--f1),var(--f0) 52%,var(--f2));box-shadow:0 0 0 4px #5a371c,0 0 0 5px #c08a4f,0 4px 8px #000a}
+.lk-felt.house{background:conic-gradient(#1f7a52 0 25%,#245a9c 0 50%,#962634 0 75%,#3b2a66 0)}
+.lk-back{width:30px;height:42px;border-radius:4px;background:var(--card-back) center/100% 100% no-repeat;box-shadow:0 2px 6px #000a}
+.lk-back[data-house]{background-image:var(--tex-coin,none),linear-gradient(135deg,#7a1c1c,#1c2f6b);background-size:70% auto,cover;background-position:center}
+.lk-frame.pod{min-width:0;padding:4px;margin:2px 0;border-radius:999px}
+.lk-frame .av{width:30px;height:30px;font-size:14px}
+.looksbtn{margin:8px 0 2px}
+/* seat frames: a ring drawn outside the seat (turn and win glows still take over) */
+.pod.fr-brass{box-shadow:0 0 0 2px #b07a3e,0 0 0 3px #f0c78a66,inset 0 1px 0 #ffffff14,0 10px 22px #000b}
+.pod.fr-silver{box-shadow:0 0 0 2px #c9d3da,0 0 10px #d8ecff66,inset 0 1px 0 #ffffff1f,0 10px 22px #000b}
+.pod.fr-ruby{box-shadow:0 0 0 2px #d23a4a,0 0 14px #ff3a5566,inset 0 1px 0 #ffffff14,0 10px 22px #000b}
+.pod.fr-gold{box-shadow:0 0 0 2px #e9c96b,0 0 0 4px #8a6a2a,0 0 16px #e9c96b77,inset 0 1px 0 #ffffff1f,0 10px 22px #000b}
+.pod.fr-diamond{animation:frDia 2.4s ease-in-out infinite}
+@keyframes frDia{0%,100%{box-shadow:0 0 0 2px #bfefff,0 0 14px #8fdcff88,inset 0 1px 0 #ffffff26,0 10px 22px #000b}50%{box-shadow:0 0 0 2px #ffffff,0 0 22px #e3c8ffaa,inset 0 1px 0 #ffffff26,0 10px 22px #000b}}
+.seat.turn .pod.fr-diamond,.seat.win .pod.fr-diamond{animation:none}
+@media (prefers-reduced-motion:reduce){.pod.fr-diamond{animation:none;box-shadow:0 0 0 2px #bfefff,0 0 14px #8fdcff88,0 10px 22px #000b}}
 /* first-hand guide: everything dims except the part being explained */
 #tour{position:fixed;inset:0;z-index:80}
 #tour .tr-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px #000000b8, 0 0 0 2px var(--win), 0 0 24px #e9c96b88;pointer-events:none;transition:all .3s ease}

@@ -1,0 +1,40 @@
+import { chromium } from 'playwright'; import fs from 'fs';
+const [file, W, H] = [process.argv[2], +(process.argv[3] || 390), +(process.argv[4] || 844)];
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const p = await (await b.newContext({ viewport: {width: W, height: H}, deviceScaleFactor: 2, isMobile: W < 900, hasTouch: W < 900 })).newPage();
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+const html = fs.readFileSync(file, 'utf8').replace('\nboot();\n', '\nwindow.__ctx = ctx; window.__netOf = netOf; boot();\n');
+await p.route('https://rb.test/', r => r.fulfill({ contentType: 'text/html', body: html })); await p.goto('https://rb.test/');
+await p.evaluate(() => { localStorage.setItem('rb-intro', '1'); localStorage.setItem('rb-tour', '1'); }); await p.reload();
+await p.waitForSelector('#loader', {state: 'hidden', timeout: 15000}); await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+const ok = (c, m) => console.log((c ? 'PASS ' : 'FAIL ') + m);
+await p.evaluate(() => { __ctx.bank.balance = 100000; __ctx.bank.xp = 20 * 3 * 3; localStorage.setItem('rb-bank', JSON.stringify(__ctx.bank)); }); // level 4
+await p.click('.tab[data-page="rewards"]').catch(() => p.evaluate(() => document.querySelector('[data-page="rewards"]').click()));
+await p.waitForSelector('[data-looks]', {timeout: 5000}); await p.click('[data-looks]'); await p.waitForSelector('#buysheet .looks');
+const counts = await p.$$eval('#buysheet .lk-grid', g => g.map(x => x.children.length)); ok(counts.join() === '6,7,6', 'looks page lists 6 felts, 7 card backs, 6 frames (' + counts + ')');
+const royalOpen = await p.$eval('[data-look="felt:royal"]', e => !e.classList.contains('locked')); const crimsonLocked = await p.$eval('[data-look="felt:crimson"]', e => e.classList.contains('locked'));
+ok(royalOpen && crimsonLocked, 'level 4 opens Royal blue (level 4) but not Crimson (level 6)');
+await p.waitForTimeout(900); await p.screenshot({path: '/tmp/rb-gfx/looks-' + W + '.png'});
+await p.click('[data-look="felt:royal"]'); await p.waitForTimeout(400); ok(await p.evaluate(() => __ctx.bank.looks.felt === 'royal'), 'picking an unlocked felt uses it');
+const net0 = await p.evaluate(() => __netOf('you', __ctx.bank)), bal0 = await p.evaluate(() => __ctx.bank.balance);
+await p.click('[data-look="frame:gold"]'); await p.waitForTimeout(300);
+const armed = await p.$eval('[data-look="frame:gold"]', e => e.textContent); ok(/Tap again/.test(armed) && await p.evaluate(b0 => __ctx.bank.balance === b0, bal0), 'first tap on a locked look only asks (' + armed.replace(/\s+/g, ' ').trim() + ')');
+await p.click('[data-look="frame:gold"]'); await p.waitForTimeout(500);
+const after = await p.evaluate(() => ({bal: __ctx.bank.balance, f: __ctx.bank.looks.frame, own: __ctx.bank.looks.own, net: __netOf('you', __ctx.bank)}));
+ok(after.bal === bal0 - 60000 && after.f === 'gold' && after.own['frame:gold'], 'second tap buys Gold frame for 60,000 (' + bal0 + ' -> ' + after.bal + ')');
+ok(after.net === net0, 'buying a look does not count as a loss on the leaderboard (net ' + net0 + ' -> ' + after.net + ')');
+await p.click('[data-look="back:classic"]'); await p.waitForTimeout(300); await p.click('[data-look="back:classic"]'); await p.waitForTimeout(400);
+await p.click('#buysheet [data-lucky-close]'); await p.waitForTimeout(300);
+const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('rb-bank')).looks); ok(saved && saved.frame === 'gold' && saved.felt === 'royal' && saved.back === 'classic', 'choices saved in the bank');
+await p.click('.tab[data-page="home"]').catch(() => {}); await p.waitForTimeout(300);
+await p.evaluate(() => document.querySelector('[data-playnow]').click()); await p.waitForSelector('#seats .seat.me .pod', {timeout: 20000}); await p.waitForTimeout(2500);
+const t = await p.evaluate(() => ({felt: getComputedStyle(document.getElementById('table')).getPropertyValue('--felt').trim(), back: document.getElementById('table').style.getPropertyValue('--card-back'),
+  fr: document.querySelector('#seats .seat.me .pod').className, botFr: [...document.querySelectorAll('#seats .seat:not(.me) .pod')].some(e => /fr-/.test(e.className))}));
+ok(t.felt === '#173c6e', 'table uses the Royal blue felt (' + t.felt + ')'); ok(t.back === '', 'Classic back uses the drawn deck'); ok(/fr-gold/.test(t.fr) && !t.botFr, 'your seat has the Gold frame; bots have none');
+if (await p.$('[data-act]')) await p.click('[data-act="call"],[data-act="check"]').catch(() => {}); await p.waitForFunction(() => !document.querySelector('#seats .seat.me.turn'), null, {timeout: 30000}).catch(() => {}); await p.waitForTimeout(400); await p.screenshot({path: '/tmp/rb-gfx/looks-table-' + W + '.png'});
+if (await p.$('[data-act]')) await p.click('[data-act="fold"]').catch(() => {});
+// level drops can't happen, but a bad stored value falls back safely
+await p.evaluate(() => { __ctx.bank.looks.felt = 'nope'; __ctx.bank.looks.frame = 'diamond'; __ctx.dockKey = ''; document.getElementById('table').dataset.t = ''; dispatchEvent(new Event('resize')); }); await p.waitForTimeout(500);
+const fb = await p.evaluate(() => ({felt: getComputedStyle(document.getElementById('table')).getPropertyValue('--felt').trim(), fr: document.querySelector('#seats .seat.me .pod').className}));
+ok(fb.felt !== '#173c6e' && !/fr-diamond/.test(fb.fr), 'unknown or not-yet-earned choices fall back to the default (' + fb.felt + ', ' + fb.fr + ')');
+console.log('errors', JSON.stringify(errs)); await b.close();

@@ -167,7 +167,7 @@ const ACH = [
 // weekly leaderboard: weeks start Monday; each bank keeps its net at the start of the week
 const WEEK_PRIZES = [50000, 25000, 10000];
 const weekKey = (off = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7); return "W" + d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
-const netOf = (pid, d) => d.balance + chipsOnTables(pid) - d.received;
+const netOf = (pid, d) => d.balance + chipsOnTables(pid) - d.received + (d.spent || 0);   // chips spent on looks aren't losses
 function weekScore(pid, d, key) {
   if (!d || typeof d.balance !== "number") return null;
   if (d.week && d.week.k === key) return netOf(pid, d) - d.week.base;
@@ -909,7 +909,7 @@ function openMenu() {
   $("buysheet").innerHTML = '<div class="bs tmenu"><div class="olab">' + esc((CFG[ctx.tableId] || {}).name || "Table") + '</div><h3 id="bsTitle">Table menu</h3><div class="milist">' + [
     ctx.lastHand && ctx.lastHand.table === T.id ? it("lasthand", "Last hand", "Hand #" + ctx.lastHand.no) : "",
     it("history", "Hand history", "Every action this session"), it("rankings", "Hand rankings", "What beats what"),
-    it("tour", "How to play", "A quick guide to the table"),
+    it("tour", "How to play", "A quick guide to the table"), it("looks", "Table looks", "Felts, card backs, seat frames"),
     T.tourney ? it("blinds", "Blind levels", "Level " + (T.tourney.level + 1)) : "",
     s && canPicture() ? it("pic", ctx.avatars[ctx.me] ? "Change picture" : "Add picture") : "",
     canBot ? it("autobots", "Auto bots", T.autoBots !== false ? "On: bots come and go" : "Off") : "",
@@ -996,6 +996,66 @@ function endTour() {
   ctx.tour = null; render();
 }
 addEventListener("resize", () => { if (ctx.tour) showTourStep(); });
+
+/* ---------- unlockable looks: felts, card backs, seat frames ---------- */
+// Each unlocks at a level, or right away for chips. Choices live in the bank, so other players see your seat frame.
+const LOOKS = {
+  felt: {t: "Table felt", items: [
+    {id: "table", t: "House felt", d: "Each table's own colour"},
+    {id: "emerald", t: "Emerald", c: ["#14583a", "#1f7a52", "#0a2e1f"], lv: 2, p: 5000},
+    {id: "royal", t: "Royal blue", c: ["#173c6e", "#245a9c", "#0c1f3c"], lv: 4, p: 10000},
+    {id: "crimson", t: "Crimson", c: ["#6b1620", "#962634", "#360a10"], lv: 6, p: 20000},
+    {id: "midnight", t: "Midnight", c: ["#24183f", "#3b2a66", "#110b20"], lv: 9, p: 35000},
+    {id: "onyx", t: "Onyx", c: ["#1c1c1f", "#34343a", "#09090a"], lv: 14, p: 60000}]},
+  back: {t: "Card backs", items: [
+    {id: "table", t: "House deck", d: "Each table's own deck"},
+    {id: "main", t: "Riverboat", lv: 1}, {id: "classic", t: "Classic", lv: 2, p: 5000}, {id: "natchez", t: "Natchez", lv: 3, p: 8000},
+    {id: "memphis", t: "Memphis", lv: 5, p: 15000}, {id: "orleans", t: "New Orleans", lv: 8, p: 30000}, {id: "spin", t: "Royal", lv: 12, p: 50000}]},
+  frame: {t: "Seat frame", items: [
+    {id: "none", t: "Plain"}, {id: "brass", t: "Brass", lv: 3, p: 8000}, {id: "silver", t: "Silver", lv: 7, p: 25000},
+    {id: "ruby", t: "Ruby", lv: 10, p: 40000}, {id: "gold", t: "Gold", lv: 13, p: 60000}, {id: "diamond", t: "Diamond", lv: 18, p: 150000}]},
+};
+const looksOf = b => Object.assign({felt: "table", back: "table", frame: "none", own: {}}, (b && b.looks) || {});
+function lookItem(cat, id) { const L = LOOKS[cat]; return L && (L.items.find(x => x.id === id) || L.items[0]); }
+function lookOpen(b, cat, it) { return !it.lv || levelOf(b && b.xp) >= it.lv || !!looksOf(b).own[cat + ":" + it.id]; }
+// what someone actually shows: a choice they no longer qualify for (or a bad value) falls back to the default
+function lookUsed(b, cat) { const it = lookItem(cat, looksOf(b)[cat]); return it && lookOpen(b, cat, it) ? it : LOOKS[cat].items[0]; }
+function frameOf(pid) { const b = pid === ctx.me ? ctx.bank : ctx.banks[pid]; const f = b ? lookUsed(b, "frame").id : "none"; return f === "none" ? "" : " fr-" + f; }
+function backPic(id) { return id === "classic" ? null : BACK_PICS[id] || BACK_PICS.main; }
+function lookPreview(cat, it) {
+  if (cat === "felt") { const c = it.c || ["#1d5b3f", "#2a7b56", "#0c2a1c"]; return '<span class="lk-felt' + (it.c ? "" : " house") + '" style="--f0:' + c[0] + ";--f1:" + c[1] + ";--f2:" + c[2] + '"></span>'; }
+  if (cat === "back") return '<span class="lk-back"' + (it.id === "table" ? ' data-house' : it.id === "classic" ? "" : ' style="background-image:url(&quot;' + backPic(it.id) + '&quot;)"') + "></span>";
+  return '<span class="lk-frame pod' + (it.id === "none" ? "" : " fr-" + it.id) + '"><span class="av" style="--h:30">' + esc((nameOf(ctx.me) || "Y")[0]) + "</span></span>";
+}
+function openLooks() {
+  const b = ctx.bank; if (!b) return flash("Your bank is still opening.");
+  const L = looksOf(b), lv = levelOf(b.xp);
+  const tile = (cat, it) => {
+    const open = lookOpen(b, cat, it), on = lookUsed(b, cat).id === it.id;
+    const armed = ctx.lookArm && ctx.lookArm.k === cat + ":" + it.id && Date.now() - ctx.lookArm.at < 5000;
+    const foot = on ? '<span class="lk-on">✓ In use</span>' : open ? '<span class="lk-use">Use</span>' : armed ? '<span class="lk-buy armed">Tap again to buy for ' + fmt(it.p) + "</span>" :
+      '<span class="lk-lock">🔒 Level ' + it.lv + "</span>" + (it.p ? '<span class="lk-buy">or ' + fmt(it.p) + "</span>" : "");
+    return '<button class="lk' + (on ? " on" : "") + (open ? "" : " locked") + '" data-look="' + cat + ":" + it.id + '" aria-pressed="' + on + '">' + lookPreview(cat, it) + "<b>" + esc(it.t) + "</b>" + foot + "</button>";
+  };
+  $("buysheet").innerHTML = '<div class="bs looks"><div class="olab">Level ' + lv + " · " + fmt(b.balance) + ' chips</div><h3 id="bsTitle">Table looks</h3>' +
+    '<div class="sub">Unlock new looks as you level up, or get one now with chips. Your seat frame shows to everyone at the table.</div>' +
+    Object.entries(LOOKS).map(([cat, g]) => '<h4 class="lk-h">' + g.t + '</h4><div class="lk-grid">' + g.items.map(it => tile(cat, it)).join("") + "</div>").join("") +
+    '<div class="bs-row"><button class="big raise" data-lucky-close>Done</button></div></div>';
+  ctx.buyFor = null; showSheet();
+}
+function pickLook(key) {
+  const [cat, id] = key.split(":"), it = lookItem(cat, id), b = ctx.bank; if (!it || it.id !== id || !b) return;
+  const refresh = () => { const sc = document.querySelector("#buysheet .looks"); const top = sc ? sc.scrollTop : 0; openLooks(); const s2 = document.querySelector("#buysheet .looks"); if (s2) s2.scrollTop = top; ctx.dockKey = ""; $("table").dataset.t = ""; render(); };
+  if (lookOpen(b, cat, it)) return bankOp(x => { x.looks = looksOf(x); x.looks[cat] = id; }).then(ok => { if (ok) { sfx.chips(); refresh(); } });
+  if (!it.p) return flash("Reach level " + it.lv + " to unlock " + it.t + ".");
+  if (b.balance < it.p) return flash("You need " + fmt(it.p) + " chips in your bank for " + it.t + ".");
+  // first tap asks, second tap (within a few seconds) buys
+  if (!ctx.lookArm || ctx.lookArm.k !== key || Date.now() - ctx.lookArm.at > 5000) { ctx.lookArm = {k: key, at: Date.now()}; return refresh(); }
+  ctx.lookArm = null;
+  bankOp(x => { if (x.balance < it.p) return false; x.looks = looksOf(x); x.looks.own = Object.assign({}, x.looks.own, {[cat + ":" + id]: 1}); x.looks[cat] = id;
+    x.balance -= it.p; x.spent = (x.spent || 0) + it.p; })
+    .then(ok => { if (ok) { sfx.win(); flash(it.t + " unlocked."); refresh(); } else flash("Couldn't unlock that. Check your bank and try again."); });
+}
 
 /* ---------- last hand ---------- */
 function openLastHand() {
@@ -1684,13 +1744,15 @@ function render() {
   if (ctx.view === "lobby") return renderLobby();
   const T = ctx.T, cfg = CFG[ctx.tableId] || TABLES[1];
   const tbl0 = $("table");
-  if (tbl0.dataset.t !== cfg.id) {
-    tbl0.dataset.t = cfg.id;
-    tbl0.style.setProperty("--felt", cfg.felt[0]); tbl0.style.setProperty("--felt-hi", cfg.felt[1]); tbl0.style.setProperty("--felt-lo", cfg.felt[2]);
+  const myFelt = lookUsed(ctx.bank, "felt"), myBack = lookUsed(ctx.bank, "back"), lookKey = cfg.id + "|" + myFelt.id + "|" + myBack.id;
+  if (tbl0.dataset.t !== lookKey) {
+    tbl0.dataset.t = lookKey;
+    const fc = myFelt.c || cfg.felt;
+    tbl0.style.setProperty("--felt", fc[0]); tbl0.style.setProperty("--felt-hi", fc[1]); tbl0.style.setProperty("--felt-lo", fc[2]);
     tbl0.querySelector(".mark").textContent = cfg.name.toUpperCase();
-    // each table deals from its own painted deck
-    const back = BACK_PICS[{main: "main", natchez: "natchez", memphis: "memphis", orleans: "orleans", spin: "spin", sng: "memphis", express: "main", bayou: "natchez"}[cfg.id]] || BACK_PICS.main;
-    if (back) tbl0.style.setProperty("--card-back", 'url("' + back + '")');
+    // each table deals from its own painted deck, unless you picked a card back
+    const back = myBack.id === "table" ? BACK_PICS[{main: "main", natchez: "natchez", memphis: "memphis", orleans: "orleans", spin: "spin", sng: "memphis", express: "main", bayou: "natchez"}[cfg.id]] || BACK_PICS.main : backPic(myBack.id);
+    if (back) tbl0.style.setProperty("--card-back", 'url("' + back + '")'); else tbl0.style.removeProperty("--card-back");
   }
   const meta = $("meta");
   const hostTxt = ctx.local ? "Practice table" : !T || !T.hostId ? "Finding a dealer…" : T.hostId === ctx.me && ctx.isHost ? "You're dealing" : "Dealer: " + esc(nameOf(T.hostId));
@@ -1770,7 +1832,7 @@ function render() {
     html += '<div class="seat' + (isMe ? " me" : "") + (turn ? " turn" : "") + (s.folded && s.inHand ? " folded" : "") + (!s.inHand && T.phase !== "waiting" ? " out" : "") + (w ? " win" : "") + (y < 20 ? " toprow" : "") +
       '" style="left:' + x + "%;top:" + y + "%;--fx:" + fx + ";--fy:" + fy + '">' +
       '<div class="hole">' + cards + "</div>" +
-      '<div class="pod" data-prof="' + esc(s.pid) + '" role="button" tabindex="0" title="See ' + esc(nm) + '\'s profile">' + blindTag(T, i) + (s.bot && canBot ? '<button class="kick" data-kick="' + i + '" aria-label="Remove ' + esc(s.bot) + '">×</button>' : "") +
+      '<div class="pod' + (s.bot ? "" : frameOf(s.pid)) + '" data-prof="' + esc(s.pid) + '" role="button" tabindex="0" title="See ' + esc(nm) + '\'s profile">' + blindTag(T, i) + (s.bot && canBot ? '<button class="kick" data-kick="' + i + '" aria-label="Remove ' + esc(s.bot) + '">×</button>' : "") +
       (ensureChar(s.pid), "") + '<div class="av pic' + (isMe && canPicture() ? " mine" : "") + '" data-av="' + avKey(s.pid) + '" style="--h:' + hueOf(s.pid) + '"' + (turn ? " data-timer" : "") +
         (isMe && canPicture() ? ' role="button" tabindex="0" title="Change your picture"' : "") + ">" + esc((nm[0] || "?").toUpperCase()) + "</div>" +
       '<div class="pinfo"><div class="who">' + esc(nm) + (s.bot ? '<span class="tag">BOT</span>' : "") + "</div>" +
@@ -2148,6 +2210,8 @@ document.addEventListener("pointerdown", e => {
 });
 document.addEventListener("click", async e => {
   if (e.target.closest("[data-tour-next]")) { ctx.tour.i++; return showTourStep(); }
+  { const lk = e.target.closest("[data-look]"); if (lk) return pickLook(lk.dataset.look); }
+  if (e.target.closest("[data-looks]")) return openLooks();
   if (e.target.closest("[data-tour-skip]")) return endTour();
   if (ctx.tour && e.target.closest("#tour")) return;   // taps on the dimmed table do nothing while the guide is open
   if (e.target.closest(".av.mine")) return $("avfile").click();
@@ -2230,6 +2294,7 @@ document.addEventListener("click", async e => {
   else if (cmd === "menu") openMenu();
   else if (cmd === "history") openHistory();
   else if (cmd === "tour") setTimeout(startTour, 250);
+  else if (cmd === "looks") setTimeout(openLooks, 50);
   else if (cmd === "rankings") openRankings();
   else if (cmd === "blinds") openBlinds();
   else if (cmd === "leave") { send({type: "leave"}).then(() => setTimeout(() => goPage("home"), 500)); }
@@ -2405,6 +2470,7 @@ function renderLobby() {
       (ll ? "" : '<button class="pack" data-lucky>' + ico("gift") + "Spin</button>") + "</div>";
     $("rewards").innerHTML = lucky + "<h2>" + ico("daily") + "Daily rewards</h2>" +
       '<div class="lvlrow"><span class="lvl big">' + lv + '</span><div><b>Level ' + lv + '</b><div class="bar"><i style="width:' + Math.round(((bk.xp || 0) - base) / (next - base) * 100) + '%"></i></div><span class="lsub xpline">' + ico("xp") + fmt((bk.xp || 0) - base) + " / " + fmt(next - base) + " XP to level " + (lv + 1) + "</span></div></div>" +
+      '<button class="pack looksbtn" data-looks>🎨 Table looks · felts, card backs, seat frames</button>' +
       '<div class="daily"><div class="days">' + dots + '</div>' + (got ? '<p class="fine">Day ' + streak + ' bonus collected. Come back tomorrow to keep your streak.</p>' :
         '<button class="pack" data-daily>' + ico("gift") + "Spin the daily wheel · day " + streak + " bonus +" + fmt(amt) + "</button>") + "</div>" +
       '<h2 style="margin-top:12px">' + ico("missions") + 'Today\'s missions</h2><ul class="missions">' + ms + "</ul>" +
@@ -2414,7 +2480,7 @@ function renderLobby() {
   // cashier
   const b = ctx.bank;
   const onTables = b ? chipsOnTables(ctx.me) : 0;
-  const net = b ? b.balance + onTables - b.received : 0;
+  const net = b ? netOf(ctx.me, b) : 0;
   $("cashier").innerHTML = "<h2>" + ico("chest") + "Cashier</h2>" + (!b ? '<p class="empty-note">' + (ctx.me ? "Opening your bank…" : "Sign in to get a bank of free chips.") + "</p>" :
     '<div class="balance">' + fmt(b.balance) + '</div><div class="lsub">chips in your bank</div>' +
     '<div class="stat"><div><b>' + fmt(onTables) + '</b><span>On tables</span></div><div><b>' + fmt(b.received) + '</b><span>Free chips received</span></div>' +
