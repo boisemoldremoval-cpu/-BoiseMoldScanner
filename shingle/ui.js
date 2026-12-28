@@ -3,6 +3,7 @@ import { CAREERS, CARDS, HEROES, MENTOR, PLACES, GOALS, CHECKED } from './data.j
 import * as S from './sim.js';
 import { createTown, SPOTS, HOUSES } from './town.js';
 import { play } from './mini.js';
+import { loadPack, url } from './assets.js';
 import * as snd from './sound.js';
 const { sfx } = snd, $ = q => document.querySelector(q), money = S.money, wait = ms => new Promise(r => setTimeout(r, ms));
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -10,7 +11,7 @@ const P = { phone: 'M7 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4c0 2-2 3-4 3C10 21 4
 const ico = (n, c = 'currentColor') => { const line = ['x', 'gear'].includes(n); return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}" fill="${line ? 'none' : c}" stroke="${line ? 'currentColor' : n === 'paper' || n === 'book' ? '#ffffffcc' : c}" stroke-width="${line ? 3.4 : 1.4}" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
 const HUES = { state: '#7a5cff', bank: '#e29a0c', insure: '#2f7de1', ads: '#f26b3a', supply: '#1f9d62', hq: '#d8372e' };
 const star = f => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.1.9-5.200 5 1.300 7.100L12 17.900l-6.300 3.500L7 14.300l-5.200-5 7.100-.9Z" fill="${f ? '#ffc53d' : '#8a86a866'}"/></svg>`;
-const face = c => `assets/face/${c}.webp`;
+const face = c => url(`assets/face/${c}.webp`);
 
 let s = null, town = null, busy = false, ck = null;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -56,7 +57,7 @@ function title() {
   on('#new', pickCareer); on('#cont', () => { s = old; begin(false); });
 }
 function pickCareer() {
-  open(`<div class="start"><div class="top"><h2>What will you build?</h2></div>${CAREERS.map(c => `<button class="career" data-c="${c.id}" style="--c:color-mix(in srgb,${c.hue},#1c1638 32%)"><img src="assets/face/car-${c.car}.webp" alt=""><div><h3>${c.name}</h3><p>${c.pitch}</p><small>${c.level}. You start with ${money(c.cash)}</small></div></button>`).join('')}</div>`, { tall: true, lock: true });
+  open(`<div class="start"><div class="top"><h2>What will you build?</h2></div>${CAREERS.map(c => `<button class="career" data-c="${c.id}" style="--c:color-mix(in srgb,${c.hue},#1c1638 32%)"><img src="${face('car-' + c.car)}" alt=""><div><h3>${c.name}</h3><p>${c.pitch}</p><small>${c.level}. You start with ${money(c.cash)}</small></div></button>`).join('')}</div>`, { tall: true, lock: true });
   on('.career', b => setup(b.dataset.c));
 }
 const IDEAS = { remodel: ['Level Best', 'Square Deal Builds', 'Second Coat'], mold: ['Spore Losers', 'Dry Humor', 'Clear Air Co.'], clean: ['Dust Bunnies', 'Mop Stars', 'Good Riddance'], lawn: ['Lawn Order', 'Grass Act', 'Mow Money'], food: ['Lettuce Eat', 'Rolling Scones', 'Wrap Battle'], web: ['Pixel Perfect', 'Site Unseen', 'Tab Hoarders'] };
@@ -177,7 +178,7 @@ function finish(R) {
 // ---------- go ----------
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('on') && !$('#sheet').dataset.lock) close(); });
 async function boot(hot) {
-  try { town = await createTown($('#town'), { hero: 'female-f', car: 'truck', name: 'Hang Your Shingle', hue: '#f26b3a', onProgress: p => $('.load i').style.transform = `scaleX(${p})`, onTap: (t, k) => { if (busy || !s || $('#sheet').classList.contains('on')) return; if (t === 'place') { sfx('tap'); visit(k); } else { const L = s.leads.find(l => l.house === k), J = s.jobs.find(j => j.house === k); if (L) quote(L); else if (J) jobs(); } } }); }
+  try { await loadPack(p => $('.load i').style.transform = `scaleX(${p * .85})`); town = await createTown($('#town'), { hero: 'female-f', car: 'truck', name: 'Hang Your Shingle', hue: '#f26b3a', onProgress: p => $('.load i').style.transform = `scaleX(${.85 + p * .15})`, onTap: (t, k) => { if (busy || !s || $('#sheet').classList.contains('on')) return; if (t === 'place') { sfx('tap'); visit(k); } else { const L = s.leads.find(l => l.house === k), J = s.jobs.find(j => j.house === k); if (L) quote(L); else if (J) jobs(); } } }); }
   catch (e) { console.error(e); $('#boot p').textContent = 'The 3D town couldn’t open. Check your connection and reload, or try another browser.'; return; }
   town.setLevel(0); town.season(5); town.onTick(moveTags); $('#boot').classList.add('off'); setTimeout(() => $('#boot').remove(), 500);
   if (hot?.s && !hot.s.over) { s = hot.s; begin(false); } else title();

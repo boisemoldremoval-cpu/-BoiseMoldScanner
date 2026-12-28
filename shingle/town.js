@@ -3,6 +3,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as cloneRig } from './vendor/SkeletonUtils.js';
+import { bytes, url } from './assets.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), rand = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 const CHAR = .62, CAR = .3, ROADS = [-7, 0, 7];
@@ -33,11 +34,11 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
 
   // ---- models: one shared material per pack ----
   const packs = {}, cache = {}, loader = new GLTFLoader(), tex = new THREE.TextureLoader();
-  for (const p of ['chars', 'cars', 'sub', 'com', 'road']) { const t = tex.load(`assets/${p}/colormap.png`); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; packs[p] = new THREE.MeshLambertMaterial({ map: t }); }
-  for (const v of ['a', 'b', 'c']) { const t = tex.load(`assets/sub/variation-${v}.png`); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; packs['sub' + v] = new THREE.MeshLambertMaterial({ map: t }); }
+  for (const p of ['chars', 'cars', 'sub', 'com', 'road']) { const t = tex.load(url(`assets/${p}/colormap.png`)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; packs[p] = new THREE.MeshLambertMaterial({ map: t }); }
+  for (const v of ['a', 'b', 'c']) { const t = tex.load(url(`assets/sub/variation-${v}.png`)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; packs['sub' + v] = new THREE.MeshLambertMaterial({ map: t }); }
   const need = new Set(['chars/character-worker', 'chars/' + 'character-' + hero, 'cars/' + car, 'cars/sedan', 'cars/taxi', 'cars/suv', 'cars/garbage-truck', 'cars/box', 'cars/cone', 'sub/tree-large', 'sub/tree-small', 'sub/planter', 'sub/fence-low', 'road/road-straight', 'road/road-crossroad', 'road/road-crossing', 'road/light-curved', 'road/construction-barrier', 'road/dumpster', 'com/building-skyscraper-a', 'com/building-skyscraper-c', 'com/building-j', 'com/building-k', 'com/building-l', ...HQ, ...Object.values(SPOTS).map(s => s.m), ...HOUSES.map(h => h.m)]);
   ['female-a', 'female-d', 'male-b', 'male-e', 'female-e', 'robot', 'male-d'].forEach(c => need.add('chars/character-' + c));
-  let got = 0; const load = async k => { if (cache[k]) return cache[k]; const g = await loader.loadAsync(`assets/${k}.glb`), mat = packs[k.split('/')[0]]; g.scene.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = o.receiveShadow = true; o.frustumCulled = !o.isSkinnedMesh; } }); return cache[k] = g; };
+  let got = 0; const load = async k => { if (cache[k]) return cache[k]; const g = await loader.parseAsync(bytes(`assets/${k}.glb`), ''), mat = packs[k.split('/')[0]]; g.scene.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = o.receiveShadow = true; o.frustumCulled = !o.isSkinnedMesh; } }); return cache[k] = g; };
   await Promise.all([...need].map(k => load(k).then(() => onProgress?.(++got / need.size))));
   const make = k => { const o = cloneRig(cache[k].scene); return o; };
 

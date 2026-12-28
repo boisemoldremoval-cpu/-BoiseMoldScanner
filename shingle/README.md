@@ -12,6 +12,7 @@ A 3D browser game that teaches people how to start a company. Pick one of six ca
 | `ui.js`, `style.css` | Screens and game flow |
 | `mini.js` | The four mini-games |
 | `sound.js` | Sound effects and the generated tune |
+| `assets/`, `assets.json`, `assets.js` | The art and sounds, the one-file bundle the game loads, and its loader. Rebuild with `node tools/pack.mjs` |
 | `tools/test.mjs` | Plays 5,400 full years with bots to check balance: `node tools/test.mjs` |
 
 Lessons use Idaho as the example state and were looked up in December 2026. Recheck them before relying on them: the source pages were read through search results, not opened directly.

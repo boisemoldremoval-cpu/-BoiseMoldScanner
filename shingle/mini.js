@@ -1,6 +1,7 @@
 // Four quick mini-games. play() resolves to a score from 0 to 1.
 import { SKIN } from './data.js';
 import { sfx } from './sound.js';
+import { url } from './assets.js';
 export const G = { // small drawings used inside the games, 48x48
   drip: '<path d="M24 5c9 12 13 18 13 25a13 13 0 0 1-26 0C11 23 15 17 24 5Z" fill="#2f9be1"/><path d="M17 30a7 7 0 0 0 7 7" stroke="#bfe6ff" stroke-width="3" fill="none" stroke-linecap="round"/>',
   pipe: '<path d="M6 17h20a7 7 0 0 1 7 7v18" stroke="#8a86a8" stroke-width="12" fill="none"/><path d="M6 14h20a10 10 0 0 1 10 10v18" stroke="#c3c0da" stroke-width="3" fill="none"/><path d="M4 9h7v16H4zM25 36h16v7H25z" fill="#5c587c"/>',
@@ -50,9 +51,9 @@ export function play(kind, career, host, { easy = false, look } = {}) {
       onFrame = e => { if (e > nextAt && e < limit - 1) { show(); nextAt = e + .62 - e * .018; } }; score = () => (hits - bad * .7) / Math.max(1, total) * 1.06;
     }
     function order() {
-      limit = easy ? 24 : 20; const food = career === 'food', items = food ? ['burger', 'fries', 'taco', 'soda', 'pizza', 'salad'] : ['w0', 'w1', 'w2', 'w3', 'w4', 'w5'], art = i => food ? `<img src="assets/food/${i}.png" alt="${i}">` : pic(i), N = 5; let k = 0, right = 0, want = [], miss = false; const top = el(arena, 'want'), pad = el(arena, 'pad');
+      limit = easy ? 24 : 20; const food = career === 'food', items = food ? ['burger', 'fries', 'taco', 'soda', 'pizza', 'salad'] : ['w0', 'w1', 'w2', 'w3', 'w4', 'w5'], art = i => food ? `<img src="${url(`assets/food/${i}.png`)}" alt="${i}">` : pic(i), N = 5; let k = 0, right = 0, want = [], miss = false; const top = el(arena, 'want'), pad = el(arena, 'pad');
       const faces = ['female-a', 'male-b', 'female-e', 'robot', 'male-a', 'alien', 'female-d', 'knight'].sort(() => Math.random() - .5);
-      const next = () => { miss = false; want = [...items].sort(() => Math.random() - .5).slice(0, 2 + (k > 1)).map(i => ({ i, ok: false })); top.innerHTML = `<img class="who" src="assets/face/${faces[k]}.webp" alt=""><div class="bub">${want.map(w => `<span>${art(w.i)}</span>`).join('')}</div>`; };
+      const next = () => { miss = false; want = [...items].sort(() => Math.random() - .5).slice(0, 2 + (k > 1)).map(i => ({ i, ok: false })); top.innerHTML = `<img class="who" src="${url(`assets/face/${faces[k]}.webp`)}" alt=""><div class="bub">${want.map(w => `<span>${art(w.i)}</span>`).join('')}</div>`; };
       items.forEach(i => { const x = document.createElement('button'); x.innerHTML = art(i); x.setAttribute('aria-label', i); x.onpointerdown = () => { if (done || k >= N) return; const j = want.findIndex(w => w.i === i && !w.ok); if (j < 0) { miss = true; sfx('bad'); x.className = 'no'; setTimeout(() => x.className = '', 250); return; } want[j].ok = true; top.querySelectorAll('.bub span')[j].className = 'ok'; sfx('pop'); if (want.every(w => w.ok)) { right += miss ? .55 : 1; k++; sfx('coin'); if (k >= N) end(right / N); else setTimeout(next, 260); } }; pad.append(x); });
       next(); score = () => right / N;
     }

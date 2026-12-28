@@ -1,7 +1,8 @@
 // Short effects from Kenney's Interface Sounds, plus a soft tune made on the spot.
+import { bytes } from './assets.js';
 const names = ['tap', 'good', 'win', 'bad', 'open', 'close', 'thud', 'pop', 'ring', 'coin', 'tick', 'switch'], buf = {}; let ctx = null, out = null, timer = 0; export let on = true;
 try { on = localStorage.getItem('shingle.sound') !== 'off'; } catch {}
-async function start() { if (ctx || !on) return; ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = .7; out.connect(ctx.destination); names.forEach(async n => { try { buf[n] = await ctx.decodeAudioData(await (await fetch(`assets/snd/${n}.mp3`)).arrayBuffer()); } catch {} }); music(); }
+async function start() { if (ctx || !on) return; ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = .7; out.connect(ctx.destination); names.forEach(async n => { try { buf[n] = await ctx.decodeAudioData(bytes(`assets/snd/${n}.mp3`)); } catch {} }); music(); }
 for (const e of ['pointerup', 'keydown']) addEventListener(e, () => { start(); if (ctx?.state === 'suspended' && on) ctx.resume(); }, true);
 document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : on && ctx.resume(); });
 export function sfx(n, v = 1) { if (!on || !ctx || !buf[n]) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[n]; g.gain.value = v; s.connect(g).connect(out); s.start(); }
