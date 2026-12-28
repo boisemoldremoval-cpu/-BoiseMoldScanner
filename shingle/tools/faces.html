@@ -1,0 +1,5 @@
+<canvas id=c width=320 height=320></canvas><script type=module>
+import * as T from '../vendor/three.module.min.js';import {GLTFLoader} from '../vendor/GLTFLoader.js';
+const r=new T.WebGLRenderer({canvas:c,alpha:true,antialias:true,preserveDrawingBuffer:true});const L=new GLTFLoader();const t=await new T.TextureLoader().loadAsync('../assets/chars/colormap.png');t.flipY=false;t.colorSpace='srgb';const w=await L.loadAsync('../assets/chars/character-worker.glb');
+window.shot=async(n,wide)=>{const s=new T.Scene();s.add(new T.HemisphereLight('#fff','#b7a9d6',2.3));const d=new T.DirectionalLight('#fff1d6',2.3);d.position.set(-2,3,3);s.add(d);const g=await L.loadAsync('../assets/chars/character-'+n+'.glb');g.scene.traverse(o=>{if(o.isMesh)o.material=new T.MeshLambertMaterial({map:t})});s.add(g.scene);const m=new T.AnimationMixer(g.scene);m.clipAction(w.animations.find(a=>a.name==='idle')).play();m.update(.3);const k=new T.PerspectiveCamera(24,1,.1,20);k.position.set(.55,.72,wide?2.35:1.75);k.lookAt(0,wide?.4:.52,0);r.render(s,k);return c.toDataURL('image/webp',.88)}
+window.ready=1</script>

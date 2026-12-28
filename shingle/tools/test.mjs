@@ -1,0 +1,18 @@
+// Plays whole years with simple bots: a careful owner should usually make it, a careless one usually shouldn't.
+import { CAREERS, EVENTS, CARDS } from '../data.js'; import * as S from '../sim.js';
+for (const e of EVENTS) for (const o of e.o) for (const c of [o.fx, ...(o.odds || []).map(x => x[2])]) if (c?.card && !CARDS[c.card]) throw Error('missing card ' + c.card);
+function play(id, seed, kind) { const smart = kind === 'careful', avg = kind === 'average';
+  const s = S.newGame({ career: id, name: 'T', hero: 'worker', owner: 'x', seed });
+  if (smart) { S.act(s, 'llc'); S.act(s, 'ein'); S.act(s, 'bank'); S.act(s, 'gl'); s.reqs.forEach(r => S.act(s, r)); S.act(s, 'tax', .22); S.act(s, 'profile'); } else { S.act(s, 'sole'); S.act(s, 'profile'); if (avg) { S.act(s, 'gl'); S.act(s, 'bank'); s.reqs.forEach(r => S.act(s, r)); } }
+  while (!s.over) {
+    const ev = S.rollEvent(s); if (ev) S.choose(s, ev, smart ? 0 : Math.floor(S.rnd(s) * ev.o.length));
+    if (avg && s.week % 6 === 3 && s.cash > 800) S.act(s, 'flyers'); if (smart) { if (s.week === 2) S.act(s, 'flyers'); if (s.week === 4 && s.cash > 1500) S.act(s, 'site'); if (s.week % 5 === 0 && s.days > 2) S.act(s, 'network'); if (s.leads.length < 1 && s.cash > 1500) S.act(s, 'flyers'); if (!s.flags.tools && s.cash > 5000) S.act(s, 'tools'); if (s.week === 47) S.act(s, 'annual'); }
+    for (const L of [...s.leads]) if (s.jobs.reduce((a, j) => a + j.left, 0) < 9) { const p = L.sub ? L.fair : L.fair * (smart ? 1.02 : .88 + S.rnd(s) * .3); S.quote(s, L.id, Math.round(p), smart ? .3 : 0, smart || (avg && S.rnd(s) < .6)); }
+    for (const J of [...s.jobs].sort((a, b) => a.due - b.due)) if (s.days > 0) S.workJob(s, J.id, smart ? .6 + S.rnd(s) * .4 : (avg ? .4 : .25) + S.rnd(s) * .55);
+    S.endWeek(s); S.checkGoals(s);
+    if (![s.cash, s.rep, s.days, s.taxJar].every(Number.isFinite) || s.days < 0) throw Error('bad state ' + JSON.stringify(s).slice(0, 300));
+  } return s;
+}
+let bad = 0; // targets: careful 80%+, average 30-90%, careless under 50%
+for (const c of CAREERS) { const row = [c.id.padEnd(8)]; for (const kind of ['careful', 'average', 'careless']) { const N = 300, r = []; for (let i = 0; i < N; i++) r.push(play(c.id, i * 7919 + 1, kind)); const live = r.filter(s => s.over === 'year'), up = r.map(s => S.grade(s).up).sort((a, b) => a - b); const L = live.length / N; if (kind === 'careful' ? L < .8 : kind === 'average' ? L < .3 || L > .9 : L > .5) bad++; row.push(`${kind} survive ${(L * 100).toFixed(0)}% median ${up[N >> 1] | 0} jobs ${(r.reduce((a, s) => a + s.done, 0) / N).toFixed(0)} rep ${(r.reduce((a, s) => a + s.rep, 0) / N).toFixed(1)} |`); } console.log(row.join(' ')); }
+console.log(bad ? bad + ' balance targets missed' : 'balance ok'); process.exitCode = bad ? 1 : 0;

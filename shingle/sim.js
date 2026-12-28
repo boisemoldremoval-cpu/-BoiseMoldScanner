@@ -1,0 +1,215 @@
+// Pure game rules. No drawing in here, so tools/test.mjs can play whole years quickly.
+import { CAREERS, EVENTS, FOLKS, ASKS, GOALS } from './data.js';
+
+export const YEAR = 52, TAX_WEEKS = { 15: 'April', 24: 'June', 37: 'September' }, TAX = .22, DRAW = 500;
+export const career = s => CAREERS.find(c => c.id === s.career);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const money = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+
+export function rnd(s) { // seeded, so a saved game stays the same game
+  s.seed = (s.seed + 0x6D2B79F5) | 0; let t = s.seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
+
+export function newGame({ career: id, name, hero, owner, seed = (Math.random() * 1e9) | 0 }) {
+  const c = CAREERS.find(x => x.id === id);
+  const s = { v: 1, seed, career: id, name, hero, owner, reqs: c.reqs, week: 1, days: 5, cash: c.cash, start: c.cash, rep: 2.2, done: 0, lost: 0, won: 0, best: 0, crew: 0,
+    structure: null, flags: {}, taxRate: 0, taxJar: 0, qProfit: 0, taxOwed: 0, loan: 0, ads: 0, flyers: 0, network: 0, leads: [], jobs: [], owed: 0, invoices: [], cards: [], seen: {}, goals: [], log: [],
+    rev: 0, cost: 0, fines: 0, drawTotal: 0, red: 0, nextId: 1, hist: [c.cash], over: null };
+  addLead(s, { job: 0 }); addLead(s, { job: 1 });
+  return s;
+}
+
+export const month = s => Math.min(11, Math.floor((Math.min(s.week, 52) - 1) / 52 * 12));
+export const maxDays = s => 5 + s.crew * 4;
+export const learn = (s, id) => { if (id && !s.cards.includes(id)) { s.cards.push(id); return true; } return false; };
+export const owedTotal = s => s.invoices.reduce((a, i) => a + i.amt, 0);
+const sync = s => { s.owed = owedTotal(s); };
+
+function spend(s, n, biz = true) { s.cash -= n; if (biz) { s.cost += n; s.qProfit -= n; } }
+export function earn(s, n) { // returns the part that went into the tax jar
+  s.cash += n; s.rev += n; s.qProfit += n;
+  const j = Math.round(n * s.taxRate); s.cash -= j; s.taxJar += j; return j;
+}
+
+export function addLead(s, { job, sub, vip } = {}) {
+  const c = career(s); let j;
+  if (sub) { const [n, m, d, p, g] = c.sub; j = { n, m, d, fair: p, g, sub: true }; }
+  else {
+    const open = c.jobs.map((x, i) => [x, i]).filter(([x]) => s.rep >= x[5]);
+    const w = open.map(([, i]) => i < 3 ? 3 : 2.1); let r = rnd(s) * w.reduce((a, b) => a + b, 0), k = 0;
+    while ((r -= w[k]) > 0 && k < w.length - 1) k++;
+    const [n, m, d, p, g] = c.jobs[job ?? open[k][1]]; j = { n, m, d, fair: p, g };
+  }
+  const v = .9 + rnd(s) * .25, free = FOLKS.filter(x => ![...s.leads, ...s.jobs].some(l => l.who === x[0])), f = pick(s, free.length ? free : FOLKS);
+  const used = new Set([...s.leads, ...s.jobs].map(x => x.house)); let h = Math.floor(rnd(s) * 18), t = 0;
+  while (used.has(h) && t++ < 18) h = (h + 1) % 18;
+  const L = { id: s.nextId++, ...j, m: Math.round(j.m * v / 5) * 5, fair: Math.round(j.fair * v / 10) * 10, who: f[0], name: f[1], ask: pick(s, ASKS), house: h, ttl: 2, mood: .92 + rnd(s) * .2 };
+  if (sub) { L.who = 'male-e'; L.name = 'Finch Builders'; L.ask = 'My price, my schedule. I pay 30 days after you finish.'; }
+  s.leads.push(L); return L;
+}
+
+export function leadRate(s) {
+  const c = career(s), F = s.flags;
+  let r = .95 + (F.profile ? .4 : 0) + (F.site ? .25 : 0) + (F.signs ? .12 : 0) + (s.network > 0 ? .3 : 0) + Math.min(.15, s.done * .02);
+  let season = 1; if (c.seasonal) season = [.6, .7, 1, 1.2, 1.25, 1.2, 1.15, 1.1, 1.05, 1, .7, .55][month(s)];
+  return (r * c.lead * (.72 + s.rep / 5 * .28) + (s.flyers > 0 ? .6 : 0)) * season * .9 + s.ads / c.cpl;
+}
+
+// ---------- quoting ----------
+export function chance(s, L, price, dep, paper) {
+  if (L.sub) return 1;
+  const top = 1.1 + (s.rep - 3) * .09;
+  let p = 1 / (1 + Math.exp((price / L.fair / L.mood - top) * 8.5));
+  if (dep >= .5) p *= .9; if (paper) p *= 1.03; if (s.flags.gl) p *= 1.04;
+  return clamp(p, .02, .96);
+}
+export const needsReg = (s, price) => s.reqs.includes('register') && price >= 2000 && !s.flags.register;
+
+export function quote(s, id, price, dep, paper) {
+  const i = s.leads.findIndex(l => l.id === id), L = s.leads[i]; if (!L) return null;
+  s.leads.splice(i, 1);
+  if (L.sub && !s.flags.gl) return { won: false, why: 'coi', L };
+  if (needsReg(s, price) && rnd(s) < .4) { s.lost++; return { won: false, why: 'reg', L }; }
+  if (rnd(s) > chance(s, L, price, dep, paper)) { s.lost++; return { won: false, why: price > L.fair * 1.12 ? 'price' : 'rick', L }; }
+  if (needsReg(s, price)) s.bigUnreg = true;
+  const d = s.flags.tools && L.d > 2 ? L.d - 1 : L.d;
+  const J = { ...L, price, dep, paper, left: d, d, q: null, started: false, due: s.week + 4 };
+  s.jobs.push(J); s.won++; s.best = Math.max(s.best, price);
+  const up = Math.round(price * dep); if (up) earn(s, up);
+  return { won: true, L: J, up };
+}
+
+// ---------- work ----------
+export function startJob(s, J) { if (J.started) return 0; J.started = true; spend(s, J.m); return J.m; }
+export function workJob(s, id, score) { // score 0..1 from the mini-game, or null for a plain day of work
+  const J = s.jobs.find(j => j.id === id); if (!J || s.days < 1) return null;
+  const mats = startJob(s, J); const n = Math.min(s.days, J.left); J.left -= n; s.days -= n;
+  if (score != null) J.q = J.q == null ? score : (J.q + score) / 2;
+  if (J.left > 0) return { J, n, mats, finished: false };
+  s.jobs = s.jobs.filter(j => j !== J); s.done++;
+  const q = J.q ?? .7, stars = q > .85 ? 5 : q > .62 ? 4 : q > .4 ? 3 : 2;
+  const late = s.week > J.due ? 1 : 0, given = Math.max(1, stars - late);
+  const w = s.done < 4 ? .28 : .13; const was = s.rep; s.rep = clamp(s.rep + (given - s.rep) * w, 1, 5);
+  let bal = J.price - Math.round(J.price * J.dep), note = '', paid = 0, jar = 0, dispute = 0;
+  if (!J.paper && !J.sub && rnd(s) < .16) { dispute = Math.min(bal, Math.round(J.price * .35)); bal -= dispute; learn(s, 'contract'); }
+  if (J.sub) { s.invoices.push({ who: J.name, amt: bal, wk: 4 + Math.floor(rnd(s) * 2) }); note = 'net30'; learn(s, 'sub'); }
+  else if (rnd(s) < (s.flags.soft ? .1 : .24)) { s.invoices.push({ who: J.name, amt: bal, wk: 1 + Math.floor(rnd(s) * 3) }); note = 'late'; learn(s, 'cashflow'); }
+  else { paid = bal; jar = earn(s, bal); }
+  if (given === 5 && rnd(s) < .35) { addLead(s); note += ' referral'; }
+  sync(s);
+  return { J, n, mats, finished: true, stars: given, late, paid, jar, bal, dispute, note, profit: J.price - dispute - J.m, repUp: s.rep - was };
+}
+
+// ---------- errands ----------
+export const glWeekly = s => career(s).gl / 4.33;
+export function act(s, id, v) {
+  const F = s.flags, day = () => { if (s.days < 1) return false; s.days--; return true; };
+  switch (id) {
+    case 'sole': s.structure = 'sole'; learn(s, 'structure'); return 'You’re a sole proprietor. No filing needed. Just remember, it’s all on you.';
+    case 'llc': spend(s, 100); s.structure = 'llc'; learn(s, 'structure'); return `${s.name} is now an LLC. File the free annual report before the year ends.`;
+    case 'ein': F.ein = true; learn(s, 'ein'); return 'Here’s your EIN. It cost nothing, as it should.';
+    case 'register': spend(s, 120); F.register = true; learn(s, 'register'); return 'You’re a registered contractor. Jobs of $2,000 and up are open to you.';
+    case 'food': spend(s, 200); if (!day()) s.days = 0; F.food = true; learn(s, 'food'); return 'You passed the inspection. The license is on the wall and the seller’s permit was free.';
+    case 'annual': F.annual = true; learn(s, 'annual'); return 'Annual report filed. It took five minutes and cost $0.';
+    case 'bank': F.bank = true; return 'Your business account is open. Your groceries and your payroll can stop sharing a wallet.';
+    case 'tax': s.taxRate = v; if (v) learn(s, 'taxes'); return v ? `The bank will move ${Math.round(v * 100)}% of every payment into your tax jar.` : 'Nothing is being set aside. Bold.';
+    case 'loan': s.cash += 5000; s.loan = 5520; return '$5,000 is in your account. You’ll pay back $53 a week for two years.';
+    case 'payloan': { const n = Math.min(s.loan, Math.max(0, s.cash)); s.cash -= n; s.loan -= n; return `You paid ${money(n)} on the loan.`; }
+    case 'gl': F.gl = true; learn(s, 'gl'); return 'You’re covered. The agent emails your certificate of insurance.';
+    case 'nogl': F.gl = false; if (F.register) { F.register = false; return 'Policy canceled. Your contractor registration went with it.'; } return 'Policy canceled. Drive carefully.';
+    case 'comp': F.comp = true; learn(s, 'comp'); return 'Workers’ comp is active. Your crew is covered.';
+    case 'profile': if (!day()) return null; F.profile = true; return 'Your free business profile is live. People can find you now.';
+    case 'site': spend(s, 400); F.site = true; return 'Your website is up, and it even works on phones.';
+    case 'signs': spend(s, 120); F.signs = true; return 'Yard signs ordered. Every job now advertises the next one.';
+    case 'flyers': if (!day()) return null; spend(s, 60); s.flyers = 3; return 'You put 300 flyers on 300 doors. One dog had notes.';
+    case 'network': if (!day()) return null; spend(s, 25); s.network = 5; return 'Breakfast with the local business group. Your pocket is full of cards.';
+    case 'askrev': if (!day()) return null; F.askWeek = s.week; s.rep = clamp(s.rep + .12, 1, 5); learn(s, 'reviews'); return 'You asked past customers for honest reviews. Several said yes.';
+    case 'ads': s.ads = v; learn(s, 'ads'); return v ? `Ads are running at ${money(v)} a week.` : 'Ads are off.';
+    case 'tools': spend(s, 1200); F.tools = true; return 'Better tools! Mini-games are easier, and longer jobs take a day less.';
+    case 'soft': F.soft = true; return 'Invoices now go out the minute a job is done, and fewer people pay late.';
+    case 'hire': s.crew++; s.days += 4; learn(s, 'hire'); return 'You hired a helper! That’s four more work days a week, and one more person counting on you.';
+    case 'fire': s.crew = Math.max(0, s.crew - 1); s.days = Math.min(s.days, maxDays(s)); return 'You had the hard talk. It never feels good.';
+  }
+  return null;
+}
+export const ACT_CASH = { llc: 100, register: 120, food: 200, site: 400, signs: 120, flyers: 60, network: 25, tools: 1200 };
+
+// ---------- events ----------
+export function applyFx(s, fx, out) {
+  if (!fx) return;
+  if (fx.cash > 0) { earn(s, fx.cash); out.cash += fx.cash; } else if (fx.cash) { spend(s, -fx.cash); out.cash += fx.cash; if (fx.cash <= -300) s.fines -= fx.cash; }
+  if (fx.rep) { s.rep = clamp(s.rep + fx.rep, 1, 5); out.rep += fx.rep; }
+  if (fx.days) { const n = Math.max(-s.days, fx.days); s.days += n; out.days += n; }
+  if (fx.flag) s.flags[fx.flag] = true;
+  if (fx.card && learn(s, fx.card)) out.cards.push(fx.card);
+  for (let i = 0; i < (fx.lead || 0); i++) { addLead(s); out.leads++; }
+  for (let i = 0; i < (fx.sub || 0); i++) { addLead(s, { sub: true }); out.leads++; }
+  if (fx.insured) { const pay = s.flags.gl ? 500 : fx.insured; spend(s, pay); s.fines += pay; out.cash -= pay; out.note = s.flags.gl ? `Your insurance pays the rest. You pay the ${money(500)} deductible.` : `You have no insurance, so all ${money(pay)} is on you.`; }
+  if (fx.collect && s.invoices.length) { const i = s.invoices.shift(); earn(s, i.amt); out.cash += i.amt; }
+  if (fx.slow && s.invoices.length) s.invoices[0].wk += fx.slow;
+  if (fx.invoice) s.invoices.push({ who: 'Dr. Lin', amt: fx.invoice[0], wk: fx.invoice[1] });
+  sync(s);
+}
+export function choose(s, ev, i) {
+  const o = ev.o[i], out = { cash: 0, rep: 0, days: 0, leads: 0, cards: [], note: '', text: o.r || '' };
+  applyFx(s, o.fx, out);
+  if (o.odds) { let r = rnd(s), k = 0; while (k < o.odds.length - 1 && (r -= o.odds[k][0]) > 0) k++; out.text = o.odds[k][1]; applyFx(s, o.odds[k][2], out); }
+  return out;
+}
+export function rollEvent(s) {
+  if (s.week < 2) return null;
+  const urgent = EVENTS.filter(e => ['inspector', 'nofood', 'nocomp'].includes(e.id));
+  const ok = e => e.need(s) && (s.seen[e.id] == null || (e.once === false && s.week - s.seen[e.id] >= e.gap));
+  let e = urgent.find(x => ok(x) && rnd(s) < .35);
+  if (!e) { if (rnd(s) > .5) return null; const pool = EVENTS.filter(x => ok(x) && !urgent.includes(x)); if (!pool.length) return null;
+    let r = rnd(s) * pool.reduce((a, x) => a + x.w, 0); for (e of pool) if ((r -= e.w) <= 0) break; }
+  s.seen[e.id] = s.week; if (e.id === 'inspector') s.bigUnreg = false; return e;
+}
+
+// ---------- end of week ----------
+export function weeklyBills(s) {
+  const c = career(s), b = [['Take-home pay for you', DRAW, false], ['Phone, fuel and rent', Math.round(c.bills / 4.33), true]];
+  if (s.flags.gl) b.push(['Liability insurance', Math.round(glWeekly(s)), true]);
+  if (s.crew) b.push([s.crew > 1 ? `${s.crew} helpers, with payroll tax` : 'Helper, with payroll tax', 790 * s.crew, true]);
+  if (s.flags.comp) b.push(['Workers’ comp', 28 * Math.max(1, s.crew), true]);
+  if (s.ads) b.push(['Search ads', s.ads, true]);
+  if (s.flags.soft) b.push(['Invoicing app', 9, true]);
+  if (s.loan > 0) b.push(['Loan payment', Math.min(53, s.loan), false]);
+  if (s.taxOwed > 0) b.push(['IRS payment plan', Math.min(60, s.taxOwed), false]);
+  return b;
+}
+export function endWeek(s) {
+  const R = { week: s.week, bills: weeklyBills(s), paid: [], expired: 0, tax: null, news: [], before: s.cash };
+  for (const [n, a, biz] of R.bills) { spend(s, a, biz); if (n === 'Take-home pay for you') s.drawTotal += a; if (n === 'Loan payment') s.loan -= a; if (n === 'IRS payment plan') s.taxOwed -= a; }
+  s.invoices.forEach(i => i.wk--); for (const i of s.invoices.filter(i => i.wk <= 0)) { earn(s, i.amt); R.paid.push([i.who, i.amt]); } s.invoices = s.invoices.filter(i => i.wk > 0);
+  s.leads.forEach(l => l.ttl--); R.expired = s.leads.filter(l => l.ttl <= 0).length; s.leads = s.leads.filter(l => l.ttl > 0);
+  for (const j of s.jobs) if (s.week === j.due) R.news.push(`${j.name} is tired of waiting for “${j.n}.” Finish it soon or lose a star.`);
+  if (TAX_WEEKS[s.week]) R.tax = payTax(s, TAX_WEEKS[s.week]);
+  if (s.flyers) s.flyers--; if (s.network) s.network--;
+  if (s.cash < 0 && s.flags.gl && s.cash < -800) { s.flags.gl = false; const reg = s.flags.register; s.flags.register = false; R.news.push(reg ? 'Your insurance payment bounced. The policy lapsed, and your contractor registration went with it.' : 'Your insurance payment bounced, and the policy lapsed.'); }
+  if (s.week === 46 && s.structure === 'llc' && !s.flags.annual) R.news.push('A notice from the state: your annual report is due soon. It’s free. File it at the State Office.');
+  if (s.week === 14) R.news.push('Tax day is next week. Check your tax jar in the books.');
+  s.week++; s.days = maxDays(s);
+  if (s.week <= YEAR) { let n = 0, L = leadRate(s), p = Math.exp(-L), k = 0, r = rnd(s), c = p; while (r > c && k < 7) { k++; p *= L / k; c += p; } n = k; while (n-- > 0 && s.leads.length < 7) addLead(s); if (s.flags.gl && s.done > 1 && rnd(s) < .09) addLead(s, { sub: true }); }
+  s.hist.push(s.cash); s.red = s.cash < 0 ? s.red + 1 : 0; sync(s);
+  if (s.cash < -3000 || s.red >= 4) s.over = 'broke';
+  else if (s.week > YEAR) { R.final = payTax(s, 'January'); if (s.structure === 'llc' && !s.flags.annual) { R.dissolved = true; } s.over = 'year'; }
+  R.after = s.cash; return R;
+}
+export function payTax(s, when) {
+  const due = Math.max(0, Math.round(s.qProfit * TAX)), jar = Math.min(due, s.taxJar); s.taxJar -= jar; let rest = due - jar, plan = 0;
+  const can = Math.max(0, Math.min(rest, s.cash - 200)); s.cash -= can; rest -= can;
+  if (rest > 0) { plan = Math.round(rest * 1.05); s.taxOwed += plan; }
+  const profit = s.qProfit; s.qProfit = 0; learn(s, 'taxes'); learn(s, 'draw'); s.taxPaid = (s.taxPaid || 0) + due - rest;
+  return { when, due, jar, can, plan, profit };
+}
+export function checkGoals(s) { const got = []; for (const g of GOALS) if (!s.goals.includes(g.id) && !(g.skip && g.skip(s)) && g.ok(s)) { s.goals.push(g.id); got.push(g); } return got; }
+export const goal = s => GOALS.find(g => !s.goals.includes(g.id) && !(g.skip && g.skip(s)));
+export function grade(s) {
+  const net = s.cash + s.taxJar + owedTotal(s) - s.loan - s.taxOwed, up = net - s.start;
+  const pts = (up > 0 ? 2 : 0) + (up > 12000 ? 1 : 0) + (up > 35000 ? 1 : 0) + (s.rep >= 3.8 ? 1 : 0) + (s.rep >= 4.4 ? 1 : 0) + (s.cards.length >= 14 ? 1 : 0) + (s.flags.gl ? 1 : 0);
+  return { net, up, g: s.over === 'broke' ? 'Closed' : pts >= 7 ? 'A' : pts >= 5 ? 'B' : pts >= 3 ? 'C' : 'D' };
+}
