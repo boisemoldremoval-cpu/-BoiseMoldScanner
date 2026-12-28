@@ -41,6 +41,8 @@ The first-person weapon models (`model_guns.json`) are converted from Quaternius
 
 The KS-7 rifle is a detailed M4A1-pattern model with its own colour, normal, roughness and metal maps ("M4A1 Assault Rifle", [OpenGameArt](https://opengameart.org/content/m4a1-assault-rifle), from 3dmodelscc0.com, CC0 / public domain), fitted with the game's holographic sight and weapon light (`gun_m4_*.webp`).
 
-The realistic soldiers are built from the [MakeHuman](https://github.com/makehumancommunity/makehuman) base body, skeleton, skin weights and shape targets, which are CC0 (public domain). Each soldier's body and face shape, pose, clothing layers, skin, eye, balaclava and fabric-fold textures and ambient occlusion were generated from them for the game (`model_human.json`, `human_*.webp`). Options › "People" switches back to the classic figures.
+The enemy soldiers in Enhanced mode are from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatar library (MIT licence, notice in `assets/LICENSE-Rocketbox.md`): eight military men and women with scanned-quality faces, uniforms, plate carriers and helmets. For the game they're posed for its animations, real-world insignia and name tapes are removed, and their camouflage is recoloured per mission (`model_soldiers.json`, `rb_*.webp`; converter in `tools/soldiers`).
+
+The earlier MakeHuman soldiers (still used as a fallback) are built from the [MakeHuman](https://github.com/makehumancommunity/makehuman) base body, skeleton, skin weights and shape targets, which are CC0 (public domain). Each soldier's body and face shape, pose, clothing layers, skin, eye, balaclava and fabric-fold textures and ambient occlusion were generated from them for the game (`model_human.json`, `human_*.webp`). Options › "People" switches back to the classic figures.
 
 The fonts in the app icon and trailer title cards are Oswald (SIL Open Font License) and Special Elite (Apache 2.0), from Google Fonts.

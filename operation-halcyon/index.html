@@ -831,7 +831,7 @@ const lam = (color, map, o) => {
 // =====================================================================
 //  Uploaded artwork: assets/<name>.webp. Anything missing keeps the built-in look.
 // =====================================================================
-const ASSET_LIST = ["gun_m4_c", "gun_m4_n", "gun_m4_orm", "human_face", "human_face_n", "human_eye", "human_mask", "human_cloth_n", "human_cloth_ao", "char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
+const ASSET_LIST = ["rb_f01_body_c", "rb_f01_body_n", "rb_f01_body_r", "rb_f01_equipment_c", "rb_f01_equipment_n", "rb_f01_equipment_r", "rb_f01_head_c", "rb_f01_head_n", "rb_f01_head_r", "rb_f01_helmet_c", "rb_f01_helmet_n", "rb_f01_helmet_r", "rb_f02_body_c", "rb_f02_body_n", "rb_f02_body_r", "rb_f02_equipment_c", "rb_f02_equipment_n", "rb_f02_equipment_r", "rb_f02_head_c", "rb_f02_head_n", "rb_f02_head_r", "rb_f02_helmet_c", "rb_f02_helmet_n", "rb_f02_helmet_r", "rb_m01_body_c", "rb_m01_body_n", "rb_m01_body_r", "rb_m01_combat_knife_c", "rb_m01_combat_knife_n", "rb_m01_combat_knife_r", "rb_m01_equipment_c", "rb_m01_equipment_n", "rb_m01_equipment_r", "rb_m01_head_c", "rb_m01_head_n", "rb_m01_head_r", "rb_m01_helmet_c", "rb_m01_helmet_n", "rb_m01_helmet_r", "rb_m02_body_c", "rb_m02_body_n", "rb_m02_body_r", "rb_m02_head_c", "rb_m02_head_n", "rb_m02_head_r", "rb_m03_body_c", "rb_m03_body_n", "rb_m03_body_r", "rb_m03_equipment_c", "rb_m03_equipment_n", "rb_m03_equipment_r", "rb_m03_head_c", "rb_m03_head_n", "rb_m03_head_r", "rb_m03_helmet_c", "rb_m03_helmet_n", "rb_m03_helmet_r", "rb_m03_pistol_c", "rb_m03_pistol_n", "rb_m03_pistol_r", "rb_m04_body_c", "rb_m04_body_n", "rb_m04_body_r", "rb_m04_equipment_c", "rb_m04_equipment_n", "rb_m04_equipment_r", "rb_m04_head_c", "rb_m04_head_n", "rb_m04_head_r", "rb_m04_helmet_c", "rb_m04_helmet_n", "rb_m04_helmet_r", "rb_m05_body_c", "rb_m05_body_n", "rb_m05_body_r", "rb_m05_head_c", "rb_m05_head_n", "rb_m05_head_r", "rb_m06_body_c", "rb_m06_body_n", "rb_m06_body_r", "rb_m06_head_c", "rb_m06_head_n", "rb_m06_head_r", "gun_m4_c", "gun_m4_n", "gun_m4_orm", "human_face", "human_face_n", "human_eye", "human_mask", "human_cloth_n", "human_cloth_ao", "char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
 const ART = { img: {}, tex: {}, env: {}, models: {}, ready: false, loading: null };
 const artOn = () => save.opts.art !== false;
 function loadArt() {
@@ -848,6 +848,9 @@ function loadArt() {
   }), new Promise(res => {   // realistic soldiers (MakeHuman CC0 body)
     const url = (window.__ART && __ART.model_human) || 'assets/model_human.json';
     fetch(url).then(r => r.json()).then(j => { ART.human = j; res(); }, () => res());
+  }), new Promise(res => {   // scanned-quality soldiers (Microsoft Rocketbox, MIT)
+    const url = (window.__ART && __ART.model_soldiers) || 'assets/model_soldiers.json';
+    fetch(url).then(r => r.json()).then(j => { ART.soldiers = j; res(); }, () => res());
   })]).concat(['barrel'].map(n => new Promise(res => {   // Poly Haven 3D props (CC0), self-contained glTF
     if (!THREE.GLTFLoader) return res();
     const url = (window.__ART && __ART['model_' + n]) || ('assets/model_' + n + '.gltf');
@@ -1504,7 +1507,8 @@ const BUILD = {   // [height min, max], [weight min, max] (-1 lean .. +1 heavy)
   guard: [[.93, 1.08], [-.8, .9]], trooper: [[.98, 1.1], [.1, 1]], scientist: [[.9, 1.03], [-.7, .8]], ally: [[.98, 1], [-.35, -.35]], boss: [[1.07, 1.07], [.75, .75]] };
 function individualise(a) {
   const R = BUILD[a.kind] || BUILD.guard, slim = a.rig.slim;
-  const h = rand(R[0][0], R[0][1]) * (slim ? .95 : 1), w = rand(R[1][0], R[1][1]) - (slim ? .25 : 0);
+  const scanned = a.rig.humanVariant && a.rig.humanVariant.startsWith('rb_');
+  const h = scanned ? rand(.98, 1.02) : rand(R[0][0], R[0][1]) * (slim ? .95 : 1), w = scanned ? 0 : rand(R[1][0], R[1][1]) - (slim ? .25 : 0);
   a.build = { h, w };
   // height scales the whole figure; weight widens it on top of that
   a.group.scale.set(h * (1 + .05 * w), h, h * (1 + .07 * w));
@@ -1526,7 +1530,7 @@ function individualise(a) {
   const kit = [], gear = lam(a.kind === 'trooper' ? 0x1d2024 : a.kind === 'guard' ? 0x3b4426 : 0x2a2a2a, null, { rough: .85 });
   const add = (geo, mat, par, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); par.add(m); m.userData.zone = 'body'; m.userData.actor = a; a.meshes.push(m); kit.push(m); return m; };
   const sh = (key, w2, h2, d2) => sculpt(key, w2, h2, d2, { n: 3, seg: [3, 3, 3], lo: [2, 2, 2] });
-  if (a.kind === 'guard' || a.kind === 'trooper') {
+  if ((a.kind === 'guard' || a.kind === 'trooper') && !scanned) {
     if (Math.random() < .5) add(sh('pack', .26, .3, .12), gear, P.upper, 0, .28, -.15);                                  // backpack
     if (Math.random() < .55) { const r = add(sh('radio', .05, .09, .035), lam(0x151515), P.upper, -.13, .44, .09); add(new THREE.CylinderGeometry(.004, .004, .14, 4), lam(0x111111), r, 0, .1, 0); } // shoulder radio + aerial
     const pouches = Math.floor(rand(0, 4)); for (let i = 0; i < pouches; i++) add(sh('pouch', .06, .07, .045), gear, a.group, (i - (pouches - 1) / 2) * .09, .9, .12);  // belt pouches
@@ -2928,7 +2932,73 @@ function humVariant(st, v) {
   return names[((seed % names.length) + names.length) % names.length];
 }
 // swap a built military rig's visuals for a realistic person
+// ---------- Scanned-quality soldiers: Microsoft Rocketbox avatars (MIT), reposed and folded onto the game's joints ----------
+// Each comes with its own helmet or cap, vest and pouches; the uniform camouflage is recoloured per mission in the shader.
+const RB = { geo: {}, mats: {} };
+function rbGeo(id) {
+  if (RB.geo[id]) return RB.geo[id];
+  const S = ART.soldiers[id], p16 = humDec(S.pos, Int16Array), pos = new Float32Array(p16.length); for (let i = 0; i < pos.length; i++) pos[i] = p16[i] / S.q;
+  const n8 = humDec(S.nrm, Int8Array), nrm = new Float32Array(n8.length); for (let i = 0; i < nrm.length; i++) nrm[i] = n8[i] / 127;
+  const u16 = humDec(S.uv, Uint16Array), uv = new Float32Array(u16.length); for (let i = 0; i < uv.length; i++) uv[i] = u16[i] / 65535;
+  const w8 = humDec(S.skinWeight, Uint8Array), sw = new Float32Array(w8.length); for (let i = 0; i < sw.length; i++) sw[i] = w8[i] / 255;
+  const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(humDec(S.index, S.big ? Uint32Array : Uint16Array), 1));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(humDec(S.skinIndex, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  for (const [st, c, m] of S.groups) g.addGroup(st, c, m);
+  return RB.geo[id] = g;
+}
+function rbMat(id, part, MP) {
+  const camo = part === 'body' || part === 'helmet' || part === 'equipment', k = id + part + (camo ? MP.key : ''); if (RB.mats[k]) return RB.mats[k];
+  const T = n => humTexture('rb_' + id + '_' + part + '_' + n, n === 'c');
+  const m = new THREE.MeshStandardMaterial({ map: T('c'), normalMap: T('n'), roughnessMap: T('r'), roughness: 1, metalness: 0, skinning: true });
+  if (part === 'head') { m.normalScale.set(.8, .8);   // the film grade warms and saturates: pull skin back toward neutral so it stays skin-coloured
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { float L = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); diffuseColor.rgb = mix(vec3(L), diffuseColor.rgb, .8) * vec3(1.22, 1.24, 1.3); }`); };
+    m.customProgramCacheKey = () => 'rbskin'; }
+  m.userData.rim = 1;
+  if (camo) {   // recolour the grey-green digital pattern into this side's palette; skin, tan boots and saturated items stay
+    const cs = MP.cols.map(c => new THREE.Color(c)).sort((a, b) => a.getHSL({}).l - b.getHSL({}).l);
+    const pal = [cs[0], cs[1], cs[3], cs[4]].map(c => c.clone().convertSRGBToLinear());
+    m.onBeforeCompile = sh => { sh.uniforms.rbPal = { value: pal };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rbPal[4];')
+        .replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 texelColor = mapTexelToLinear(texture2D(map, vUv));
+  { vec3 t = texelColor.rgb; float L = dot(t, vec3(.2126, .7152, .0722)), mx = max(t.r, max(t.g, t.b)), mn = min(t.r, min(t.g, t.b));
+    float sat = (mx - mn) / max(mx, 1e-4), x = clamp((sqrt(L) - .18) / .55, 0., 1.);
+    vec3 c = x < .34 ? mix(rbPal[0], rbPal[1], x / .34) : x < .67 ? mix(rbPal[1], rbPal[2], (x - .34) / .33) : mix(rbPal[2], rbPal[3], (x - .67) / .33);
+    float cl = max(dot(c, vec3(.2126, .7152, .0722)), 1e-4);
+    vec3 o = c / cl * mix(L, cl, .55);
+    vec3 keep = mix(vec3(L), t, .8) * 1.12;   // skin, tan boots: pulled back from the film grade's warmth like the faces
+    texelColor.rgb = mix(keep, o, 1. - smoothstep(.16, .3, sat)); }
+  diffuseColor *= texelColor;
+#endif`); };
+    m.customProgramCacheKey = () => 'rbcamo';
+  }
+  return RB.mats[k] = m;
+}
+function rbPick(st, v) {   // special troops are always in helmet and plate carrier; guards can be anyone
+  const all = Object.keys(ART.soldiers), ids = st.id === 'trooper' ? all.filter(k => ART.soldiers[k].mats.includes('helmet')) : all, seed = (st.id === 'trooper' ? 7 : 0) + (v | 0) * 3 + (G.mission ? [...String(G.mission.id || G.mission.name || '')].reduce((h, c) => h + c.charCodeAt(0), 0) : 0);
+  return ids[((seed % ids.length) + ids.length) % ids.length];
+}
+function rbSoldier(rig, st, v, MP, bodyMeshes) {
+  const id = rbPick(st, v), S = ART.soldiers[id], J = S.joints, P = rig.parts, g = rig.group;
+  // the rig's joints move to this person's joints (in group space), so animations bend in the right places and hit shapes follow the body
+  g.updateMatrixWorld(true); const gi = new THREE.Matrix4().copy(g.matrixWorld);
+  const place = (o, w) => { o.parent.updateMatrixWorld(true); const p = new THREE.Vector3(...w).applyMatrix4(gi); o.position.copy(o.parent.worldToLocal(p)); o.updateMatrixWorld(true); };
+  for (const k of ['legL', 'legR', 'shinL', 'shinR', 'armL', 'armR', 'foreL', 'foreR']) place(P[k], J[k]);
+  if (P.head) place(P.head, J.head);
+  rig.wristY = (J.wristL[1] - J.foreL[1] + J.wristR[1] - J.foreR[1]) / 2;
+  // everything built so far is now only the (invisible) hit shapes: block body, kit, helmet; the scanned soldier wears his own
+  const keep = new Set(); g.traverse(o => { if (o.isMesh) o.visible = false; });
+  if (rig.hat) { rig.hat.parent.remove(rig.hat); rig.meshes = rig.meshes.filter(m => m.userData.zone !== 'hat'); rig.hat = null; }
+  const mesh = new THREE.SkinnedMesh(rbGeo(id), S.mats.map(pn => rbMat(id, pn, MP))); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
+  g.add(mesh); g.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(S.bones.map(n => n === 'root' ? g : P[n])), mesh.matrixWorld);
+  rig.human = mesh; rig.humanVariant = 'rb_' + id;
+  return mesh;
+}
 function humanize(rig, st, v, MP, bodyMeshes) {
+  if (ART.soldiers && Object.keys(ART.soldiers).length && save.opts.people !== 'mh') return rbSoldier(rig, st, v, MP, bodyMeshes);
   const vn = humVariant(st, v), VA = ART.human.variants[vn], J = VA.joints, P = rig.parts, g = rig.group;
   // move the rig's joints to where this person's joints are, so every animation bends at the right place
   const set = (o, w, parentW) => o.position.set(w[0] - parentW[0], w[1] - parentW[1], w[2] - parentW[2]);
