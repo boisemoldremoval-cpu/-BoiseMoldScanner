@@ -722,6 +722,16 @@ body.at-table .lower{display:none}
 .dealer{z-index:4}
 .begtag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#2f6b3e;color:#e9fbe9;font:600 11px/1.5 var(--f-ui);letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
 .invite .invlink{width:100%;box-sizing:border-box;margin:6px 0 4px;padding:12px;border-radius:10px;border:1px solid var(--brass-lo);background:#0f0b09;color:var(--ink);font:15px/1.3 var(--f-ui);letter-spacing:.02em}
+/* emoji reactions: pop up over the seat, bob, float away */
+.emo{position:absolute;left:50%;bottom:calc(100% + 2px);z-index:7;font-size:38px;line-height:1;pointer-events:none;filter:drop-shadow(0 4px 6px #000a);
+  animation:emoPop 2.6s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes emoPop{0%{transform:translate(-50%,20px) scale(.2);opacity:0}12%{transform:translate(-50%,-6px) scale(1.35);opacity:1}22%{transform:translate(-50%,0) scale(1)}
+  35%{transform:translate(-50%,-4px) rotate(-10deg)}48%{transform:translate(-50%,0) rotate(8deg)}60%{transform:translate(-50%,-2px) rotate(0)}80%{transform:translate(-50%,-14px);opacity:1}100%{transform:translate(-50%,-46px) scale(.9);opacity:0}}
+.seat.toprow .emo{bottom:auto;top:calc(100% + 2px)}
+@media (prefers-reduced-motion:reduce){.emo{animation:emoFade 2.6s both}@keyframes emoFade{0%,85%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translateX(-50%)}}}
+.emorow{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.emob{flex:0 0 auto;width:44px;height:44px;border-radius:12px;border:1px solid #3a2e24;background:#0f0b09;font-size:23px;line-height:1;cursor:pointer;transition:transform .12s}
+.emob:active{transform:scale(1.18)}
 /* hand replay */
 .replay .rp-top{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 6px;font-family:var(--f-ui);letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:#bfb4a2}
 .replay .rp-ph{color:var(--win)}.replay .rp-pot b{color:var(--ink);font-size:15px}
