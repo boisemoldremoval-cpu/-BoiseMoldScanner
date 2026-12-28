@@ -162,8 +162,8 @@ const DO = {
     ["Remember a tuna surprise casserole?", async () => { await say("judge", "Entry 14! I skipped it. It was beige, and it blinked at me."); await say(h, "You skipped it? You have no idea what you started."); await say("judge", "Bring me a fresh sample, properly garnished, and I may reconsider."); }],
     ["Nice hat. Is that a salad?", async () => { await say("judge", "It is a hat, a salad AND a retirement plan."); }],
     ["Bye, Your Honor.", async () => say("judge", "Chew with purpose, child.")]]),
-  "use flake judge": async (h, s) => { lose("flake"); set("jflake"); await say("judge", "Crunch. Hmm! Aged. Vengeful. Notes of tuna and world domination!"); if (s.f.jflower) return win(h); await say("judge", "But it's NAKED! Where is the garnish? Something floral! Something dangerous!"); },
-  "use flower judge": async (h, s) => { lose("flower"); set("jflower"); await say("judge", "A blossom that stings the tongue! THAT is a garnish!"); if (s.f.jflake) return win(h); await say("judge", "But a garnish needs a dish, dear. Bring me something with a grudge."); },
+  "use flake judge": async (h, s) => { lose("flake"); set("jflake"); await say("judge", "Crunch. Hmm! Aged. Vengeful. Notes of tuna and world domination!"); if (s.f.jflower) return plated(h, s); await say("judge", "But it's NAKED! Where is the garnish? Something floral! Something dangerous!"); },
+  "use flower judge": async (h, s) => { lose("flower"); set("jflower"); await say("judge", "A blossom that stings the tongue! THAT is a garnish!"); if (s.f.jflake) return plated(h, s); await say("judge", "But a garnish needs a dish, dear. Bring me something with a grudge."); },
   "look table": async (h, s) => say(h, "Jell-O with a hot dog in it. A cheese ball that looks like my uncle. It's a strong year."),
   "take table": async (h, s) => say(h, "I made half of this. I know better."),
   // ---------- 1885
@@ -180,11 +180,11 @@ const DO = {
     if (s.f.penGiven) return choose([
       ["Let's change Rule 7.", () => ruleMenu(h)],
       ...(s.f.autograph ? [] : [["Can I have your autograph?", async () => { set("autograph"); give(h, "autograph"); await say("colonel", "At last, recognition! There. “To Bob.”"); await say(h, "I'm Dewey."); await say("colonel", "And now you're holding Bob's autograph. Funny old world."); }]]),
-      ["What's wrong with your goose?", async () => { await say("colonel", s.f.goose ? "Gerald has forgiven me! One polite honk and he came right upstairs." : "Gerald? He sits in the cellar and won't forgive me. I never once honked back."); }],
+      ...askSafe(s), ["What's wrong with your goose?", async () => { await say("colonel", s.f.goose ? "Gerald has forgiven me! One polite honk and he came right upstairs." : "Gerald? He sits in the cellar and won't forgive me. I never once honked back."); }],
       ["Carry on, Colonel.", async () => say("colonel", "I shall! I don't know how to stop!")]]);
     return choose([
       ["What are you writing?", async () => { await say("colonel", "The House Rules! They shall be obeyed for four hundred years, or until lunch."); await say("colonel", "But I despise Rule 7. I'd change it, only my quill is dry and my goose is no longer speaking to me."); await say(h, "So you need something new to write with."); }],
-      ["I'm a wizard.", async () => { await say("colonel", "Splendid! We have a wizard discount. It's nothing."); await say(h, "I'll take it."); }],
+      ...askSafe(s), ["I'm a wizard.", async () => { await say("colonel", "Splendid! We have a wizard discount. It's nothing."); await say(h, "I'll take it."); }],
       ["Is that moose outside yours?", async () => { await say("colonel", "Kevin belongs to no man. He stands on that one spot because he is LONELY."); await say("colonel", "Find him a lady moose and he'd follow her anywhere. Sadly, they're all in Canada."); }],
       ["Farewell, tiny general.", async () => say("colonel", "I'm a full-sized colonel!")]]); },
   "use pen colonel": async (h) => { lose("pen"); set("penGiven"); await say("colonel", "A quill with no feather? It CLICKS? By my mustache!"); await say(h, "It's from the future. Or the office supply store. Same thing."); await say("colonel", "Now I can rewrite Rule 7! Wizard, what should it say?"); return ruleMenu(h); },
@@ -301,7 +301,7 @@ const DO = {
   "talk docent": (h, s) => choose([
     ["Tell me about humans.", async () => { await say("docent", "HUMANS WERE SOFT AND FULL OF SOUP. THEY WORSHIPPED SMALL GLOWING RECTANGLES."); await say(h, "Okay, that's accurate."); }],
     ...(s.f.sock ? [] : [["Can I have that red sock?", async () => { await say("docent", "ONLY IN TRADE. OUR FOUNDER COLLECTION LACKS A GENUINE COLONEL SNOREMOOSE AUTOGRAPH."); await say(h, "I know a guy who knows a guy. In 1885."); }]]),
-    ["What happened to DOCENT-4?", async () => { await say("docent", "DOCENT-4 ASKED TOO MANY QUESTIONS."); await say(h, "Oh."); await say("docent", "HE IS A GAME SHOW HOST NOW. HE IS VERY HAPPY."); }],
+    ...askLast(s), ["What happened to DOCENT-4?", async () => { await say("docent", "DOCENT-4 ASKED TOO MANY QUESTIONS."); await say(h, "Oh."); await say("docent", "HE IS A GAME SHOW HOST NOW. HE IS VERY HAPPY."); }],
     ["Goodbye, robot.", async () => say("docent", "EXIT THROUGH THE GIFT SHOP. THE GIFT SHOP IS ALSO MOLD.")]]),
   "use autograph docent": async (h, s) => { lose("autograph"); set("sock"); await say("docent", "“TO BOB.” MY DESIGNATION IS B-0-B. IS THIS... FOR ME?"); await say(h, "...Yes. Yes, it is."); give(h, "sock"); await say("docent", "TAKE THE SOCK. I MUST GO LEAK COOLANT FROM MY EYES."); },
   "use autograph sock": (h, s) => DO["use autograph docent"](h, s),
