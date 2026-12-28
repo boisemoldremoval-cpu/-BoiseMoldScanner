@@ -7932,9 +7932,9 @@ function hazardTex() {
 THEMES.dam.spriteLight = 1; THEMES.lab.spriteLight = .93; THEMES.bunker.spriteLight = .8;
 THEMES.dam.lampI = 1; THEMES.lab.lampI = .9; THEMES.bunker.lampI = 1.35;
 THEMES.dam.lamp = 0xffe2b8; THEMES.lab.lamp = 0xe2fff0; THEMES.bunker.lamp = 0xffc78a;
-THEMES.dam.grade = { tint: [.93, 1, 1.09], sat: 1.04, con: 1.07 };
-THEMES.lab.grade = { tint: [.94, 1.06, .95], sat: .88, con: 1.1 };
-THEMES.bunker.grade = { tint: [1.12, .98, .84], sat: 1.12, con: 1.16 };
+THEMES.dam.grade = { tint: [.97, 1, 1.04], sat: 1.04, con: 1.05, exp: 1.0 };
+THEMES.lab.grade = { tint: [.98, 1.01, .99], sat: .96, con: 1.05, exp: .95 };
+THEMES.bunker.grade = { tint: [1.02, 1, .95], sat: 1.0, con: 1.05, exp: 1.12 };
 const SURF = { // Enhanced-mode surface response per texture
   concreteDam: { rough: .9, bump: .1 }, metal: { metal: .4, rough: .5, bump: .12 }, ground: { rough: .95, bump: .12 }, labTile: { rough: .35, bump: .08 }, tile: { rough: .3, bump: .06 },
   ceilPanel: { rough: .8, bump: .08 }, bunker: { metal: .3, rough: .55, bump: .12 }, brick: { rough: .95, bump: .3 }, grate: { metal: .45, rough: .5, bump: .3 }, ceilDark: { metal: .3, rough: .7, bump: .1 },
@@ -8081,7 +8081,7 @@ function resize() {
   if (HQ) {
     const pr = [1, Math.min(devicePixelRatio, 1.25), Math.min(devicePixelRatio, 1.6)][qualityLevel()];
     renderer.setPixelRatio(pr); renderer.setSize(w, h, false); canvas.classList.add('smooth');
-    if (POST.composer) { POST.composer.setPixelRatio(pr); POST.composer.setSize(w, h); if (POST.fxaa) POST.fxaa.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); }
+    if (POST.composer) { POST.composer.setPixelRatio(pr); POST.composer.setSize(w, h); if (POST.fxaa) POST.fxaa.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); if (POST.grade) POST.grade.uniforms.texel.value.set(1 / (w * pr), 1 / (h * pr)); }
   } else if (save.opts.pixel) { const ih = 240; renderer.setPixelRatio(1); renderer.setSize(Math.round(ih * asp), ih, false); canvas.classList.remove('smooth'); }
   else { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(w, h, false); canvas.classList.add('smooth'); }
   camera.aspect = asp; camera.updateProjectionMatrix(); vCam.aspect = asp; vCam.updateProjectionMatrix();
@@ -9827,7 +9827,7 @@ if (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window) setupTo
 // =====================================================================
 //  3D first-person weapons: Quaternius "Ultimate Gun Pack" models (CC0) held in modelled hands
 // =====================================================================
-const GUNCOL = { Black: [0x161719, .2, .5], Metal: [0x34363a, .85, .5], LightMetal: [0x55595e, .9, .46], DarkMetal: [0x222325, .8, .4], Grey: [0x2e3134, .6, .48], Wood: [0x4f493e, 0, .8], DarkWood: [0x3d3830, 0, .82] };
+const GUNCOL = { Black: [0x161719, .2, .5], Metal: [0x34363a, .85, .5], LightMetal: [0x55595e, .9, .46], DarkMetal: [0x222325, .8, .4], Grey: [0x2e3134, .6, .48], Wood: [0x262624, 0, .72], DarkWood: [0x1e1e1d, 0, .75] };
 const GUNCOL_OVR = { krait: { LightMetal: [0x8c9096, .6, .32], Metal: [0x6c7076, .6, .36] } };
 const FP_SKIN = 0x8d6352, FP_GLOVE = 0x2f2c28, FP_KNUCKLE = 0x1d1c1a, FP_CUFF = 0x26241f;
 const fpCamo = () => { const t = camoTex('camo_player', MILP.player.cols); return HQ ? addDetail(new THREE.MeshStandardMaterial({ map: t, roughness: .95, metalness: 0, side: THREE.DoubleSide }), 'fabric') : new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }); };
@@ -10135,7 +10135,7 @@ function milHelmet(hat, mk, MP, v) {
 // face covering: balaclava over the lower face
 function milMask(head, mk, MP) {
   const m = milMat(MP.mask, 'fabric', .951); m.side = THREE.DoubleSide;
-  const sk = mk(new THREE.CylinderGeometry(.112, .1, .12, HQ ? 18 : 10, 1, true, -1.95, 3.9), m, head, 0, -.058, -.004, 'head'); sk.scale.z = 1.08;
+  const sk = mk(new THREE.CylinderGeometry(.114, .102, .125, HQ ? 22 : 12, 1, true, -1.95, 3.9), m, head, 0, -.056, -.006, 'head'); sk.scale.z = 1.3;
 }
 function milGear(rig, mk, MP, B, v) {
   const P = rig.parts, gm = milMat(MP.gear, 'fabric', .9), dk = milMat(0x1a1b1c, 'polymer', .75);
@@ -10481,11 +10481,25 @@ function drawHUD() {
 // =====================================================================
 const POST = { composer: null };
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, tint: { value: new V3(1, 1, 1) }, sat: { value: 1 }, con: { value: 1 }, vig: { value: .55 }, grain: { value: .03 }, time: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, tint: { value: new V3(1, 1, 1) }, sat: { value: 1 }, con: { value: 1 }, vig: { value: .55 }, grain: { value: .03 }, time: { value: 0 },
+    film: { value: 0 }, expo: { value: 1 }, texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, sharp: { value: .35 }, ca: { value: .0016 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 tint; uniform float sat, con, vig, grain, time; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 tint; uniform float sat, con, vig, grain, time, film, expo, sharp, ca; uniform vec2 texel; varying vec2 vUv;
+    vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
     void main(){
+      vec2 d0 = vUv - .5; float r2 = dot(d0, d0);
       vec3 c = texture2D(tDiffuse, vUv).rgb;
+      // lens: faint colour fringing towards the edges of the frame
+      c.r = texture2D(tDiffuse, vUv - d0 * ca * r2 * 4.).r; c.b = texture2D(tDiffuse, vUv + d0 * ca * r2 * 4.).b;
+      // sharpen to offset the anti-aliasing blur
+      vec3 nb = texture2D(tDiffuse, vUv + vec2(texel.x, 0.)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.)).rgb + texture2D(tDiffuse, vUv + vec2(0., texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0., texel.y)).rgb;
+      c = max(c + (c - nb * .25) * sharp, 0.);
+      // film response: highlights roll off instead of clipping (needs the floating-point buffer)
+      if (film > .5) {   // per-channel curve for natural highlight roll-off, blended with a hue-keeping curve so coloured lamps stay coloured
+        float W = aces(vec3(.74 * 2.2)).r; vec3 tA = aces(c * expo * .74) / W * .97;
+        float L = max(dot(c, vec3(.2126, .7152, .0722)), 1e-4), Lt = aces(vec3(L * expo * .74)).r / W * .97;
+        c = mix(tA, clamp(c * (Lt / L), 0., 1.), .5);
+      }
       float l = dot(c, vec3(.299, .587, .114));
       c = mix(vec3(l), c, sat);
       c = (c - .5) * con + .5;
@@ -10507,7 +10521,9 @@ function disposePost() {
 function setupPost() {
   disposePost();
   if (!HQ || !THREE.EffectComposer || !THREE.RenderPass || !THREE.ShaderPass) return;
-  const w = innerWidth, h = innerHeight, c = POST.composer = new THREE.EffectComposer(renderer);
+  const w = innerWidth, h = innerHeight, fl = renderer.capabilities.isWebGL2 && !!renderer.extensions.get('EXT_color_buffer_float');
+  const c = POST.composer = fl ? new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })) : new THREE.EffectComposer(renderer);
+  POST.float = fl;
   POST.render = new THREE.RenderPass(scene, camera); c.addPass(POST.render);
   POST.ssao = null;
   if (THREE.SSAOPass && THREE.SimplexNoise && THREE.SSAOShader) {
@@ -10519,7 +10535,7 @@ function setupPost() {
   POST.vm = new THREE.RenderPass(vScene, vCam); POST.vm.clear = false; POST.vm.clearDepth = true; c.addPass(POST.vm);
   POST.bloom = THREE.UnrealBloomPass ? new THREE.UnrealBloomPass(new THREE.Vector2(w, h), .55, .45, .86) : null; if (POST.bloom) c.addPass(POST.bloom);
   POST.grade = new THREE.ShaderPass(GradeShader); c.addPass(POST.grade);
-  const gr = G.theme.grade; POST.grade.uniforms.tint.value.set(...gr.tint); POST.grade.uniforms.sat.value = gr.sat; POST.grade.uniforms.con.value = gr.con;
+  const gr = G.theme.grade; POST.grade.uniforms.tint.value.set(...gr.tint); POST.grade.uniforms.sat.value = gr.sat; POST.grade.uniforms.con.value = gr.con; POST.grade.uniforms.film.value = fl ? 1 : 0; POST.grade.uniforms.expo.value = gr.exp || 1;
   POST.fxaa = THREE.FXAAShader ? new THREE.ShaderPass(THREE.FXAAShader) : null; if (POST.fxaa) c.addPass(POST.fxaa);
   applyQuality();
 }
@@ -10703,7 +10719,7 @@ function startMission(mi, diff) {
   HQ = save.opts.gfx === 'enhanced';
   if (VM_HQ !== HQ) { Object.values(VM).forEach(v => vScene.remove(v)); for (const k in VM) delete VM[k]; vmCur = null; VM_HQ = HQ; }
   (G.vfx || []).forEach(f => vScene.remove(f.sp || f.mesh)); G.vfx = [];
-  vAmb.intensity = HQ ? .35 : .72; vSun.intensity = HQ ? 1.0 : .7; vHemi.intensity = HQ ? .45 : 0;
+  { const lk = clamp((THEMES[MISSIONS[mi].theme].amb || .78) / .78, .6, 1); vAmb.intensity = (HQ ? .35 : .72) * lk; vSun.intensity = (HQ ? 1.0 : .7) * lk; vHemi.intensity = (HQ ? .45 : 0) * lk; }
   G.stats = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, kills: 0, civ: 0, hats: 0 };
   G.alarm = { on: false, t: 0, beep: 0, spawnT: 0, spawned: 0 };
   buildLevel(G.mission);
