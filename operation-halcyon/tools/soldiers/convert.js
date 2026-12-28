@@ -13,7 +13,7 @@ const P = path.join(__dirname, '../tools/package'); const fbx = fs.readFileSync(
     THREE.TextureLoader.prototype.load = function () { return new THREE.Texture(); };
     const root = new THREE.FBXLoader().parse(u.buffer, ''); root.updateMatrixWorld(true);
     let mesh = null; root.traverse(o => { if (o.isSkinnedMesh && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o; });
-    const sk = mesh.skeleton, B = {}; sk.bones.forEach(x => B[x.name] = x);
+    const sk = mesh.skeleton, B = {}; root.traverse(x => { if (x.isBone || /^Bip01/.test(x.name)) B[x.name] = B[x.name] || x; }); sk.bones.forEach(x => B[x.name] = x);
     const wp = x => new V3().setFromMatrixPosition(x.matrixWorld);
     const wq = x => { const q = new Q(); x.matrixWorld.decompose(new V3(), q, new V3()); return q; };
     // rotate a bone by a world-space rotation about its own head
@@ -70,6 +70,23 @@ const P = path.join(__dirname, '../tools/package'); const fbx = fs.readFileSync(
       ord.forEach((k, j) => { SI[i * 4 + j] = k; const x = j < 3 ? Math.round(w[k] / tot * 255) : 255 - q; SW[i * 4 + j] = Math.max(0, x); q += x; });
       if (w[headIdx] > .95) for (let c = 0; c < 3; c++) { hmin[c] = Math.min(hmin[c], P[i * 3 + c]); hmax[c] = Math.max(hmax[c], P[i * 3 + c]); }
     }
+    // full body skeleton for motion capture: 23 bones; fingers fold into the hand, face bones into the head
+    const BODY = ['Bip01', 'Bip01_Pelvis', 'Bip01_Spine', 'Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Neck', 'Bip01_Head'];
+    for (const sd of ['L', 'R']) for (const n of ['Clavicle', 'UpperArm', 'Forearm', 'Hand', 'Thigh', 'Calf', 'Foot', 'Toe0']) BODY.push(`Bip01_${sd}_${n}`);
+    const bodyOf = bn => { for (let p = bn; p; p = p.parent) { const k = BODY.indexOf(p.name); if (k >= 0) return k; } return 1; };
+    const bmap = sk.bones.map(bodyOf);
+    const SI2 = new Uint8Array(N * 4), SW2b = new Uint8Array(N * 4);
+    for (let i = 0; i < N; i++) {
+      const w = new Float32Array(BODY.length); for (let k = 0; k < 4; k++) w[bmap[si.array[i * 4 + k]]] += sw.array[i * 4 + k];
+      const ord = [...w.keys()].sort((a2, c) => w[c] - w[a2]).slice(0, 4); const tot = ord.reduce((s2, k) => s2 + w[k], 0) || 1; let q2 = 0;
+      ord.forEach((k, j) => { SI2[i * 4 + j] = k; const x = j < 3 ? Math.round(w[k] / tot * 255) : 255 - q2; SW2b[i * 4 + j] = Math.max(0, x); q2 += x; });
+    }
+    const miss = BODY.filter(n => !B[n]); if (miss.length) console.log('missing bones', miss.join(','));
+    const skel = { names: BODY, parent: BODY.map(n => BODY.indexOf(B[n].parent.name)), pos: [], quat: [] };
+    for (const n of BODY) { const bn = B[n];
+      if (n === 'Bip01') { const p = wp(bn), q = wq(bn); skel.pos.push([p.x * S, (p.y - minY) * S, p.z * S].map(v => +v.toFixed(5))); skel.quat.push(q.toArray().map(v => +v.toFixed(6))); }
+      else { skel.pos.push(bn.position.toArray().map(v => +(v * S).toFixed(5))); skel.quat.push(bn.quaternion.toArray().map(v => +v.toFixed(6))); } }
+    const ws = new V3(); B.Bip01_Spine.matrixWorld.decompose(new V3(), new Q(), ws); skel.scaleCheck = ws.toArray().map(v => +v.toFixed(3));
     const joints = { legL: J('Bip01_R_Thigh'), legR: J('Bip01_L_Thigh'), shinL: J('Bip01_R_Calf'), shinR: J('Bip01_L_Calf'),
       armL: J('Bip01_R_UpperArm'), armR: J('Bip01_L_UpperArm'), foreL: J('Bip01_R_Forearm'), foreR: J('Bip01_L_Forearm'),
       wristL: J('Bip01_R_Hand'), wristR: J('Bip01_L_Hand'), ankleL: J('Bip01_R_Foot'), ankleR: J('Bip01_L_Foot'),
@@ -82,16 +99,16 @@ const P = path.join(__dirname, '../tools/package'); const fbx = fs.readFileSync(
     let index = g.index ? g.index.array : null; if (!index) { index = new Uint32Array(N); for (let i = 0; i < N; i++) index[i] = i; }
     // weld identical corners (FBX comes in as a triangle soup)
     const key = new Map(), remap = new Uint32Array(N), keep = []; 
-    for (let i = 0; i < N; i++) { const k = [PI[i*3],PI[i*3+1],PI[i*3+2],NI[i*3],NI[i*3+1],NI[i*3+2],UV[i*2]>>4,UV[i*2+1]>>4,SI[i*4],SI[i*4+1],SW[i*4],SW[i*4+1],SW[i*4+2]].join(',');
+    for (let i = 0; i < N; i++) { const k = [PI[i*3],PI[i*3+1],PI[i*3+2],NI[i*3],NI[i*3+1],NI[i*3+2],UV[i*2]>>4,UV[i*2+1]>>4,SI[i*4],SI[i*4+1],SW[i*4],SW[i*4+1],SW[i*4+2],SI2[i*4],SI2[i*4+1],SI2[i*4+2],SW2b[i*4],SW2b[i*4+1],SW2b[i*4+2]].join(',');
       let j = key.get(k); if (j === undefined) { j = keep.length; key.set(k, j); keep.push(i); } remap[i] = j; }
     const pick = (A, c) => { const o = new A.constructor(keep.length * c); keep.forEach((src, j) => { for (let x = 0; x < c; x++) o[j * c + x] = A[src * c + x]; }); return o; };
-    const PI2 = pick(PI, 3), NI2 = pick(NI, 3), UV2 = pick(UV, 2), SI2 = pick(SI, 4), SW2 = pick(SW, 4); const N2 = keep.length;
+    const PI2 = pick(PI, 3), NI2 = pick(NI, 3), UV2 = pick(UV, 2), SI2x = pick(SI, 4), SW2 = pick(SW, 4), BI = pick(SI2, 4), BW = pick(SW2b, 4); const N2 = keep.length;
     const big = N2 > 65535, IX = big ? new Uint32Array(index.length) : new Uint16Array(index.length); for (let i = 0; i < index.length; i++) IX[i] = remap[index[i]];
     const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map(m => m.name);
     // merge consecutive groups per material
     const groups = g.groups.length ? g.groups.map(x => [x.start, x.count, x.materialIndex]) : [[0, IX.length, 0]];
     return { mats, groups, q, n: N2, big, height: +((maxY - minY) * S).toFixed(3), joints, bones: GAME,
-      pos: enc(PI2), nrm: enc(NI2), uv: enc(UV2), index: enc(IX), skinIndex: enc(SI2), skinWeight: enc(SW2) };
+      pos: enc(PI2), nrm: enc(NI2), uv: enc(UV2), index: enc(IX), skinIndex: enc(SI2x), skinWeight: enc(SW2), skel, bodyIndex: enc(BI), bodyWeight: enc(BW) };
   }, fbx);
   fs.writeFileSync(process.argv[3], JSON.stringify(out));
   console.log(path.basename(process.argv[3]), 'verts', out.n, 'tris', out.groups.reduce((s, g) => s + g[1], 0) / 3, 'height', out.height, 'mats', out.mats.join(','), (fs.statSync(process.argv[3]).size / 1e6).toFixed(2) + 'MB');

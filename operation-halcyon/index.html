@@ -851,6 +851,9 @@ function loadArt() {
   }), new Promise(res => {   // scanned-quality soldiers (Microsoft Rocketbox, MIT)
     const url = (window.__ART && __ART.model_soldiers) || 'assets/model_soldiers.json';
     fetch(url).then(r => r.json()).then(j => { ART.soldiers = j; res(); }, () => res());
+  }), new Promise(res => {   // motion capture for the scanned soldiers (Rocketbox, MIT)
+    const url = (window.__ART && __ART.model_motion) || 'assets/model_motion.json';
+    fetch(url).then(r => r.json()).then(j => { ART.motion = j; res(); }, () => res());
   })]).concat(['barrel'].map(n => new Promise(res => {   // Poly Haven 3D props (CC0), self-contained glTF
     if (!THREE.GLTFLoader) return res();
     const url = (window.__ART && __ART['model_' + n]) || ('assets/model_' + n + '.gltf');
@@ -2042,7 +2045,7 @@ function followPath(a, tx, tz, speed, dt) {
 }
 
 function updateActor(a, dt) {
-  if (a.dead) { updateDeath(a, dt); return; }
+  if (a.dead) { updateDeath(a, dt); if (a.rig.mc && a.deathT < 3.3) rbAnimate(a, dt); return; }
   a.flinch = Math.max(0, a.flinch - dt);
   a.flashT = Math.max(0, a.flashT - dt); if (a.flash) a.flash.visible = a.flashT > 0;
   let spd = 0;
@@ -2053,6 +2056,7 @@ function updateActor(a, dt) {
   a.speed = lerp(a.speed, spd, Math.min(1, dt * 8));
   animate(a, dt);
   placeActor(a);
+  if (a.rig.mc) rbAnimate(a, dt);
 }
 function turnTo(a, target, dt, rate) { const d = angDiff(a.heading, target); a.heading += clamp(d, -rate * dt, rate * dt); }
 function canSeePlayer(a, range, fov) {
@@ -2945,7 +2949,10 @@ function rbGeo(id) {
   const w8 = humDec(S.skinWeight, Uint8Array), sw = new Float32Array(w8.length); for (let i = 0; i < sw.length; i++) sw[i] = w8[i] / 255;
   const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(humDec(S.index, S.big ? Uint32Array : Uint16Array), 1));
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(humDec(S.skinIndex, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  if (S.skel && ART.motion) {   // 23-bone body skeleton driven by motion capture
+    const b8 = humDec(S.bodyWeight, Uint8Array), bw = new Float32Array(b8.length); for (let i = 0; i < bw.length; i++) bw[i] = b8[i] / 255;
+    g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(humDec(S.bodyIndex, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(bw, 4));
+  } else { g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(humDec(S.skinIndex, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
   for (const [st, c, m] of S.groups) g.addGroup(st, c, m);
   return RB.geo[id] = g;
 }
@@ -2995,9 +3002,92 @@ function rbSoldier(rig, st, v, MP, bodyMeshes) {
   if (rig.hat) { rig.hat.parent.remove(rig.hat); rig.meshes = rig.meshes.filter(m => m.userData.zone !== 'hat'); rig.hat = null; }
   const mesh = new THREE.SkinnedMesh(rbGeo(id), S.mats.map(pn => rbMat(id, pn, MP))); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
   g.add(mesh); g.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton(S.bones.map(n => n === 'root' ? g : P[n])), mesh.matrixWorld);
+  if (S.skel && ART.motion) rig.mc = mcBuild(rig, S, id, mesh);
+  else mesh.bind(new THREE.Skeleton(S.bones.map(n => n === 'root' ? g : P[n])), mesh.matrixWorld);
   rig.human = mesh; rig.humanVariant = 'rb_' + id;
   return mesh;
+}
+// ---------- Motion capture on the full body (Rocketbox clips, 23 bones) ----------
+// Legs, hips, spine and head move from real captured walking, running and idling, phase-locked to the ground speed so feet
+// stay planted. The game's own poses still drive what gameplay needs: aiming arms, recoil, flinches, head tracking, and the
+// death falls, retargeted onto the real skeleton through each joint's rest orientation.
+const MC = { clips: {} };
+function mcClip(name) {
+  if (MC.clips[name]) return MC.clips[name]; const C = ART.motion.clips[name]; if (!C) return null;
+  const q = humDec(C.q, Int16Array), p = humDec(C.p, Int16Array), Q = new Float32Array(q.length), Pp = new Float32Array(p.length);
+  for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767; for (let i = 0; i < p.length; i++) Pp[i] = p[i] / 1000;
+  return MC.clips[name] = { n: C.n, dur: C.dur, stride: C.stride, hip: C.hip, cycle: C.cycle, Q, P: Pp };
+}
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v1 = new THREE.Vector3(), _e1 = new THREE.Euler(), _yAx = new THREE.Vector3(0, 1, 0);
+function mcBuild(rig, S, id, mesh) {
+  const g = rig.group, K = S.skel, bones = K.names.map((n, k) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(K.pos[k]); b.quaternion.fromArray(K.quat[k]); return b; });
+  bones.forEach((b, k) => (K.parent[k] < 0 ? g : bones[K.parent[k]]).add(b));
+  g.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones), mesh.matrixWorld);
+  const ix = n => K.names.indexOf(n), mc = { bones, K, ix, bind: bones.map(b => b.quaternion.clone()), bindP: bones[0].position.clone(), sex: id[0] === 'f' ? 'f' : 'm' };
+  mc.restW = bones.map(b => mcGQ(b, g, new THREE.Quaternion()));   // rest orientation of every bone in character space
+  const P = rig.parts; mc.map = [['upper', 'Bip01_Spine'], ['head', 'Bip01_Head'], ['armL', 'Bip01_R_UpperArm'], ['foreL', 'Bip01_R_Forearm'], ['armR', 'Bip01_L_UpperArm'], ['foreR', 'Bip01_L_Forearm'],
+    ['legL', 'Bip01_R_Thigh'], ['shinL', 'Bip01_R_Calf'], ['legR', 'Bip01_L_Thigh'], ['shinR', 'Bip01_L_Calf']].map(([pn, bn]) => ({ part: P[pn], k: ix(bn), rest: mcGQ(P[pn], g, new THREE.Quaternion()).invert() }));
+  const sx = mc.sex, idle = [sx + '_idle', sx + '_look', sx === 'm' ? 'm_breathe' : sx + '_idle'];
+  mc.loco = (sx === 'm' ? ['m_walk', 'm_walkfast', 'm_jog', 'm_run'] : ['f_walk', 'f_jog', 'f_run']).map(mcClip).filter(Boolean);
+  mc.idles = idle.map(mcClip).filter(Boolean); mc.idle = mc.idles[(Math.random() * mc.idles.length) | 0]; mc.idleT = Math.random() * 10;
+  mc.U = Math.random(); mc.full = 0; mc.live = bones.map(() => new THREE.Quaternion()); mc.lp = new THREE.Vector3(); mc.hipYaw = 0; mc.tmp = bones.map(() => new THREE.Quaternion());
+  return mc;
+}
+function mcGQ(o, root, out) { out.identity(); for (let p = o; p && p !== root; p = p.parent) out.premultiply(p.quaternion); return out; }
+// pose a bone so its character-space orientation is W (parents must already be posed)
+function mcSetW(mc, k, W) { const b = mc.bones[k]; mcGQ(b.parent, mc.bones[0].parent, _q3); b.quaternion.copy(_q3.invert().multiply(W)); }
+function mcSample(c, u, k, out) {   // bone k's local rotation at phase u (0..1) of clip c, interpolated between frames
+  const NB = ART.motion.bones.length, x = (((u % 1) + 1) % 1) * c.n, f0 = Math.floor(x) % c.n, f1 = (f0 + 1) % c.n, t = x - Math.floor(x), Q = c.Q;
+  const a = (f0 * NB + k) * 4, b = (f1 * NB + k) * 4; out.set(Q[a], Q[a + 1], Q[a + 2], Q[a + 3]); _q1.set(Q[b], Q[b + 1], Q[b + 2], Q[b + 3]);
+  if (out.dot(_q1) < 0) _q1.set(-_q1.x, -_q1.y, -_q1.z, -_q1.w); return out.slerp(_q1, t);
+}
+function mcRoot(c, u, out) { const x = (((u % 1) + 1) % 1) * c.n, f0 = Math.floor(x) % c.n, f1 = (f0 + 1) % c.n, t = x - Math.floor(x), P = c.P;
+  return out.set(P[f0 * 3] + (P[f1 * 3] - P[f0 * 3]) * t, P[f0 * 3 + 1] + (P[f1 * 3 + 1] - P[f0 * 3 + 1]) * t, P[f0 * 3 + 2] + (P[f1 * 3 + 2] - P[f0 * 3 + 2]) * t); }
+function rbAnimate(a, dt) {
+  const mc = a.rig.mc, B = mc.bones, NB = B.length, g = a.group, sp = a.dead ? 0 : a.speed;
+  // which way the feet are actually travelling, relative to where the body faces
+  if (!a.mcLast) a.mcLast = a.pos.clone();
+  const vx = (a.pos.x - a.mcLast.x) / Math.max(dt, 1e-3), vz = (a.pos.z - a.mcLast.z) / Math.max(dt, 1e-3); a.mcLast.copy(a.pos);
+  let rel = Math.hypot(vx, vz) > .2 ? angDiff(a.heading, Math.atan2(vx, vz)) : 0, dir = 1;
+  if (Math.abs(rel) > 1.95) { dir = -1; rel = angDiff(Math.PI, rel); }   // backing away: the stride plays in reverse
+  mc.hipYaw = lerp(mc.hipYaw, clamp(rel, -1.05, 1.05) * (sp > .3 ? 1 : 0), Math.min(1, dt * 6));
+  // locomotion: the two clips either side of this speed, stride rate from their measured ground speed
+  const L = mc.loco; let i = 0; const v = k => L[k].stride / L[k].dur;
+  while (i < L.length - 2 && sp > v(i + 1)) i++;
+  const w = clamp((sp - v(i)) / (v(i + 1) - v(i)), 0, 1), stride = lerp(L[i].stride, L[i + 1].stride, w) * (mc.bindP.y / L[i].hip);
+  mc.U += dir * dt * sp / Math.max(.3, stride);
+  const wl = clamp((sp - .12) / .45, 0, 1);
+  mc.idleT += dt; const I = mc.idle, iu = (mc.idleT / I.dur) % 1; if (mc.idleT > I.dur * 2) { mc.idleT = 0; mc.idle = mc.idles[(Math.random() * mc.idles.length) | 0]; }
+  for (let k = 0; k < NB; k++) {
+    const q = mc.tmp[k]; mcSample(I, iu, k, q);
+    if (wl > 0) { mcSample(L[i], mc.U, k, _q2); if (w > 0) { const s1 = mcSample(L[i + 1], mc.U, k, _q4); if (_q2.dot(s1) < 0) s1.set(-s1.x, -s1.y, -s1.z, -s1.w); _q2.slerp(s1, w); }
+      if (q.dot(_q2) < 0) _q2.set(-_q2.x, -_q2.y, -_q2.z, -_q2.w); q.slerp(_q2, wl); }
+  }
+  const hipS = mc.bindP.y / (wl > .5 ? L[i].hip : I.hip), rp = mcRoot(I, iu, _v2);
+  if (wl > 0) rp.lerp(mcRoot(L[i], mc.U, _v1).lerp(mcRoot(L[i + 1], mc.U, _v3), w), wl);
+  // full-body handover to the game's poses for deaths and cowering (they animate the hit rig), blended in
+  const wantFull = a.dead || a.pose === 'cower' ? 1 : 0; mc.full = lerp(mc.full, wantFull, Math.min(1, dt * (wantFull ? 14 : 5)));
+  for (let k = 0; k < NB; k++) B[k].quaternion.copy(mc.tmp[k]);
+  B[0].position.set(rp.x * hipS, rp.y * hipS - (a.gaitBob || 0), rp.z * hipS);
+  // hips turn toward the direction of travel; the chest turns back to face the target
+  if (Math.abs(mc.hipYaw) > .001) { B[0].quaternion.premultiply(_q1.setFromAxisAngle(_yAx, mc.hipYaw)); const sk = mc.ix('Bip01_Spine1');
+    mcGQ(B[sk], g, _q2); mcSetW(mc, sk, _q2.premultiply(_q1.setFromAxisAngle(_yAx, -mc.hipYaw * .85))); }
+  const P = a.parts;
+  // body lean, flinch and recoil from the game, on the chest; head tracking on the head
+  { const sk = mc.ix('Bip01_Spine2'); mcGQ(B[sk], g, _q2); _e1.set(P.upper.rotation.x - (a.posture || 0) * .5, 0, P.upper.rotation.z); mcSetW(mc, sk, _q2.premultiply(_q1.setFromEuler(_e1))); }
+  { const hk = mc.ix('Bip01_Head'); mcGQ(B[hk], g, _q2); _e1.set(P.head.rotation.x, P.head.rotation.y, 0); mcSetW(mc, hk, _q2.premultiply(_q1.setFromEuler(_e1))); }
+  // arms holding a weapon: the game's aim pose, retargeted (clavicles and hands at rest so the grip lines up)
+  if (a.gun) {
+    for (const n of ['Bip01_L_Clavicle', 'Bip01_R_Clavicle', 'Bip01_L_Hand', 'Bip01_R_Hand']) { const k = mc.ix(n); B[k].quaternion.copy(mc.bind[k]); }
+    for (const m of mc.map) if (m.part !== P.upper && m.part !== P.head && /Arm|Forearm/.test(B[m.k].name)) { mcGQ(m.part, g, _q2).multiply(m.rest).multiply(mc.restW[m.k]); mcSetW(mc, m.k, _q2); }
+  }
+  if (mc.full > .002) {   // deaths / cowering: every mapped joint follows the hit rig, the rest of the body holds its rest shape
+    const live = mc.live, lp = mc.lp.copy(B[0].position); B.forEach((b, k) => live[k].copy(b.quaternion));
+    for (let k = 0; k < NB; k++) B[k].quaternion.copy(mc.bind[k]); B[0].position.copy(mc.bindP);
+    const order = mc.map.slice().sort((x, y) => x.k - y.k);
+    for (const m of order) { mcGQ(m.part, g, _q2).multiply(m.rest).multiply(mc.restW[m.k]); mcSetW(mc, m.k, _q2); }
+    if (mc.full < .998) { for (let k = 0; k < NB; k++) { const t = B[k].quaternion; if (t.dot(live[k]) < 0) t.set(-t.x, -t.y, -t.z, -t.w); B[k].quaternion.copy(live[k].slerp(t, mc.full)); } B[0].position.copy(lp.lerp(B[0].position, mc.full)); }
+  }
 }
 function humanize(rig, st, v, MP, bodyMeshes) {
   if (rbOn() && save.opts.people !== 'mh') return rbSoldier(rig, st, v, MP, bodyMeshes);
@@ -3816,7 +3906,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { damagePlayer, spawnPickup, updateDeath, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 

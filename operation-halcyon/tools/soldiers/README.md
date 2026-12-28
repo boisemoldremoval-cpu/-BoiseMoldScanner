@@ -10,3 +10,10 @@ Per avatar (`all.sh <Folder> <id>`, e.g. `all.sh Military_Male_01 m01`):
 4. `pack.py <out> <ids...>`: one JSON for all soldiers.
 
 In the game the uniform's grey-green digital pattern is recoloured per mission in the shader, so one texture set serves every side.
+
+## Motion capture
+
+- `convert.js` also exports the 23-bone body skeleton (`skel`, `bodyIndex`, `bodyWeight`); fingers fold into the hands and face bones into the head.
+- `clips.js out.json name=clip.fbx[:cycle] ...` samples Rocketbox clips from `Assets/Animations` at 30 fps into int16 quaternions per bone. `:cycle` clips (the `_xy` walk/run variants) get their forward drift removed and are rotated so frame 0 is a left heel strike, and their stride length is measured.
+- `animview.js soldier.json motion.json clip out.png` renders a clip on a soldier as a film strip.
+- `motion-test.js game.html out.png walk|run|aimwalk|idle|death` steps soldiers by hand in the game and photographs them.
