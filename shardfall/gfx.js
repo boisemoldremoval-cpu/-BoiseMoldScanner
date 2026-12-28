@@ -5,6 +5,9 @@ attribute vec4 mvP;attribute vec4 mvA;attribute vec4 iQ;
 vec3 RA(vec3 p,vec3 a,float t){float c=cos(t),s=sin(t);return p*c+cross(a,p)*s+a*dot(a,p)*(1.-c);}
 void TR(inout vec3 p,inout vec3 n,inout vec3 A,inout vec3 B,vec3 c,vec3 a,float t){p=c+RA(p-c,a,t);n=RA(n,a,t);A=RA(A,a,t);B=RA(B,a,t);}
 vec2 R2(vec2 v,float t){float c=cos(t),s=sin(t);return vec2(v.x*c-v.y*s,v.y*c+v.x*s);}
+// a crane at work: swings to a spot, rocks to a stop, waits, picks the next
+float HS(float i){return 2.*fract(sin(i*12.9898)*43758.5453)-1.;}
+float HD(float x,float s){float i=floor(x),f=x-i,a=HS(i+s),b=HS(i+1.+s),r=max(0.,f-.45);return mix(a,b,smoothstep(0.,.45,f))+(b-a)*.07*sin(r*34.)*exp(-r*9.);}
 // moves a vertex p with its normal n and two more directions A, B
 void MV(inout vec3 p,inout vec3 n,inout vec3 A,inout vec3 B){
 float k=mvA.x;vec3 ex=vec3(1.,0.,0.),ey=vec3(0.,1.,0.);
@@ -13,17 +16,21 @@ float S=mvA.y,R=mvA.z,y=p.y-mvP.y,z=p.z,zc=clamp(z,-S,S),r=length(vec2(y,z-zc)),
 if(abs(z)<=S)a=y>0.?0.:pi;s=mod(s+mod(iP.x-iP.y*mvA.w,mvP.w),per);
 if(s<2.*S){b=0.;z=s-S;}else if(s<2.*S+pi*R){b=(s-2.*S)/R;z=S;}else if(s<4.*S+pi*R){b=pi;z=3.*S+pi*R-s;}else{b=pi+(s-4.*S-pi*R)/R;z=-S;}
 p.y=mvP.y+cos(b)*r;p.z=z+sin(b)*r;b-=a;n=RA(n,ex,b);A=RA(A,ex,b);B=RA(B,ex,b);}
-else if(k>.5){float am=mvP.w,T=time*mvA.y+iQ.z+dot(mvP.xyz,vec3(3.1,1.7,2.3));vec3 c=mvP.xyz,a=vec3(sin(mvA.z)*cos(mvA.w),cos(mvA.z),sin(mvA.z)*sin(mvA.w));float t=0.;vec3 o=vec3(0.);
-if(k<1.5){t=time*mvA.y+iQ.z*sign(mvA.y);o.y=am*sin(time*1.4+c.x*3.+c.z*2.);}
+else if(k>.5){float md=floor(iQ.w*.1),aw=mod(iQ.w,10.)>8.5?0.:iQ.w-md*10.,ck=md>.5?iQ.z*mvA.y:time*mvA.y+iQ.z; // buildings run on their own clock: iQ.w is 10 steel, 20 flesh, 30 gold, plus how hard it works (0 to 1), or plus 9 once its lights are out
+float am=mvP.w,T=ck+dot(mvP.xyz,vec3(3.1,1.7,2.3));vec3 c=mvP.xyz,a=vec3(sin(mvA.z)*cos(mvA.w),cos(mvA.z),sin(mvA.z)*sin(mvA.w));float t=0.;vec3 o=vec3(0.);
+if(k<1.5){t=md>.5?ck:time*mvA.y+iQ.z*sign(mvA.y);o.y=am*sin(time*1.4+c.x*3.+c.z*2.);}
+else if(md==1.&&(k<3.5||k>4.5&&k<5.5&&mvA.y<2.)){float w=am*HD(ck*.5,floor(c.x*7.+iP.x));if(k<3.5)t=w;else o=a*w;}
 else if(k<3.5){t=am*sin(T)+iQ.y*fract(k)*10.*sign(am);if(fract(k)<.05)t=am*sin(T);}
 else if(k<4.5){t=iQ.x;p.z-=am*iQ.y;}
 else if(k<5.5)o=a*am*sin(T);
-else if(k<7.5)t=am*(sin(T)*iQ.w+.18*sin(T*.21));
+else if(k<7.5)t=am*(sin(T)*aw+.18*sin(T*.21));
 else if(k<8.5)o=-a*am*iQ.y;
+else if(k<9.5)o=a*am*fract(ck);
 else if(k<10.5){float h=max(0.,p.y-c.y),q=T+dot(p.xz,vec2(2.1,1.3));o=vec3(sin(q-h*1.9),0.,cos(q*.83-h*1.6))*am*h*h/(.45+h)*1.3;o.y=-.22*am*h*abs(o.x+o.z);}
-else if(k<11.5)p=c+(p-c)*(1.+am*(.7*sin(T)+.3*sin(T*2.3)));
-else o=a*am*smoothstep(0.,1.,iQ.w);
+else if(k<11.5){float b=fract(T*.159),bt=exp(-pow((b-.16)*13.,2.))+.6*exp(-pow((b-.42)*11.,2.))-.25;p=c+(p-c)*(1.+am*(md==2.?1.9*bt:.7*sin(T)+.3*sin(T*2.3)));} // flesh beats like a heart
+else o=a*am*smoothstep(0.,1.,md>.5?iQ.y:iQ.w);
 if(t!=0.)TR(p,n,A,B,c,a,t);p+=o;}
+if(iQ.w>19.&&iQ.w<21.5){float s=pow(.5+.5*sin(p.y*2.6-iQ.z*2.4),3.);p.xz*=1.+(.014+.030*(iQ.w-20.))*s*smoothstep(.1,.7,p.y);} // a swallow travels up the body
 // how it walks. 1 runs, 2 strides, 3 crawls and bites, 4 runs and slashes, 5 crawls and shoots, 6 floats. iP.x: 2 pi per full step, iP.y: how much it is moving
 float gl=abs(lg.x),g=gl>.5?gl:lg.z<-.5?-lg.z:0.;
 if(g>.5){float h=abs(lg.y),m=iP.y,W=6.2831853,u=iP.x/W;bool cr=g>2.5&&g<3.5||g>4.5&&g<5.5,wk=g>1.5&&g<2.5,fl=g>5.5,ml=g>2.5&&g<4.5;
@@ -95,7 +102,7 @@ uniform sampler2D plateC,plateN,dirtC,dirtN,gravC,gravN,hideC,hideN,rockC,rockN,
 varying vec3 vW;varying vec3 vO;varying vec3 vON;varying vec2 vMR;varying vec3 oX;varying vec3 oY;attribute vec2 mr;attribute vec3 lg;attribute vec2 iP;varying vec2 vT;uniform float time;varying float vCut;${MVF}`).replace('#include <beginnormal_vertex>', '\n#define MVD\nvec3 objectNormal=normal,mvQ=position,oXA=vec3(1.,0.,0.),oYA=vec3(0.,1.,0.);MV(mvQ,objectNormal,oXA,oYA);\n').replace('#include <begin_vertex>', `#include <begin_vertex>
 vO=position;vON=normal;vMR=mr;vT=uv;
 #ifndef MVD
-vec3 mvN=normal,mvQ=position,oXA=vec3(1.,0.,0.),oYA=vec3(0.,1.,0.);MV(mvQ,mvN,oXA,oYA);
+vec3 mvN=normal,mvQ=position,oXA=vec3(1.,0.,0.),oYA=vec3(0.,1.,0.);MV(mvQ,mvN,oXA,oYA);${kind === 'glow' ? 'if(mod(iQ.w,10.)>8.5)mvQ=vec3(0.,-60.,0.);' : ''}
 #endif
 transformed=mvQ;vec4 wF=vec4(transformed,1.);mat3 oM=mat3(modelViewMatrix);
 #ifdef USE_INSTANCING

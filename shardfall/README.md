@@ -25,6 +25,10 @@ A 3D real-time strategy game in the browser: three asymmetric factions, three ma
 `node sim.test.js 1 hard v` plays every matchup, checks invariants and prints balance.
 `node unit.test.js` checks how every unit behaves: moving, holding, attacking, patrolling, mining, repairing and abilities.
 
+## How buildings move
+
+Each building runs on its own clock, set in `live()` in `view.js`: slow at rest, faster while it works, faltering when badly hurt. The shader gets it through `iQ`: turret angle, recoil or door, clock, and mode (10 steel, 20 flesh, 30 gold, plus how hard it works; plus 9 when the lights are out). `fumes()` adds smoke, sparks and spores. Collapses are in `fx.R`.
+
 To rebuild the units: `cd tools && npm i meshoptimizer@0.22.0 && node sculpt.js && node sculpt.js join`.
 
 To rebuild the props: `node tools/scans.js <folder>`, where the folder holds one Poly Haven glTF model per subfolder, saved as `m.gltf`. It needs Python with Pillow.
