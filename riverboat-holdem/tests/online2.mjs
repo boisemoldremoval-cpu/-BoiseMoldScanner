@@ -1,6 +1,7 @@
 // two real players at one online table (stand-in database), random play for a few minutes,
 // then the host leaves and the other player's browser must take over dealing
 import { chromium } from 'playwright'; import fs from 'fs'; import { makeStore, connect } from './fakedb.mjs';
+const mc = async (pg, c, t) => { const sel = '[data-cmd="' + c + '"]'; for (let k = 0; k < (t || 15000) / 250; k++) { if (await pg.$('#dock ' + sel + ', #buysheet .tmenu ' + sel)) break; if (await pg.$('#dock [data-cmd="menu"]') && await pg.isHidden('#buysheet')) { await pg.click('#dock [data-cmd="menu"]').catch(() => {}); await pg.waitForTimeout(150); continue; } await pg.waitForTimeout(250); } return pg.click('#dock ' + sel + ', #buysheet .tmenu ' + sel); };
 const file = process.argv[2], MIN = +(process.argv[3] || 3);
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }); const store = makeStore();
 const html = fs.readFileSync(file, 'utf8').replace('\nboot();\n', '\nwindow.__ctx = ctx; boot();\n');
@@ -9,7 +10,7 @@ async function player(id, name) {
   const ctx = await b.newContext({ viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true }); const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(id + ': ' + e.message)); await connect(p, store, id, name);
   await p.route('https://rb.test/', r => r.fulfill({ contentType: 'text/html', body: html })); await p.goto('https://rb.test/');
-  await p.evaluate(() => { try { localStorage.setItem('rb-intro', '1'); } catch (e) {} }); await p.reload();
+  await p.evaluate(() => { try { (localStorage.setItem('rb-intro', '1'), localStorage.setItem('rb-tour', '1')); } catch (e) {} }); await p.reload();
   await p.waitForSelector('#loader', {state: 'hidden', timeout: 15000}); await p.waitForSelector('#wgo', {timeout: 5000}).catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   await p.click('[data-playnow]'); await p.waitForFunction(i => __ctx.T && __ctx.T.seats.some(s => s && s.pid === i), id, {timeout: 30000});
   return {id, p, turns: 0, hands: new Set(), acts: 0};
@@ -43,7 +44,7 @@ await host.p.close(); const hh = (await info(other)).hand; const t1 = Date.now()
 await other.p.waitForFunction(h => __ctx.isHost && __ctx.T.handNo > h, hh, {timeout: 120000}).then(() => console.log(other.id, 'took over dealing after', Math.round((Date.now() - t1) / 1000), 's; hands continue')).catch(() => console.log('TAKEOVER FAILED'));
 // cash-out: the remaining player leaves and gets their stack back in the bank
 for (let k = 0; k < 40 && (await other.p.$('[data-act]')); k++) { await other.p.click('[data-act="fold"]').catch(() => {}); await other.p.waitForTimeout(300); }
-const before = await info(other); await other.p.click('[data-cmd="leave"]').catch(() => {});
+const before = await info(other); await mc(other.p, 'leave').catch(() => {});
 await other.p.waitForFunction(i => !__ctx.tables[__ctx.tableId || 'main'] || !Object.values(__ctx.tables).some(T => T.seats.some(s => s && s.pid === i)), other.id, {timeout: 60000}).catch(() => {});
 let after = 0; for (let k = 0; k < 30; k++) { await other.p.waitForTimeout(1000); after = await other.p.evaluate(() => __ctx.bank.balance); if (after === before.bank + before.stack) { console.log('  credited after', k + 1, 's'); break; } }
 console.log('  debug:', JSON.stringify(await other.p.evaluate(i => { const T = __ctx.tables.main; return {busy: __ctx.busy, result: T && T.result && {age: Date.now() - T.result.at, chat: T.result.chat, w: T.result.winners.length}, toAct: T && T.toAct, credits: T && T.credits, epoch: T && T.epoch, applied: __ctx.bank.applied, seated: T && T.seats.some(s => s && s.pid === i), leaving: T && (T.seats.find(s => s && s.pid === i) || {}).leaving, host: __ctx.isHost, view: __ctx.view, tableId: __ctx.tableId, phase: T && T.phase}; }, other.id)));

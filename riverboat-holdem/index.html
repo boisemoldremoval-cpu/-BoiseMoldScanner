@@ -721,6 +721,16 @@ body.at-table .lower{display:none}
   #table.crowd .center .card,#table.crowd .center .slot{--cw:62px}
 }
 .dealer{z-index:4}
+/* first-hand guide: everything dims except the part being explained */
+#tour{position:fixed;inset:0;z-index:80}
+#tour .tr-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px #000000b8, 0 0 0 2px var(--win), 0 0 24px #e9c96b88;pointer-events:none;transition:all .3s ease}
+#tour .tr-box{position:fixed;left:0;right:0;margin:0 auto;width:min(380px,calc(100vw - 28px));box-sizing:border-box;padding:14px 16px;border-radius:16px;
+  background:linear-gradient(180deg,#22190f,#140f0b);border:1px solid var(--brass-lo);box-shadow:0 18px 40px #000c;animation:rise .3s ease-out both}
+#tour h3{margin:2px 0 6px;font-family:var(--f-display);font-weight:400;font-size:21px;color:var(--ink)}
+#tour p{margin:0 0 12px;font-size:14.5px;line-height:1.45;color:#e6dccb}
+#tour .tr-step{font-family:var(--f-ui);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--win)}
+#tour .tr-row{display:flex;justify-content:space-between;gap:10px}
+#tour .tr-row .mini{padding:8px 16px;font-size:14px}
 /* small blind / big blind tags, hung on the bottom edge of the player's seat */
 .pod .blind{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);z-index:3;font-family:var(--f-ui);font-weight:800;font-size:10.5px;letter-spacing:.08em;line-height:1;
   padding:3px 7px 2px;border-radius:999px;pointer-events:none;box-shadow:0 2px 4px #000a, inset 0 1px 0 #ffffff55}
@@ -1971,6 +1981,7 @@ function autoBots(T, needCompany) {
 let tickTimer = null, unsubActions = null;
 function hostTick() {
   const T = ctx.T; if (!T || !ctx.isHost) return;
+  if (ctx.tour && ctx.local) return;   // practice waits while the first-hand guide is open
   const now = Date.now();
   // safety nets: a hand set-up that never finished, or an end-of-hand screen with no result, can't freeze the table
   if (ctx.busy) { if (!ctx.busySince) ctx.busySince = now; if (now - ctx.busySince < 15000) return; ctx.busy = false; }
@@ -2402,6 +2413,7 @@ function openMenu() {
   $("buysheet").innerHTML = '<div class="bs tmenu"><div class="olab">' + esc((CFG[ctx.tableId] || {}).name || "Table") + '</div><h3 id="bsTitle">Table menu</h3><div class="milist">' + [
     ctx.lastHand && ctx.lastHand.table === T.id ? it("lasthand", "Last hand", "Hand #" + ctx.lastHand.no) : "",
     it("history", "Hand history", "Every action this session"), it("rankings", "Hand rankings", "What beats what"),
+    it("tour", "How to play", "A quick guide to the table"),
     T.tourney ? it("blinds", "Blind levels", "Level " + (T.tourney.level + 1)) : "",
     s && canPicture() ? it("pic", ctx.avatars[ctx.me] ? "Change picture" : "Add picture") : "",
     canBot ? it("autobots", "Auto bots", T.autoBots !== false ? "On: bots come and go" : "Off") : "",
@@ -2423,6 +2435,71 @@ function openRankings() {
     document.querySelector(".lower .ranks").outerHTML + '<div class="bs-row"><button class="big raise" data-lucky-close>Close</button></div></div>';
   ctx.buyFor = null; showSheet();
 }
+
+/* ---------- guided first hand ---------- */
+// The first time someone sits down, point at each part of the table in turn. Practice tables wait while you read.
+const TOUR = [
+  {sel: "#seats .seat.me .hole", t: "Your cards", d: "These two cards are yours. Only you can see them."},
+  {sel: "#board", t: "The shared cards", d: "Five cards everyone can use are dealt here: three (the flop), then one (the turn), then one more (the river). Your best five cards out of your two plus these five make your hand."},
+  {sel: "#potrow", t: "The pot", d: "Every bet goes into the pot. The best hand at the end wins it, or the last player left if everyone else folds."},
+  {sel: "#seats .dealer", t: "Dealer and blinds", d: "D is the dealer button. The next two players post the small blind (SB) and big blind (BB) to start the betting. The button moves one seat each hand."},
+  {sel: "#dock", t: "Your move", d: "When it's your turn: Fold to give up the hand, Check or Call to stay in, or Raise to bet more. Use ½ Pot, Pot or the slider to pick an amount. The ring on your picture shows your time."},
+  {sel: ".dock-tools", t: "Menu and chat", d: "Chat, hand rankings, hand history and settings live here. You can replay this guide from the Menu any time."},
+];
+function tourWanted() { try { return !localStorage.getItem("rb-tour"); } catch (e) { return false; } }
+function maybeTour() {
+  if (ctx.tour || !tourWanted() || ctx.view !== "table" || ctx.private || !$("buysheet").hidden) return;
+  const T = ctx.T, me = mySeat(); if (!T || me < 0 || !BETTING.includes(T.phase) || !T.seats[me].inHand || !myHole()) return;
+  startTour();
+}
+// online tables can't wait for one reader: when your turn comes the guide steps aside, and comes back after you act
+function tourTurn() { const T = ctx.T, me = mySeat(); return !!(T && me >= 0 && BETTING.includes(T.phase) && T.toAct === me); }
+function tourYield() {
+  const tr = ctx.tour, el = $("tour"); if (!tr || !el) return;
+  if (tourTurn()) { if (!tr.held) { tr.held = true; el.hidden = true; } }
+  else if (tr.held) { tr.held = false; showTourStep(); }
+}
+function startTour() {
+  if (!ctx.local && tourTurn()) return;   // wait until it isn't your turn
+  ctx.tour = {i: 0, at: Date.now()};
+  let el = $("tour"); if (!el) { el = document.createElement("div"); el.id = "tour"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
+  showTourStep();
+}
+function showTourStep() {
+  const el = $("tour"), tr = ctx.tour; if (!el || !tr) return;
+  while (tr.i < TOUR.length && !document.querySelector(TOUR[tr.i].sel)) tr.i++;   // skip anything not on screen right now
+  if (tr.i >= TOUR.length) return endTour();
+  const st = TOUR[tr.i], tgt = document.querySelector(st.sel);
+  tgt.scrollIntoView({block: "nearest"});
+  const r = tgt.getBoundingClientRect(), pad = 8;
+  el.hidden = false;
+  el.innerHTML = '<div class="tr-hole" style="left:' + (r.left - pad) + "px;top:" + (r.top - pad) + "px;width:" + (r.width + pad * 2) + "px;height:" + (r.height + pad * 2) + 'px"></div>' +
+    '<div class="tr-box">' +
+    '<div class="tr-step">' + (tr.i + 1) + " of " + TOUR.length + "</div><h3>" + st.t + "</h3><p>" + st.d + "</p>" +
+    '<div class="tr-row"><button class="mini" data-tour-skip>Skip guide</button><button class="mini gold" data-tour-next>' + (tr.i === TOUR.length - 1 ? "Let's play" : "Next") + "</button></div></div>";
+  // put the explanation wherever there's room: below or above the highlighted part, else beside it, else at the bottom
+  const box = el.querySelector(".tr-box"), gap = pad + 12, vw = innerWidth, vh = innerHeight;
+  let bw = box.offsetWidth, bh = box.offsetHeight;
+  const room = {below: vh - r.bottom - gap, above: r.top - gap, right: vw - r.right - gap - 6, left: r.left - gap - 6};
+  let place = (room.below >= bh || room.above >= bh) ? (room.below >= room.above ? "below" : "above") : room.right >= bw ? "right" : room.left >= bw ? "left" : "bottom";
+  if (place === "bottom") {   // short landscape screens: a narrower box beside the highlight, if one fits
+    const side = room.right >= room.left ? "right" : "left";
+    if (room[side] >= 210) { box.style.width = room[side] + "px"; bw = box.offsetWidth; bh = box.offsetHeight; if (bh <= vh - 20) place = side; else box.style.width = ""; }
+  }
+  const cy = Math.max(10, Math.min(vh - bh - 10, r.top + r.height / 2 - bh / 2));
+  Object.assign(box.style, place === "below" ? {top: r.bottom + gap + "px"} : place === "above" ? {top: r.top - gap - bh + "px"} :
+    place === "right" ? {top: cy + "px", left: r.right + gap + "px", right: "auto", margin: 0} : place === "left" ? {top: cy + "px", left: r.left - gap - bw + "px", right: "auto", margin: 0} : {bottom: "10px"});
+  const nb = el.querySelector("[data-tour-next]"); if (nb) nb.focus({preventScroll: true});
+}
+function endTour() {
+  const el = $("tour"); if (el) { el.hidden = true; el.innerHTML = ""; }
+  try { localStorage.setItem("rb-tour", "1"); } catch (e) {}
+  const T = ctx.T, paused = ctx.tour && ctx.local && T;
+  // practice: the table waited, so whoever was thinking gets their full time back
+  if (paused && BETTING.includes(T.phase)) { T.turnStart = Date.now(); ctx.botDue = Date.now() + 600; }
+  ctx.tour = null; render();
+}
+addEventListener("resize", () => { if (ctx.tour) showTourStep(); });
 
 /* ---------- last hand ---------- */
 function openLastHand() {
@@ -3226,6 +3303,8 @@ function render() {
     if (box.children.length !== N || box.dataset.n !== String(N)) { box.innerHTML = '<div class="sw"></div>'.repeat(N); box.dataset.n = String(N); }
     for (let i = 0; i < N; i++) { const part = html.slice(marks[i], marks[i + 1]), w = box.children[i]; if (w.dataset.h !== part) { w.innerHTML = part; w.dataset.h = part; } } }
   keepClear(tbl);
+  if (!ctx.tour && tourWanted()) setTimeout(maybeTour, 0);
+  else if (ctx.tour && !ctx.local) setTimeout(tourYield, 0);
   if (charDirty) applyAvatars();
   const spot = $("spot"), ta = BETTING.includes(T.phase) && T.toAct >= 0 ? pos[T.toAct] : null;
   if (ta) { spot.style.left = ta.x + "%"; spot.style.top = (50 + (ta.y - 50) * 0.72) + "%"; spot.style.opacity = "1"; } else spot.style.opacity = "0";
@@ -3572,6 +3651,9 @@ document.addEventListener("pointerdown", e => {
   e.preventDefault(); seatButton(b);
 });
 document.addEventListener("click", async e => {
+  if (e.target.closest("[data-tour-next]")) { ctx.tour.i++; return showTourStep(); }
+  if (e.target.closest("[data-tour-skip]")) return endTour();
+  if (ctx.tour && e.target.closest("#tour")) return;   // taps on the dimmed table do nothing while the guide is open
   if (e.target.closest(".av.mine")) return $("avfile").click();
   const pf = e.target.closest("[data-prof]"); if (pf && !e.target.closest("button")) return openProfile(pf.dataset.prof);
   const b = e.target.closest("button"); if (!b || b.id === "snd") return;
@@ -3651,6 +3733,7 @@ document.addEventListener("click", async e => {
   else if (cmd === "lasthand") openLastHand();
   else if (cmd === "menu") openMenu();
   else if (cmd === "history") openHistory();
+  else if (cmd === "tour") setTimeout(startTour, 250);
   else if (cmd === "rankings") openRankings();
   else if (cmd === "blinds") openBlinds();
   else if (cmd === "leave") { send({type: "leave"}).then(() => setTimeout(() => goPage("home"), 500)); }

@@ -6,7 +6,7 @@ const p = await (await b.newContext({ viewport: {width: W, height: H}, isMobile:
 const errs = []; p.on('pageerror', e => errs.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' / ')));
 const html = fs.readFileSync(file, 'utf8').replace('\nboot();\n', '\nwindow.__ctx = ctx; boot();\n');
 await p.route('https://rb.test/', r => r.fulfill({ contentType: 'text/html', body: html })); await p.goto('https://rb.test/');
-await p.evaluate(() => { try { localStorage.setItem('rb-intro', '1'); } catch (e) {} }); await p.reload();
+await p.evaluate(() => { try { (localStorage.setItem('rb-intro', '1'), localStorage.setItem('rb-tour', '1')); } catch (e) {} }); await p.reload();
 await p.waitForSelector('#loader', {state: 'hidden', timeout: 12000}); await p.waitForSelector('#wgo', {timeout: 5000}).catch(() => {}); await p.keyboard.press('Escape');
 await p.evaluate(() => { __ctx.bank.balance = 60000; __ctx.lobbyKey = ''; });
 const res = []; const ok = (c, m) => res.push((c ? 'PASS ' : 'FAIL ') + m); const C = f => p.evaluate(f);

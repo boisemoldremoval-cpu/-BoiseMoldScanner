@@ -16,6 +16,13 @@ await step('Loading screen, then welcome', async () => { await p.waitForSelector
 await step('Character setup and welcome gift', async () => { await click('#introGo'); await click('[data-pickpic="1"]'); await click('[data-setup-done]'); await p.waitForTimeout(1400); const g = await p.textContent('#gamt'); await click('#buysheet [data-lucky-close]'); return g === '10,000'; });
 await step('Daily wheel spins and pays', async () => { await click('#wgo'); await p.waitForFunction(() => /=/.test((document.getElementById('wres') || {}).textContent || ''), null, {timeout: 9000}); await click('#buysheet [data-lucky-close]'); return true; });
 await step('Play Now seats you at a 9-seat table', async () => { await click('[data-playnow]'); await p.waitForFunction(() => __ctx.T && __ctx.T.seats.some(s => s && s.pid === 'you'), null, {timeout: 10000}); return (await C(() => __ctx.T.seats.length)) === 9; });
+await step('First-hand guide walks through the table while practice waits', async () => {
+  await p.waitForSelector('#tour .tr-box', {timeout: 20000});
+  const k0 = await C(() => __ctx.T.handNo + ':' + __ctx.T.phase + ':' + __ctx.T.toAct + ':' + __ctx.T.log.length); await p.waitForTimeout(3000);
+  const k1 = await C(() => __ctx.T.handNo + ':' + __ctx.T.phase + ':' + __ctx.T.toAct + ':' + __ctx.T.log.length);
+  const titles = []; for (let k = 0; k < 8 && await p.$('#tour [data-tour-next]'); k++) { titles.push(await p.textContent('#tour h3')); await p.click('#tour [data-tour-next]'); await p.waitForTimeout(250); }
+  const gone = !(await p.isVisible('#tour .tr-box')), saved = await C(() => localStorage.getItem('rb-tour'));
+  return k0 === k1 && gone && saved === '1' && titles.length >= 4 ? titles.join(' > ') : JSON.stringify({paused: k0 === k1, gone, saved, titles}); });
 await step('Bot profile shows its playing style', async () => { await p.waitForSelector('.seat:not(.me) .pod[data-prof]', {timeout: 20000}); await p.click('.seat:not(.me) .pod[data-prof] .pinfo'); await p.waitForSelector('.prof .pf-style', {timeout: 3000}); const t = await p.textContent('.pf-style'); await p.keyboard.press('Escape'); return /Rock|Calling station|Maniac|Shark|Shover/.test(t) ? t : false; });
 await step('ALL IN! headline appears when someone shoves', async () => { await p.waitForSelector('[data-act]', {timeout: 40000}); await click('[data-pre]:last-child'); await click('[data-act="raise"]'); await p.waitForSelector('.slam', {timeout: 3000}); return (await p.textContent('.slam')).includes('ALL IN'); });
 await step('Hands keep playing for a minute with random moves, no stuck hands', async () => {
