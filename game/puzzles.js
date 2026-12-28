@@ -87,7 +87,7 @@ const askSafe = s => s.f.safeSeen && !s.f.clue1 ? [["What's the code to your saf
 const askLast = s => s.f.safeSeen && !s.f.clue3 ? [["What were the Colonel's last words?", async () => { await say("docent", "HIS FINAL WORDS WERE: “HAS ANYONE SEEN MY PANTS?”"); set("clue3"); await say("gus", "That's... actually really moving."); }]] : [];
 { const n = STEP.findIndex(q => q.act === "use moldred" && q.item === "ribbon"), past = f => s => s.f[f] || s.f.entry || s.f.ribbon;
   STEP.splice(n, 0,
-    { ok: past("safeSeen"), by: "mags", room: "lobby", act: "use portrait", hint: "The judge needs an entry form. Mags should USE the founder's portrait in the lobby. There's something behind it." },
+    { ok: past("safeSeen"), by: "mags", room: "lobby", act: "use portrait", hint: "The judge needs an entry form. Mags should OPEN the founder's portrait in the lobby. There's something behind it." },
     { ok: past("clue1"), by: "dewey", room: "parlor", act: "talk colonel", pick: /safe/, hint: "The safe opens with three things the Colonel loved. Dewey can ask him." },
     { ok: past("clue3"), by: "gus", room: "museum", act: "talk docent", pick: /last words/, hint: "The Colonel took his third love to the grave. The museum robot knows his last words." },
     { ok: s => s.f.entry || s.f.ribbon, by: "mags", room: "lobby", act: "use portrait", hint: "Goose, mustache, pants. Set the safe behind the portrait to those three pictures." },

@@ -4,6 +4,8 @@ A goofy point-and-click adventure in the style of the 1990s classics, told in fi
 
 **Play:** open `game/index.html` in a browser. Nothing to install. It needs a browser with 3D graphics (WebGL). Progress saves automatically. Each era is one continuous street: click anywhere to walk there, double-click to run, or click a place name to run straight to it.
 
+**Verbs:** Give, Pick up, Use, Open, Look at, Push, Close, Talk to, Pull. Pick one, then a thing; the sentence line shows what is about to happen. Without a verb, the one that lights up happens. On phones the menu can swap the panel for a ring of icons.
+
 | File | What it holds |
 |---|---|
 | `game/story.js` | Chapters 1 to 3: rooms, items, dialogue, puzzles and hints |
@@ -15,6 +17,7 @@ A goofy point-and-click adventure in the style of the 1990s classics, told in fi
 | `game/rooms3d.js` | The 12 places, their objects, doors, and what objects do when touched |
 | `game/world3d.js` | Keeps the 3D world in step with the story: camera, clicking, critters, title scene |
 | `game/sound.js` | Voices, lip sync, effects and music |
+| `game/verbs.js` | What each verb does to each thing, doors and drawers that stay open, and the lit verb |
 | `game/engine.js` | Walking, verbs, inventory, speech, cutscenes, saves, input |
 | `game/audio/` | Recorded voices (one file per stretch of story), effects and music |
 | `game/lib/` | three.js and the two fonts |

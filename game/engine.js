@@ -2,8 +2,8 @@
 // The 3D side of things (rooms, people, camera, picking) lives in world3d.js, and sound in sound.js.
 "use strict";
 const $ = id => document.getElementById(id), KEY = "leftovers-of-tomorrow-1";
-const VERBS = [["look", "Look at"], ["talk", "Talk to"], ["take", "Pick up"], ["use", "Use"], ["give", "Give"]];
-const fresh = () => ({ v: 2, hero: "mags", at: { mags: ["lobby", 520, 432], dewey: ["parlor", 940, 430], gus: ["pantry", 940, 430] }, inv: { mags: [], dewey: [], gus: [] }, f: {}, gags: {}, seen: {}, chap: 1, rule: "wander", started: false });
+const VERBS = [["give", "Give"], ["take", "Pick up"], ["use", "Use"], ["open", "Open"], ["look", "Look at"], ["push", "Push"], ["close", "Close"], ["talk", "Talk to"], ["pull", "Pull"], ["walk", "Walk to"]], VKEY = { g: "give", p: "take", u: "use", o: "open", l: "look", s: "push", c: "close", t: "talk", y: "pull", w: "walk" };
+const fresh = () => ({ v: 2, hero: "mags", at: { mags: ["lobby", 520, 432], dewey: ["parlor", 940, 430], gus: ["pantry", 940, 430] }, inv: { mags: [], dewey: [], gus: [] }, f: {}, gags: {}, seen: {}, open: {}, chap: 1, rule: "wander", started: false });
 let S = fresh(), verb = null, held = null, busy = false, playing = false, hover = null, fast = false, zip = false;
 let view = null, cast = [], skip = null, talking = null, walkTok = null, pointer = null, dragged = false, playT = 0;
 const cam = { x: 0, z: 1, shake: 0 }, size = { w: 960, h: 480, k: 1, vw: 960 };
@@ -32,8 +32,8 @@ function ui() {
 }
 function line() {
   bagFace();
-  const name = hover ? val(hover.name) : "", v = verb || (hover ? smart(hover) : null);
-  $("line").textContent = held ? `${verb === "give" ? "Give" : "Use"} ${ITEM[held][0]} ${verb === "give" ? "to" : "on"} ${name || "..."}` : v ? `${VERBS.find(x => x[0] === v)[1]} ${name || "..."}` : goalNow();
+  const s = sentence(hover), lit = hover && !verb && !held ? smart(hover) : ""; for (const b of $("verbs").children) b.classList.toggle("lit", b.dataset.v === lit); $("line").classList.toggle("idle", !verb && !held);
+  $("line").textContent = s || goalNow();
 }
 
 // ---------- talking
@@ -63,8 +63,6 @@ function choose(opts) {
 }
 async function card(t, big) { if (fast || zip) return; const c = $("card"); c.innerHTML = big ? "<small></small><b></b>" : "<b></b>"; if (big) c.firstChild.textContent = big; c.lastChild.textContent = t; c.classList.add("show"); sfx("whoosh"); if (big) sfx("gong"); let over = false; const said = wait(big ? 450 : 250).then(() => over ? 0 : narrate(big && big !== t ? `${big}. ${t}` : t)); await Promise.race([Promise.all([wait(big ? 2600 : 1400), said.then(ms => wait(ms + 200))]), new Promise(r => skip = r)]); over = true; skip = null; hush(); c.classList.remove("show"); }
 async function cut(r, title, fn, people = []) { const p = card(title); await wait(380); view = r; cast = people; $("skipBtn").hidden = fast; document.body.classList.add("scene"); bagOpen(false); draw(); await p; await wait(300); await fn(); $("skipBtn").hidden = true; document.body.classList.remove("scene"); zip = false; view = null; cast = []; draw(); }
-// First tap on something looks at it; once you know what it is, a tap uses it or picks it up
-const smart = p => { const v = val(p.v); return v !== "look" || !S.seen[p.id] ? v : DO[`use ${p.id}`] ? "use" : DO[`take ${p.id}`] ? "take" : v; };
 function pull(word = "PULL!", n = 14) { // tap it as fast as you like; there is no way to fail
   if (fast) return Promise.resolve();
   return new Promise(done => { let c = 0; const m = $("mash"), b = $("mashBtn"); b.textContent = word; $("mashBar").style.width = "0"; m.hidden = false; b.focus();
@@ -97,7 +95,7 @@ const SHRUG = {
   look: { mags: ["Yep. That's a thing."], dewey: ["I see it. It sees me."], gus: ["I don't like how it's just sitting there."] },
   give: { mags: ["I've got nothing for it but attitude."], dewey: ["It already has my friendship."], gus: ["I don't think it wants anything from me."] }
 };
-const shrug = v => { const a = SHRUG[v][S.hero]; return a[Math.floor(Math.random() * a.length)]; };
+Object.assign(SHRUG, WONT); const shrug = v => { const a = SHRUG[v][S.hero]; return a[Math.floor(Math.random() * a.length)]; };
 
 async function run_(fn) { return run(fn); }
 async function run(fn) { // one uninterruptible action, then the next chapter if this finished one
@@ -109,9 +107,10 @@ async function run(fn) { // one uninterruptible action, then the next chapter if
 async function act(v, id, item, fastFeet, r = S.at[S.hero][0]) {
   if (busy) return; const p = spots(r).find(q => q.id === id); if (!p) return; const o = p.o || 0;
   if (!await walk(clamp(val(p.x) + o, 40, 1240), p.y || 424, fastFeet, r) || busy) return;
+  if (v === "walk") { verb = null; ui(); return; } const asked = v; if (!item) v = means(v, id);
   await run(async () => {
-    const h = S.hero, b = val(p.box), a = val(p.actor); face(o + (a ? a[1] : b[0] + b[2] / 2)); if (v === "look") S.seen[id] = 1; await gesture(v, p, item);
-    if (item) { const f = DO[`use ${item} ${id}`]; if (f && await f(h, S) !== false) return; if (!f || id === "fridge") { if (id === "fridge") return sendMenu(item); await say(h, p.actor && id !== "linda" ? `I don't think ${val(p.name)} wants my ${ITEM[item][0]}.` : shrug("use")); } return; }
+    const h = S.hero, b = val(p.box), a = val(p.actor); face(o + (a ? a[1] : b[0] + b[2] / 2)); if (v === "look") S.seen[id] = 1; if (p.edge && (v === "close" || v === "push" || v === "pull")) { sfx("shut"); return say(h, ODD[v === "close" ? "doorshut" : "doorpush"][h]); } await gesture(v, p, item);
+    if (item) { const f = DO[`use ${item} ${id}`]; if (f && await f(h, S) !== false) return; if (!f || id === "fridge") { if (id === "fridge") return sendMenu(item); if (asked === "give" && !p.actor) return say(h, ODD.hands[h]); await say(h, p.actor && id !== "linda" ? `I don't think ${val(p.name)} wants my ${ITEM[item][0]}.` : shrug("use")); } return; }
     const f = DO[`${v} ${id}`]; if (f) await f(h, S); else await say(h, shrug(v));
   });
 }
@@ -131,7 +130,7 @@ const hint = () => say("prof", hintBox());
 
 // ---------- input
 const find = (id, r) => spots(r).find(q => q.id === id), spotOf = e => { const q = e ? pickAt(e.clientX, e.clientY) : null; return q?.id ? q : null; };
-function hit(id, fastFeet, r = room()) { if (!playing || busy) return; hover = find(id, r); if (!hover) return; if (verb === "give" && !held) verb = null; line(); act(verb || smart(hover), id, held, fastFeet, r); }
+function hit(id, fastFeet, r = room()) { if (!playing || busy) return; hover = find(id, r); if (!hover) return; if (verb === "give" && !held) { hover = null; bagOpen(true); $("inv").animate?.([{ scale: 1 }, { scale: 1.05 }, { scale: 1 }], 260); sound("no", .5); line(); return; } line(); act(verb || smart(hover), id, held, fastFeet, r); }
 const over = e => { const t = e.target.closest?.("#hot button"), q = t ? (([r, id]) => ({ r, id }))(t.dataset.spot.split("/")) : e.type === "pointermove" && !e.target.closest("#top, #map, #mash") ? pickAt(e.clientX, e.clientY) : null; hover = q?.id ? find(q.id, q.r) : null; $("stage").style.cursor = !busy && (q?.id || q?.pet) ? "pointer" : ""; if (!busy) line(); };
 $("hot").addEventListener("click", e => { const t = e.target.closest("button"); if (!t) return; e.stopPropagation(); if (skip) return skip(); const [r, id] = t.dataset.spot.split("/"); hit(id, false, r); }); $("hot").addEventListener("focusin", over);
 $("stage").addEventListener("pointerleave", () => { pointer = null; });
@@ -140,7 +139,7 @@ $("stage").addEventListener("click", async e => {
   if (e.target.closest("#top, #mash, #hot, #skipBtn, #coin") || tapUsed) return; if (skip) { skip(); return; } const m = e.target.closest("#map button"); if (busy || !playing) return;
   if (m) { if (m.dataset.r !== room()) { if (await walk(640, 432, true, m.dataset.r)) save(); } return; }
   const q = pickNear(e.clientX, e.clientY); if (!q) return; if (q.pet) { if (!held) pat(q.pet); return; } if (e.detail > 1) walk.run = true; if (q.id) { hit(q.id, e.detail > 1, q.r); return; }
-  ripple(e); if (await walk(clamp(q.x, 60, VW * 4 - 60) - base(room()), q.y, e.detail > 1)) save();
+  ripple(e); if (verb === "walk") { verb = null; ui(); } if (await walk(clamp(q.x, 60, VW * 4 - 60) - base(room()), q.y, e.detail > 1)) save();
 });
 // Fingers are wider than arrows: a tap that just misses something still counts
 function pickNear(x, y) { const q = pickAt(x, y); if (q?.id || q?.pet || !document.body.classList.contains("touch")) return q; for (const d of [16, 30]) for (let a = 0; a < 8; a++) { const n = pickAt(x + Math.cos(a * .785) * d, y + Math.sin(a * .785) * d); if (n?.id && !find(n.id, n.r)?.edge) return n; } return q; }
@@ -150,15 +149,15 @@ addEventListener("pointerdown", e => { if (!$("coin").hidden && !e.target.closes
 for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => { if (tapUsed) spent(); clearTimeout(finger?.t); finger = null; });
 $("stage").addEventListener("pointerdown", e => { if (tapUsed || e.button || e.target.closest("button")) return; const x = e.clientX, y = e.clientY; finger = { x, y, at: x, t: setTimeout(() => { if (finger && !finger.pan && wheel(x, y)) { tapUsed = true; coin.held = true; } }, 380) }; if (e.pointerType !== "mouse") nameAt(x, y); });
 $("stage").addEventListener("pointermove", e => { if (!finger || e.pointerType === "mouse") return; if (!finger.pan && Math.abs(e.clientX - finger.x) > 14) { finger.pan = 1; clearTimeout(finger.t); } if (finger.pan && playing && !view && !walkTok) { tapUsed = true; const d = (finger.at - e.clientX) / size.k; cam.pan = (cam.pan || 0) + d; cam.x = aim(); } finger.at = e.clientX; });
-$("stage").addEventListener("contextmenu", e => { e.preventDefault(); wheel(e.clientX, e.clientY); });
-$("inv").addEventListener("contextmenu", e => e.preventDefault());
+$("stage").addEventListener("contextmenu", e => { e.preventDefault(); if (!verbsOn) { wheel(e.clientX, e.clientY); return; } const q = pickNear(e.clientX, e.clientY); if (!q?.id || skip || busy || !playing) return; held = verb = null; hit(q.id, false, q.r); }); // right button: do the lit verb
+$("inv").addEventListener("contextmenu", e => { e.preventDefault(); const i = e.target.closest(".item")?.dataset.i; if (i && verbsOn && !busy && playing && e.pointerType !== "touch") { held = null; onItem("look", i); } });
 $("skipBtn").onclick = () => { zip = true; if (skip) skip(); };
 function ripple(e) { if (still) return; const b = $("stage").getBoundingClientRect(), d = document.createElement("i"); d.className = "ripple"; d.style.left = e.clientX - b.left + "px"; d.style.top = e.clientY - b.top + "px"; $("stage").append(d); setTimeout(() => d.remove(), 500); }
 $("panel").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (dragged || !b || b.dataset.c || busy || !playing) return;
-  if (b.dataset.v) { verb = verb === b.dataset.v ? null : b.dataset.v; if (!["use", "give"].includes(verb)) held = null; ui(); }
+  if (b.dataset.v) { verb = verb === b.dataset.v ? null : b.dataset.v; if (!["use", "give"].includes(verb)) held = null; hover = null; ui(); }
   else if (b.id === "bag") { if (held) { held = verb = null; ui(); } else bagOpen(!document.body.classList.contains("bagopen")); }
-  else if (b.dataset.i) { const i = b.dataset.i; bagOpen(false); if (verb === "look") run(() => say(S.hero, ITEM[i][1])); else if (held && held !== i) combine(held, i); else { held = held === i ? null : i; if (verb !== "give") verb = held ? "use" : null; ui(); } }
+  else if (b.dataset.i) { const i = b.dataset.i; bagOpen(false); if (verb && !["use", "give", "walk"].includes(verb)) onItem(verb, i); else if (held && held !== i) combine(held, i); else { held = held === i ? null : i; if (verb !== "give") verb = held ? "use" : null; ui(); } }
   else if (b.dataset.h) dropOn(b.dataset.h);
 });
 function dropOn(h) { if (held) { const i = held; if (h === S.hero) onSelf(i); else run(() => sendTo(i, h)); } else if (S.hero !== h) { walkTok = null; verb = hover = null; sfx("whoosh"); iris(async () => { S.hero = h; draw(); save(); }); } }
@@ -170,13 +169,14 @@ addEventListener("pointerup", dropped); addEventListener("pointercancel", droppe
 function reveal() { if (!playing || busy) return; const t = $("tags"), b = $("stage").getBoundingClientRect(), put = []; t.innerHTML = ""; for (const r of STRIP[era()]) if (tiles[r]?.on) for (const p of spots(r)) { const [X, Y] = spotScreen(r, p.id), x = X - b.left; let y = Y - b.top; if (x < 0 || x > size.w) continue; const e = document.createElement("span"); e.textContent = val(p.name); t.append(e); const w = e.offsetWidth / 2; for (let k = 0; k < 12 && put.some(([a, c, d]) => Math.abs(a - x) < w + d && Math.abs(c - y) < 25); k++) y += 13; put.push([x, y, w]); e.style.left = clamp(x, w + 4, size.w - w - 4) + "px"; e.style.top = y + "px"; } t.classList.add("show"); clearTimeout(reveal.t); reveal.t = setTimeout(() => t.classList.remove("show"), 2800); }
 addEventListener("keydown", e => {
   if (e.key === "Escape") { if (!$("coin").hidden) shutCoin(); else if (skip) skip(); else if (!$("menu").hidden) $("menu").hidden = true; else if (!busy) { verb = held = null; ui(); } }
+  const vk = VKEY[e.key.toLowerCase()]; if (vk && verbsOn && playing && !busy && !e.metaKey && !e.ctrlKey && !e.altKey && $("menu").hidden && $("puz").hidden) document.querySelector(`#verbs [data-v="${vk}"]`)?.click();
   if (e.key === " " && skip) { e.preventDefault(); skip(); } if (e.key === "h" && !e.metaKey && !e.ctrlKey) reveal();
   if (/^[1-3]$/.test(e.key) && playing && !busy && $("menu").hidden) document.querySelectorAll("#heroes button")[e.key - 1].click();
 });
 $("spotBtn").onclick = reveal; $("sound").onclick = () => { if (!muted && ac?.state !== "running") audio(); else setMute(!muted); soundLabel(); };
 let hintAt = "", hintN = 0; $("menuBtn").onclick = () => { $("chap").textContent = `Chapter ${S.chap}: ${CHAPTER[S.chap]}`; questMap(); const d = STEP.filter(q => q.ok(S)).length; $("prog").style.width = d / STEP.length * 100 + "%"; $("gagline").textContent = `Silly things found: ${Object.keys(S.gags).length} of ${Object.keys(GAGS).length}`; $("hintText").textContent = ""; $("hintBtn").textContent = "Give me a hint"; $("restart").textContent = "Start over"; $("goto").innerHTML = $("map").innerHTML; $("menu").hidden = false; $("menu").scrollTop = 0; $("menuClose").focus({ preventScroll: true }); };
 $("goto").onclick = async e => { const n = e.target.closest("button")?.dataset.r; if (!n) return; $("menuClose").click(); if (!busy && n !== room() && await walk(640, 432, true, n)) save(); };
-$("viewBtn").onclick = () => { setView(turned ? "up" : "side"); $("menu").hidden = true; }; $("classicBtn").onclick = () => { classic = !classic; keep("leftovers-classic", classic ? "1" : "0"); $("menu").hidden = true; resize(); draw(); };
+$("viewBtn").onclick = () => { setView(turned ? "up" : "side"); $("menu").hidden = true; }; $("classicBtn").onclick = () => { verbsOn = !verbsOn; keep("leftovers-words", verbsOn ? "1" : "0"); $("menu").hidden = true; resize(); draw(); };
 $("turn").onclick = e => { const v = e.target.closest("button")?.dataset.view; if (v) setView(v); };
 $("menuClose").onclick = () => { $("menu").hidden = true; if (!skip) hush(); }; $("hintBtn").onclick = () => { const k = nextStep()?.hint || ""; if (k !== hintAt) { hintAt = k; hintN = 0; } const t = hintBox(!hintN++); $("hintText").textContent = t; $("hintBtn").textContent = "Tell me more"; tell("prof", t); };
 $("restart").onclick = () => { if ($("restart").textContent !== "Really start over?") { $("restart").textContent = "Really start over?"; return; } if (busy) { $("restart").textContent = "Finish the scene first"; return; } $("menu").hidden = true; begin(true); };
@@ -185,7 +185,7 @@ $("playBtn").onclick = () => begin(true); $("cont").onclick = () => begin(false)
 async function begin(isNew) {
   audio(); hush(); $("title").hidden = $("end").hidden = true; posterOff(); playing = true; snap = true; verb = held = null; resize();
   if (!isNew) { draw(); return; }
-  S = fresh(); S.started = true; draw(); save(); await run(async () => { await card("Leftovers of Tomorrow"); await card(CHAPTER[1], "Chapter 1"); await wait(300); await INTRO(); }); if (S.chap === 1) toast(document.body.classList.contains("touch") ? "Tap to do things. Hold for the icon ring. Your pockets are in the corner." : "Click to do things. Hold the button for more choices.");
+  S = fresh(); S.started = true; draw(); save(); await run(async () => { await card("Leftovers of Tomorrow"); await card(CHAPTER[1], "Chapter 1"); await wait(300); await INTRO(); }); if (S.chap === 1) toast(document.body.classList.contains("touch") ? verbsOn ? "Pick a verb, then tap something. Or just tap, and the lit verb happens." : "Tap to do things. Hold for the icon ring. Your pockets are in the corner." : "Pick a verb, then click something. The right button does the lit verb.");
 }
 function ending() { const n = Object.keys(S.gags).length; $("endGags").textContent = `You found ${n} of ${Object.keys(GAGS).length} silly things.`; S = fresh(); save(); playing = false; $("end").hidden = false; endSound(); $("again").focus(); }
 

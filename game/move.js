@@ -70,9 +70,9 @@ async function gesture(v, p, item) {
     deal = { A, n, item, to }; A.face_ = headingTo(A, to, who ? 78 : 122); A.reach(pocket_(A)); await wait(170); holdItem(A, item, HELD * .2); const c = A.card; sound("cloth", .5, 1.2); tw(k => c.scale.setScalar(HELD / A.k * (.2 + .8 * ease(k))), 240); A.reach(chest(A)); await wait(260); await goReach(A, to, who);
     if (who) { const h = before(A, -.05, clamp((SHOULDER(A) + SHOULDER(who)) / 2 - .08, .7, 1.7), armLen(A) * .86); A.reach(h); if (who.arms[1] && !who.asleep) { who.busy = 1; who.reach(h, 1, pocket_(who)); setTimeout(() => { if (!deal) who.letGo(); who.busy = 0; }, 900); } who.feel?.("happy", 1200); if (!who.arms.length) who.move("hop"); objSound(p.id, n); }
     else { A.reach(to.clone()); await wait(230); touch(p.id, S.hero); } await wait(260);
-  } else if (v === "take" || v === "use") {
+  } else if (v === "take" || v === "use" || BODY[v]) {
     if (n.A && v === "take") { A.face_ = headingTo(A, to); await wait(120); }
-    await goReach(A, to, who); A.reach(to, 1, before(A, -.25, .9 * A.k, .3)); if (v === "use" && !who) A.reach(to.clone().add(V3(.16, 0, 0)), 0, before(A, .25, .9 * A.k, .3)); await wait(270); touch(p.id, S.hero); deal = { A, n, to }; await wait(170);
+    await goReach(A, to, who); A.reach(to, 1, before(A, -.25, .9 * A.k, .3)); if (v === "use" && !who) A.reach(to.clone().add(V3(.16, 0, 0)), 0, before(A, .25, .9 * A.k, .3)); await wait(270); if (BODY[v]) { await heave(v, p.id); A.letGo(); return; } touch(p.id, S.hero); deal = { A, n, to }; await wait(170);
   } else { A.face_ = headingTo(A, to, v === "talk" ? 74 : 100); if (to.y < .7 && v === "look") A.duckTo = .35; await wait(v === "talk" ? 90 : 210); }
 }
 function lost(i) { // the thing in your hand has just been used up: somebody takes it, or it goes into whatever it was used on
