@@ -590,7 +590,7 @@ THEMES.lab.art = { wall: 'tex_lab_wall_tile', wall2: 'tex_lab_wall_metal', floor
 THEMES.bunker.art = { wall: 'tex_bunker_wall_panel', wall2: 'tex_bunker_wall_brick', floor: 'tex_bunker_floor_grate', ceil: 'tex_bunker_ceiling' };
 // Scanned PBR materials from Poly Haven (CC0): [set, metres per tile, colour, metal, brightness]
 THEMES.dam.pbr = { wall: ['concrete_wall_006', 2.4, 0xffffff, 0, 1.3], wall2: ['rusty_metal_sheet', 1.8, 0xffffff, 1], floor: ['asphalt_02', 2.6, 0xffffff, 0, 1.1] };
-THEMES.lab.pbr = { wall: ['long_white_tiles', 1.2, 0xf2f7f4], wall2: ['painted_metal_shutter', 1.6, 0xdfe9e4, 1], floor: ['square_tiles', 1.5, 0xffffff, 0, 1.15] };
+THEMES.lab.pbr = { wall: ['long_white_tiles', 1.2, 0xbcc4bf], wall2: ['painted_metal_shutter', 1.6, 0xc9d3ce, 1], floor: ['square_tiles', 3, 0xa9aba8, 0, 1.15] };
 THEMES.bunker.pbr = { wall: ['concrete_block_wall', 2.0, 0xb4c2cc, 0, 1.15], wall2: ['factory_brick', 1.7, 0xc8c8c8], floor: ['metal_plate', 1.4, 0xa8aeb0, 1] };
 // Designed trims built as real geometry on every exposed wall: [which walls, from y, to y, material, stand-out]
 THEMES.dam.trims = [['all', 0, .42, 'hazard', .02], ['wall', 0, .1, ['painted_concrete_02', 1, 0x8a8a86], .035]];
@@ -624,7 +624,7 @@ function hazardTex() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; return ART.tex.hazard = t;
 }
 THEMES.dam.spriteLight = 1; THEMES.lab.spriteLight = .93; THEMES.bunker.spriteLight = .8;
-THEMES.dam.lampI = 1; THEMES.lab.lampI = .9; THEMES.bunker.lampI = 1.35;
+THEMES.dam.lampI = 1; THEMES.lab.lampI = .78; THEMES.bunker.lampI = 1.35;
 THEMES.dam.lamp = 0xffe2b8; THEMES.lab.lamp = 0xe2fff0; THEMES.bunker.lamp = 0xffc78a;
 THEMES.dam.grade = { tint: [.97, 1, 1.04], sat: 1.04, con: 1.05, exp: 1.0 };
 THEMES.lab.grade = { tint: [.98, 1.01, .99], sat: .96, con: 1.05, exp: .95 };
@@ -884,6 +884,22 @@ const lam = (color, map, o) => {
 const ASSET_LIST = ["rb_f01_body_c", "rb_f01_body_n", "rb_f01_body_r", "rb_f01_equipment_c", "rb_f01_equipment_n", "rb_f01_equipment_r", "rb_f01_head_c", "rb_f01_head_n", "rb_f01_head_r", "rb_f01_helmet_c", "rb_f01_helmet_n", "rb_f01_helmet_r", "rb_f02_body_c", "rb_f02_body_n", "rb_f02_body_r", "rb_f02_equipment_c", "rb_f02_equipment_n", "rb_f02_equipment_r", "rb_f02_head_c", "rb_f02_head_n", "rb_f02_head_r", "rb_f02_helmet_c", "rb_f02_helmet_n", "rb_f02_helmet_r", "rb_m01_body_c", "rb_m01_body_n", "rb_m01_body_r", "rb_m01_combat_knife_c", "rb_m01_combat_knife_n", "rb_m01_combat_knife_r", "rb_m01_equipment_c", "rb_m01_equipment_n", "rb_m01_equipment_r", "rb_m01_head_c", "rb_m01_head_n", "rb_m01_head_r", "rb_m01_helmet_c", "rb_m01_helmet_n", "rb_m01_helmet_r", "rb_m02_body_c", "rb_m02_body_n", "rb_m02_body_r", "rb_m02_head_c", "rb_m02_head_n", "rb_m02_head_r", "rb_m03_body_c", "rb_m03_body_n", "rb_m03_body_r", "rb_m03_equipment_c", "rb_m03_equipment_n", "rb_m03_equipment_r", "rb_m03_head_c", "rb_m03_head_n", "rb_m03_head_r", "rb_m03_helmet_c", "rb_m03_helmet_n", "rb_m03_helmet_r", "rb_m03_pistol_c", "rb_m03_pistol_n", "rb_m03_pistol_r", "rb_m04_body_c", "rb_m04_body_n", "rb_m04_body_r", "rb_m04_equipment_c", "rb_m04_equipment_n", "rb_m04_equipment_r", "rb_m04_head_c", "rb_m04_head_n", "rb_m04_head_r", "rb_m04_helmet_c", "rb_m04_helmet_n", "rb_m04_helmet_r", "rb_m05_body_c", "rb_m05_body_n", "rb_m05_body_r", "rb_m05_head_c", "rb_m05_head_n", "rb_m05_head_r", "rb_m06_body_c", "rb_m06_body_n", "rb_m06_body_r", "rb_m06_head_c", "rb_m06_head_n", "rb_m06_head_r", "gun_m4_c", "gun_m4_n", "gun_m4_orm", "human_face", "human_face_n", "human_eye", "human_mask", "human_cloth_n", "human_cloth_ao", "char_guard_arm", "char_guard_face_01", "char_guard_face_02", "char_guard_face_03", "char_guard_face_04", "char_guard_head_back", "char_guard_leg", "char_guard_torso_back", "char_guard_torso_front", "char_kessler_arm", "char_kessler_face", "char_kessler_head_back", "char_kessler_leg", "char_kessler_torso_back", "char_kessler_torso_front", "char_scientist_arm", "char_scientist_face_01", "char_scientist_face_02", "char_scientist_face_03", "char_scientist_head_back", "char_scientist_leg", "char_scientist_torso_back", "char_scientist_torso_front", "char_trooper_arm", "char_trooper_face_01", "char_trooper_face_02", "char_trooper_face_03", "char_trooper_head_back", "char_trooper_leg", "char_trooper_torso_back", "char_trooper_torso_front", "char_varga_arm", "char_varga_face", "char_varga_head_back", "char_varga_leg", "char_varga_torso_back", "char_varga_torso_front", "fx_blood_01", "fx_blood_02", "fx_bullet_hole", "fx_explosion_01", "fx_explosion_02", "fx_explosion_03", "fx_explosion_04", "fx_explosion_05", "fx_explosion_06", "fx_muzzle_flash_01", "fx_muzzle_flash_02", "fx_muzzle_flash_03", "fx_scorch", "fx_smoke_01", "fx_smoke_02", "fx_smoke_03", "fx_smoke_04", "fx_sparks_01", "fx_sparks_02", "fx_sparks_03", "obj_barrel", "obj_crate", "obj_mainframe", "obj_mainframe_screen_01", "obj_mainframe_screen_02", "obj_mainframe_screen_03", "obj_security_camera", "obj_tank_nerve_agent", "obj_uplink_box", "obj_uplink_dish", "pickup_ammo_9mm", "pickup_ammo_magnum", "pickup_ammo_rifle", "pickup_armor", "pickup_intel_codes", "pickup_intel_schematics", "pickup_keycard", "portrait_hale", "portrait_kessler", "portrait_ng", "portrait_rook", "portrait_shaw", "portrait_varga", "tex_bunker_ceiling", "tex_bunker_floor_grate", "tex_bunker_wall_brick", "tex_bunker_wall_panel", "tex_dam_floor_ground", "tex_dam_sky", "tex_dam_wall_concrete", "tex_dam_wall_metal", "tex_door", "tex_door_locked", "tex_lab_ceiling_panel", "tex_lab_floor_tile", "tex_lab_wall_metal", "tex_lab_wall_tile", "ui_keycard_icon", "ui_mission_bunker", "ui_mission_dam", "ui_mission_lab", "ui_title_background", "wpn_fists_fp_idle", "wpn_fists_fp_punch", "wpn_fists_icon", "wpn_grenade_fp_idle", "wpn_grenade_fp_throw", "wpn_grenade_icon", "wpn_krait_fp_aim", "wpn_krait_fp_fire", "wpn_krait_fp_idle", "wpn_krait_fp_reload_01", "wpn_krait_fp_reload_02", "wpn_krait_icon", "wpn_ks7_fp_aim", "wpn_ks7_fp_fire", "wpn_ks7_fp_idle", "wpn_ks7_fp_reload_01", "wpn_ks7_fp_reload_02", "wpn_ks7_icon", "wpn_pk9_fp_aim", "wpn_pk9_fp_fire", "wpn_pk9_fp_idle", "wpn_pk9_fp_reload_01", "wpn_pk9_fp_reload_02", "wpn_pk9_icon", "wpn_rattler_fp_aim", "wpn_rattler_fp_fire", "wpn_rattler_fp_idle", "wpn_rattler_fp_reload_01", "wpn_rattler_fp_reload_02", "wpn_rattler_icon", "pbr_asphalt_02_arm", "pbr_asphalt_02_diff", "pbr_asphalt_02_nor", "pbr_concrete_block_wall_arm", "pbr_concrete_block_wall_diff", "pbr_concrete_block_wall_nor", "pbr_concrete_wall_006_arm", "pbr_concrete_wall_006_diff", "pbr_concrete_wall_006_nor", "pbr_factory_brick_arm", "pbr_factory_brick_diff", "pbr_factory_brick_nor", "pbr_metal_plate_arm", "pbr_metal_plate_diff", "pbr_metal_plate_nor", "pbr_painted_metal_shutter_arm", "pbr_painted_metal_shutter_diff", "pbr_painted_metal_shutter_nor", "pbr_rusty_metal_sheet_arm", "pbr_rusty_metal_sheet_diff", "pbr_rusty_metal_sheet_nor", "pbr_green_metal_rust_arm", "pbr_green_metal_rust_diff", "pbr_green_metal_rust_nor", "pbr_long_white_tiles_arm", "pbr_long_white_tiles_diff", "pbr_long_white_tiles_nor", "pbr_painted_concrete_arm", "pbr_painted_concrete_diff", "pbr_painted_concrete_nor", "pbr_rusty_painted_metal_arm", "pbr_rusty_painted_metal_diff", "pbr_rusty_painted_metal_nor", "pbr_square_tiles_arm", "pbr_square_tiles_diff", "pbr_square_tiles_nor", "pbr_painted_concrete_02_arm", "pbr_painted_concrete_02_diff", "pbr_painted_concrete_02_nor"];
 const ART = { img: {}, tex: {}, env: {}, models: {}, ready: false, loading: null };
 const artOn = () => save.opts.art !== false;
+function flattenModel(root) {   // bake node transforms and merge parts that share a material: one mesh per material
+  root.updateMatrixWorld(true); const by = new Map(), out = new THREE.Group();
+  root.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    (by.get(o.material) || by.set(o.material, []).get(o.material)).push(g); });
+  for (const [mat, gs] of by) {
+    const names = Object.keys(gs[0].attributes).filter(a => gs.every(g => g.attributes[a] && g.attributes[a].itemSize === gs[0].attributes[a].itemSize));
+    const m = new THREE.BufferGeometry(), idx = []; let base = 0;
+    for (const a of names) { const sz = gs[0].attributes[a].itemSize, arr = new Float32Array(gs.reduce((t, g) => t + g.attributes[a].count * sz, 0)); let o = 0;
+      for (const g of gs) { const A = g.attributes[a]; for (let i = 0; i < A.count; i++) for (let j = 0; j < sz; j++) arr[o++] = A.array[i * sz + j] === undefined ? 0 : (A.normalized ? A.getComponent ? A.getComponent(i, j) : A.array[i * sz + j] : A.array[i * sz + j]); }
+      m.setAttribute(a, new THREE.BufferAttribute(arr, sz)); }
+    for (const g of gs) { const I = g.index.array; for (let i = 0; i < I.length; i++) idx.push(I[i] + base); base += g.attributes.position.count; }
+    m.setIndex(idx); m.computeBoundingBox(); m.computeBoundingSphere(); out.add(new THREE.Mesh(m, mat));
+  }
+  return out;
+}
+const PROP_MODELS = ['milcrate', 'generator', 'powerbox', 'jerrycan', 'desk', 'pcrate', 'cardboard', 'toolchest', 'barrier', 'fluor', 'shelves', 'shelves2', 'utilbox', 'wcrate', 'ammobox'];   // Poly Haven (CC0), simplified
 function loadArt() {
   if (ART.loading) return ART.loading;
   ART.loading = Promise.all(ASSET_LIST.map(n => new Promise(res => {
@@ -910,10 +926,10 @@ function loadArt() {
   }), new Promise(res => {   // motion capture for the scanned soldiers (Rocketbox, MIT)
     const url = (window.__ART && __ART.model_motion) || 'assets/model_motion.json';
     fetch(url).then(r => r.json()).then(j => { ART.motion = j; res(); }, () => res());
-  })]).concat(['barrel'].map(n => new Promise(res => {   // Poly Haven 3D props (CC0), self-contained glTF
+  })]).concat(['barrel', ...PROP_MODELS].map(n => new Promise(res => {   // Poly Haven 3D props (CC0), self-contained glTF
     if (!THREE.GLTFLoader) return res();
     const url = (window.__ART && __ART['model_' + n]) || ('assets/model_' + n + '.gltf');
-    try { new THREE.GLTFLoader().load(url, g => { ART.models[n] = g.scene; res(); }, undefined, () => res()); } catch (e) { res(); }
+    try { new THREE.GLTFLoader().load(url, g => { ART.models[n] = n === 'barrel' ? g.scene : flattenModel(g.scene); res(); }, undefined, () => res()); } catch (e) { res(); }
   })))).then(() => { ART.ready = true; });
   return ART.loading;
 }
@@ -1007,7 +1023,7 @@ function buildLevel(m) {
   missionEnv(m.theme);
   const th = G.theme = THEMES[m.theme]; G.H = th.H;
   const rows = m.map; G.Hh = rows.length; G.W = Math.max(...rows.map(r => r.length));
-  G.grid = []; G.doors = []; G.actors = []; G.shootables = []; G.pickups = []; G.grenades = []; G.parts = []; G.decals = []; G.hats = []; G.fx = []; G.cameras = []; G.spawns = []; G.props = [];
+  G.grid = []; G.doors = []; G.actors = []; G.shootables = []; G.pickups = []; G.grenades = []; G.parts = []; G.decals = []; G.hats = []; G.fx = []; G.cameras = []; G.spawns = []; G.props = []; G.propChunks = []; PB.clear();
   const H = G.H;
   scene.background = new THREE.Color(th.fog);
   scene.fog = new THREE.Fog(th.fog, th.near, th.far);
@@ -1086,7 +1102,13 @@ function buildLevel(m) {
       const c = cellAt(x, z); if (!c || c.wall) continue; const [wx, wz] = center(x, z);
       const red = m.theme === 'bunker' && Math.random() < .2;
       G.lamps.push({ x: wx, y: H - .35, z: wz, red, flicker: Math.random() < .07 });
-      const fx = new THREE.Mesh(fixGeo, basic(red ? 0xff5040 : th.lamp)); fx.position.set(wx, H - .04, wz); scene.add(fx);
+      if (!red && ART.models.fluor && artOn()) {   // a sheet-metal batten housing with two real fluorescent tubes under it
+        const fg = new THREE.Group(), hs = new THREE.Mesh(FIX_HOUSING || (FIX_HOUSING = rbox(1.32, .07, .34, .02, 2)), FIX_MAT || (FIX_MAT = withEnv(new THREE.MeshStandardMaterial({ color: 0x8a8e90, metalness: .6, roughness: .45 }))));
+        hs.position.y = -.035; fg.add(hs);
+        for (const tz of [-.08, .08]) { const fm = propModel('fluor', null); if (!fm) break; fm.grp.scale.set(1.36, 1, 1); fm.grp.position.set(-fm.off.x * 1.36, -.07 - fm.size.y, tz - fm.off.z);
+          fm.meshes.forEach(o => { if (o.material.emissiveMap) { o.material.emissive.setHex(th.lamp); o.material.emissiveIntensity = 2.4; } }); fg.add(fm.grp); }
+        fg.position.set(wx, H, wz); fg.rotation.y = (x + z) % 4 ? 0 : Math.PI / 2; batchAdd(fg, true);
+      } else { const fx = new THREE.Mesh(fixGeo, basic(red ? 0xff5040 : th.lamp)); fx.position.set(wx, H - .04, wz); scene.add(fx); }
     }
   }
   // entities
@@ -1114,6 +1136,81 @@ function buildLevel(m) {
       case 'C': makeCamera(x, z); break;
       case 'R': G.spawns.push({ x: wx, z: wz }); break;
       case 'X': { const ring = new THREE.Mesh(new THREE.RingGeometry(.7, 1.1, 20), new THREE.MeshBasicMaterial({ color: 0xe3b23c, transparent: true, opacity: .55, side: THREE.DoubleSide, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(wx, .03, wz); scene.add(ring); G.exitRing = ring; break; }
+    }
+  }
+  dressLevel(m); batchBuild();
+}
+// set dressing: real props along the walls, chosen per mission, the same every run, solid to walk into and to bullets
+const DRESS = {   // [model, weight, mode, height in metres (default: the model's own real size)]
+  dam: [['barrier', 3.5], ['milcrate', 1.5], ['wcrate', 2.2, 'stack'], ['jerrycan', 1.2, 'cluster'], ['generator', 1.3], ['pcrate', 1.4, 'stack'], ['utilbox', 1.6], ['powerbox', 1, 'wall']],
+  lab: [['shelves', 2.6, 0, 1.95], ['shelves2', 1.4], ['cardboard', 3, 'stack'], ['pcrate', .9, 'stack'], ['toolchest', 1.1], ['desk', 1.6], ['utilbox', .8], ['powerbox', 1.4, 'wall']],
+  bunker: [['milcrate', 1.6], ['wcrate', 2.4, 'stack'], ['shelves2', 1.6], ['shelves', 1.2, 0, 1.95], ['generator', 1.5], ['toolchest', 1.3], ['desk', 1.1], ['utilbox', 1.2], ['powerbox', 1.6, 'wall'], ['jerrycan', 1, 'cluster'], ['cardboard', 1.2, 'stack']],
+};
+let FIX_HOUSING = null, FIX_MAT = null;
+// static props are drawn instanced: one draw per model part per 12 m block, blocks out of view are skipped
+const PB = new Map(), PCH = 18;
+function batchAdd(grp, noShadow) {
+  grp.updateMatrixWorld(true); const ck = Math.floor(grp.position.x / PCH) + ',' + Math.floor(grp.position.z / PCH);
+  grp.traverse(o => { if (!o.isMesh) return; const k = o.geometry.uuid + '|' + o.material.uuid + '|' + ck;
+    let e = PB.get(k); if (!e) PB.set(k, e = { geo: o.geometry, mat: o.material, ck, sh: !noShadow, m: [] }); e.m.push(o.matrixWorld.clone()); });
+}
+function batchBuild() {
+  const C = new Map(), b = new THREE.Box3();
+  for (const e of PB.values()) {
+    const im = new THREE.InstancedMesh(e.geo, e.mat, e.m.length); e.m.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false;
+    if (HQ) { im.castShadow = e.sh; im.receiveShadow = true; }
+    let c = C.get(e.ck); if (!c) { c = { grp: new THREE.Group(), box: new THREE.Box3(), sphere: new THREE.Sphere(), meshes: [] }; C.set(e.ck, c); scene.add(c.grp); }
+    c.grp.add(im); if (e.sh) c.meshes.push(im);
+    if (!e.geo.boundingBox) e.geo.computeBoundingBox(); e.m.forEach(m => c.box.union(b.copy(e.geo.boundingBox).applyMatrix4(m)));
+  }
+  PB.clear(); G.propChunks = [...C.values()];
+  for (const c of G.propChunks) { c.box.getBoundingSphere(c.sphere); if (!c.meshes.length) continue;
+    const sh = { kind: 'prop', meshes: c.meshes, hp: Infinity, pos: c.sphere.center.clone(), dead: false }; c.meshes.forEach(m => m.userData.shoot = sh); G.shootables.push(sh); }
+}
+const _pfr = new THREE.Frustum(), _pfm = new THREE.Matrix4();
+function cullProps() {
+  if (!G.propChunks || !G.propChunks.length) return; camera.updateMatrixWorld(); _pfm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _pfr.setFromProjectionMatrix(_pfm);
+  const far = ((G.theme && G.theme.far) || 60) + 4, cp = camera.position;
+  for (const c of G.propChunks) { const d = c.sphere.center.distanceTo(cp) - c.sphere.radius; c.grp.visible = d < 6 || (d < far && _pfr.intersectsSphere(c.sphere)); }
+}
+function dressLevel(m) {
+  const set = DRESS[m.theme]; if (!set || !artOn() || !set.every(([n]) => ART.models[n])) return;
+  let seed = 9173 + m.theme.length * 131 + G.W * 7 + G.Hh; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const tot = set.reduce((a, e) => a + e[1], 0), pickE = () => { let r = rnd() * tot; for (const e of set) if ((r -= e[1]) <= 0) return e; return set[0]; };
+  const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const HT = {}; set.forEach(e => HT[e[0]] = e[3] || null);
+  const place = (n, wx, wz, yaw, y, solid) => {
+    const pm = propModel(n, HT[n]); if (!pm) return null;
+    pm.grp.position.set(wx, y || 0, wz); pm.grp.rotation.y = yaw; pm.grp.children[0].position.x -= pm.off.x; pm.grp.children[0].position.z -= pm.off.z;
+    batchAdd(pm.grp);
+    if (solid) { const w = pm.size.x, d = pm.size.z, r = Math.min(w, d) / 2 + .05, n2 = Math.max(1, Math.round(w / (r * 2))), ax = Math.cos(yaw), az = -Math.sin(yaw);
+      for (let i = 0; i < n2; i++) { const t = n2 === 1 ? 0 : (i / (n2 - 1) - .5) * (w - r * 2); G.props.push({ x: wx + ax * t, z: wz + az * t, r }); } }
+    return pm;
+  };
+  for (let z = 1; z < G.Hh - 1; z++) for (let x = 1; x < G.W - 1; x++) {
+    const c = cellAt(x, z); if (!c || c.ch !== '.' || c.solidObj) continue;
+    const walls = D4.filter(([dx, dz]) => { const n = cellAt(x + dx, z + dz); return n && n.wall; });
+    if (!walls.length || walls.length > 2) continue;
+    if (D4.some(([dx, dz]) => { const n = cellAt(x + dx, z + dz); return n && (n.door || n.exit || 'PDKXT'.includes(n.ch)); })) continue;   // keep doorways and objectives clear
+    const [dx, dz] = walls[Math.floor(rnd() * walls.length)], opp = cellAt(x - dx, z - dz);
+    if (opp && opp.wall && rnd() < .75) continue;   // narrow corridors stay mostly clear
+    if (rnd() > (HQ ? .5 : .34)) continue;
+    const [n, , mode] = pickE(), [cx, cz] = center(x, z), yaw = Math.atan2(-dx, -dz), lx = -dz, lz = dx;   // lx,lz: along the wall
+    const sz = new THREE.Box3().setFromObject(ART.models[n]).getSize(new V3()); if (HT[n]) sz.multiplyScalar(HT[n] / sz.y);
+    const depth = sz.z, slide = (rnd() - .5) * Math.max(0, S - sz.x - .5), jit = (rnd() - .5) * .16;
+    const wx = cx + dx * (S / 2 - depth / 2 - (mode === 'wall' ? .0 : .08)) + lx * slide, wz = cz + dz * (S / 2 - depth / 2 - (mode === 'wall' ? .0 : .08)) + lz * slide;
+    if (mode === 'wall') { place(n, wx, wz, yaw, 1.05, false); continue; }
+    if (mode === 'stack') { const k = 1 + Math.floor(rnd() * 3); for (let i = 0; i < k; i++) place(n, wx + (rnd() - .5) * .06, wz + (rnd() - .5) * .06, yaw + (rnd() - .5) * .35, i * sz.y * .985, i === 0);
+      if (rnd() < .5) place(n, wx + lx * (sz.x + .08), wz + lz * (sz.x + .08), yaw + (rnd() - .5) * .3, 0, true); continue; }
+    if (mode === 'cluster') { const k = 1 + Math.floor(rnd() * 3); for (let i = 0; i < k; i++) place(n, wx + lx * (i - (k - 1) / 2) * (sz.x + .06), wz + lz * (i - (k - 1) / 2) * (sz.x + .06), yaw + (rnd() - .5) * .4, 0, true); continue; }
+    place(n, wx, wz, yaw + jit, 0, true);
+    const LV = { shelves: [.055, .295, .53, .765], shelves2: [.135, .465, .755] }[n];
+    if (LV) for (const f of LV) {   // stock the shelves: a few boxes and crates per board, some boards half empty
+      const hy = f * sz.y + .012, k = Math.floor(rnd() * 3.2);
+      for (let i = 0; i < k; i++) { const it = 'cardboard', u = (i + .5) / Math.max(1, k) - .5 + (rnd() - .5) * .12, bw = sz.x * .82;
+        const pm = propModel(it, it === 'cardboard' ? .26 + rnd() * .05 : .22); if (!pm) break;
+        pm.grp.position.set(wx + lx * u * bw, hy, wz + lz * u * bw); pm.grp.rotation.y = yaw + (rnd() - .5) * .5 + (rnd() < .5 ? Math.PI / 2 : 0); pm.grp.children[0].position.x -= pm.off.x; pm.grp.children[0].position.z -= pm.off.z;
+        batchAdd(pm.grp); }
     }
   }
 }
@@ -1239,13 +1336,13 @@ function makeTarget(x, z) {
 // a Poly Haven model scaled to a height, materials adapted to the graphics mode
 function propModel(n, height) {
   const src = artOn() && ART.models[n]; if (!src) return null;
-  const g = src.clone(true), bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new V3()), k = height / sz.y;
+  const g = src.clone(true), bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new V3()), k = height ? height / sz.y : 1;
   g.scale.setScalar(k); g.position.y = -bb.min.y * k;
   const meshes = []; g.traverse(o => { if (!o.isMesh) return; meshes.push(o);
     const m0 = o.material; ART.propMat = ART.propMat || {}; const key = (HQ ? 'S' : 'L') + m0.uuid;
     o.material = ART.propMat[key] || (ART.propMat[key] = HQ ? m0 : lam(0xffffff, m0.map));
     if (HQ) withEnv(o.material); });
-  const grp = new THREE.Group(); grp.add(g); return { grp, meshes };
+  const grp = new THREE.Group(); grp.add(g); return { grp, meshes, size: sz.clone().multiplyScalar(k), off: bb.getCenter(new V3()).multiplyScalar(k) };
 }
 function makeBarrel(wx, wz) {
   const pm = propModel('barrel', 1.25);
@@ -1780,15 +1877,18 @@ function spawnPickup(type, data, x, z) {
   let mesh;
   const icon = type === 'weapon' && artTex({ pk9: 'wpn_pk9_icon', rattler: 'wpn_rattler_icon', ks7: 'wpn_ks7_icon', krait: 'wpn_krait_icon' }[data[0]]);
   const box6 = (t, side) => { const f = lam(0xffffff, t), sd = side != null ? lam(side) : f; return [sd, sd, sd, sd, f, f]; };
-  if (icon) { mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, .5), new THREE.MeshLambertMaterial({ map: icon, transparent: true, alphaTest: .4, side: THREE.DoubleSide })); }
+  let ground = false;
+  if (type === 'weapon' && ART.guns && artOn() && (mesh = gunModel3(data[0]))) { const g = new THREE.Group(); mesh.rotation.set(0, rand(0, 6.28), Math.PI / 2); mesh.position.y = .035; g.add(mesh); mesh = g; ground = true; }
+  else if (type === 'ammo' && data[0] !== 'grenade' && (mesh = propModel('ammobox', .2))) { mesh = mesh.grp; mesh.rotation.y = rand(0, 6.28); ground = true; }
+  else if (icon) { mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, .5), new THREE.MeshLambertMaterial({ map: icon, transparent: true, alphaTest: .4, side: THREE.DoubleSide })); }
   else if (type === 'weapon') { mesh = new THREE.Group(); const b = new THREE.Mesh(boxGeo(.7, .14, .14), lam(data[0] === 'krait' ? 0xc8ccd0 : 0x2a2b2e)); mesh.add(b); const gr = new THREE.Mesh(boxGeo(.1, .25, .1), lam(0x5a3a22)); gr.position.set(-.15, -.15, 0); mesh.add(gr); if (data[0] === 'ks7') { const st = new THREE.Mesh(boxGeo(.3, .16, .12), lam(0x6b4423)); st.position.x = -.45; mesh.add(st); } }
   else if (type === 'ammo' && artTex({ '9mm': 'pickup_ammo_9mm', rifle: 'pickup_ammo_rifle', magnum: 'pickup_ammo_magnum' }[data[0]])) { mesh = new THREE.Mesh(boxGeo(.42, .36, .3), lam(0xffffff, artTex({ '9mm': 'pickup_ammo_9mm', rifle: 'pickup_ammo_rifle', magnum: 'pickup_ammo_magnum' }[data[0]]))); }
   else if (type === 'ammo') { mesh = new THREE.Mesh(boxGeo(.45, .3, .3), lam(data[0] === 'grenade' ? 0x3d5a2a : 0x6b6a2c)); if (data[0] === 'grenade') mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(.2, 0), lam(0x3d5a2a)); }
   else if (type === 'armor') { mesh = new THREE.Mesh(boxGeo(.6, .7, .2), artTex('pickup_armor') ? box6(artTex('pickup_armor'), 0x2f4b72) : lam(0x2f4b72)); }
   else if (type === 'key') { mesh = new THREE.Mesh(boxGeo(.36, .03, .24), lam(0xffffff, artTex('pickup_keycard') || tex('card'))); }
   else if (type === 'intel') { const it = artTex(G.mission.id === 'dam' ? 'pickup_intel_schematics' : 'pickup_intel_codes'); mesh = new THREE.Mesh(boxGeo(.55, .06, .55), it ? [lam(0xd8c58e), lam(0xd8c58e), lam(0xffffff, it), lam(0xd8c58e), lam(0xd8c58e), lam(0xd8c58e)] : lam(0xffffff, tex('intel'))); mesh.rotation.x = .5; }
-  mesh.position.set(x, .45, z); scene.add(mesh); markShadows(mesh);
-  G.pickups.push({ type, data, mesh, x, z, t: rand(0, 6) });
+  mesh.position.set(x, ground ? 0 : .45, z); scene.add(mesh); markShadows(mesh);
+  G.pickups.push({ type, data, mesh, x, z, t: rand(0, 6), ground });
 }
 function givePickup(p) {
   const pl = G.player; let msg = '';
@@ -1962,7 +2062,7 @@ function shoot(o, d, dmg, src, pierce, tracerFrom) {
     const p = o.clone().addScaledVector(d, wh.t);
     addDecal(p, wh.n, wh.door); burst(p.clone().addScaledVector(wh.n, .05), 0xb8b0a0, 3, 2.5, 9, .35);
     if (wh.door) flip(p.clone().addScaledVector(wh.n, .1), 'fx_sparks_0', 3, .5, .2, true);
-    smoke(p.clone().addScaledVector(wh.n, .15), 1, .55, .9, 0xbdb5a5, .25, .45);
+    smoke(p.clone().addScaledVector(wh.n, .12), 1, .32, .7, 0x8f897f, .18, .4);
     if (src === 'player') sfx('impact', p, .6);
     if (Math.random() < .12) sfx('ricochet', p);
   }
@@ -2803,7 +2903,7 @@ function buildVM3(id) {
     placeHand(rh, ...G2.r); placeHand(lh, ...G2.l); gun.add(rh); gun.add(lh);
     applyPose(rh, real ? 'rgrip' : 'grip', true); applyPose(lh, GRIPS[id] ? (real ? 'runder' : 'under') : (real ? 'rcup' : 'cup'));
     ud.rh = rh; ud.lh = lh; ud.lhHome = lh.position.clone(); ud.lhQ = lh.quaternion.clone();
-    ud.hip = id === 'ks7' ? [.12, -.135, -.29] : id === 'rattler' ? [.115, -.13, -.3] : [.1, -.12, -.285];
+    ud.hip = id === 'ks7' ? [.12, -.135, -.29] : id === 'rattler' ? [.115, -.13, -.3] : [.135, -.15, -.3];
     ud.adsZ = id === 'ks7' ? -.2 : id === 'rattler' ? -.25 : -.27;
   } else if (id === 'fists') {
     const rh = fpHand(1), lh = fpHand(-1); applyPose(rh, 'fist'); applyPose(lh, 'fist');
@@ -3365,7 +3465,7 @@ function buildVM(id) {
 function vmEffects(id) {
   if (!vmCur || !vmCur.visible) return; const mz = new V3(); vmCur.userData.muzzle.getWorldPosition(mz);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('smoke'), color: 0xd0d0d0, transparent: true, depthWrite: false, opacity: 0 }));
-  sp.position.copy(mz); vScene.add(sp); G.vfx.push({ sp, t: 0, dur: .7, scale: .1, s0: .6, grow: 2.2, op: .28, rise: .12, drift: new V3(.05, 0, -.05) });
+  sp.position.copy(mz); vScene.add(sp); { const k = vmCur.userData.vmk || 1; G.vfx.push({ sp, t: 0, dur: .6, scale: .1, s0: .32 * k, grow: 1.4 * k, op: WEAPONS[id].silenced ? .1 : .16, rise: .08 * k, drift: new V3(.04, 0, -.04).multiplyScalar(k) }); }
   if (id !== 'krait') {
     const sh = new THREE.Mesh(boxGeo(.011, .011, .032), lam(0xc8a040, null, { metal: .85, rough: .3 }));
     sh.position.copy(vmCur.localToWorld(new V3(.03, .05, -.04))); if (vmCur.userData.vmk) sh.scale.setScalar(vmCur.userData.vmk); vScene.add(sh);
@@ -3552,7 +3652,7 @@ function drawHUD() {
   const w = innerWidth, h = innerHeight; hx.clearRect(0, 0, w, h);
   const p = G.player; if (!p || G.state === 'menu' || G.state === 'intro') return;
   drawWeaponSprite(p, w, h);
-  if (p.hurt > 0) { hx.fillStyle = `rgba(190,0,0,${p.hurt * .7})`; hx.fillRect(0, 0, w, h); }
+  if (p.hurt > 0) { const g = hx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .28, w / 2, h / 2, Math.max(w, h) * .62); g.addColorStop(0, 'rgba(160,0,0,0)'); g.addColorStop(1, `rgba(150,0,0,${Math.min(.75, p.hurt * 1.5)})`); hx.fillStyle = g; hx.fillRect(0, 0, w, h); }
   if (p.dead) { hx.fillStyle = `rgba(120,0,0,${Math.min(.6, p.deathT * .4)})`; hx.fillRect(0, 0, w, h); return; }
   // crosshair / aiming reticle
   const optic = vmCur && vmCur.userData.optic && p.vm3 && p.vm3.aimK > .8;
@@ -3754,7 +3854,7 @@ function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
   trackFps(raw);
   if (G.state === 'play' || G.state === 'intro') update(dt);
-  if (G.state !== 'menu') render();
+  if (G.state !== 'menu') { cullProps(); render(); }
   drawHUD();
 }
 function update(dt) {
@@ -3846,7 +3946,7 @@ function updateMisc(dt) {
     if (g.fuse <= 0) { scene.remove(g.m); explode(np, 5, g.src); }
   }
   G.grenades = G.grenades.filter(g => g.fuse > 0);
-  for (const pk of G.pickups) { pk.t += dt; pk.mesh.rotation.y += dt * 1.6; pk.mesh.position.y = .45 + Math.sin(pk.t * 2.5) * .08; }
+  for (const pk of G.pickups) { pk.t += dt; if (pk.ground) continue; pk.mesh.rotation.y += dt * 1.6; pk.mesh.position.y = .45 + Math.sin(pk.t * 2.5) * .08; }
   if (G.screenMat) G.screenMat.map = G.screenFrames[Math.floor(G.time / .7) % 3];
   for (const s of G.shootables) if (s.kind === 'target' && !s.dead) s.light.visible = (G.time * 2 | 0) % 2 === 0;
   if (G.exitRing) { G.exitRing.rotation.z += dt; G.exitRing.material.opacity = .35 + Math.sin(G.time * 4) * .2; }
@@ -4170,7 +4270,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { AU, sfx,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
