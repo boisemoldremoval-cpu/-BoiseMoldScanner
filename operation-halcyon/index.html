@@ -1630,11 +1630,17 @@ function gunModel(type) {
 // solved (two-bone IK) to its grip and handguard. p = grip position: x as a share of the shoulder's x, y below the
 // shoulder, z forward; pitch > 0 lowers the muzzle, yaw turns it across the body.
 const GUNHOLD = {
-  aim: { p: [.5, .06, .19], pitch: .02, yaw: .04, el: 1 },     // shouldered, sights at the eye line
+  aim: { p: [.45, .06, .17], pitch: .02, yaw: .05, el: 1 },     // shouldered, sights at the eye line
   idle: { p: [.45, -.3, .26], pitch: .62, yaw: .32 },      // low ready: stock in the shoulder, muzzle at the floor ahead
   run: { p: [.3, -.24, .24], pitch: -.75, yaw: .9 },       // port arms: across the chest, muzzle up and to the support side
 };
+// handguns: two-handed isosceles aim, compressed ready on patrol; at a run the pistol goes back to one hand
+const GUNHOLD_P = {
+  aim: { p: [.12, .02, .5], pitch: .0, yaw: -.03, el: 0 },
+  idle: { p: [.2, -.32, .27], pitch: .95, yaw: .1, el: 0 },
+};
 const HANDGUARD = { ks7: [0, .035, .3], rattler: [0, .01, .11] };
+const SUPPORT_P = [-.028, -.03, .012];   // support hand wrapped over the firing hand on a pistol grip
 const _ikA = new V3(), _ikB = new V3(), _ikE = new V3(), _ikP = new V3(), _ikD = new V3(), _ikQ = new THREE.Quaternion(), _ikM = new THREE.Matrix4(), _ikDN = new V3(0, -1, 0);
 function ik2(arm, fore, S, T, L2, pole) {   // shoulder S and target T in the arm's parent space
   const L1 = fore.position.length(); _ikD.subVectors(T, S); let len = _ikD.length(); len = clamp(len, Math.abs(L1 - L2) + .01, L1 + L2 - .005); _ikD.normalize();
@@ -1645,11 +1651,45 @@ function ik2(arm, fore, S, T, L2, pole) {   // shoulder S and target T in the ar
   _ikB.copy(S).addScaledVector(_ikD, len).sub(_ikE).normalize().applyQuaternion(_ikQ.copy(arm.quaternion).invert());
   fore.quaternion.setFromUnitVectors(_ikDN, _ikB);
 }
+const _hfA = new V3(), _hfB = new V3(), _hfC = new V3(), _hfQ = new THREE.Quaternion();
+function palmOf(mc, side) {   // midway between the wrist and the knuckles
+  if (!mc.palm) mc.palm = {}; let e = mc.palm[side];
+  if (!e) { const h = mc.bones[mc.ix('Bip01_' + side + '_Hand')]; let f = null; for (const n of ['Finger2', 'Finger1', 'Finger0']) { const i = mc.ix('Bip01_' + side + '_' + n); if (i != null && i >= 0 && mc.bones[i]) { f = mc.bones[i]; break; } } e = mc.palm[side] = { h, f }; }
+  e.h.updateWorldMatrix(true, false); e.h.getWorldPosition(_hfA);
+  if (e.f) { e.f.updateWorldMatrix(false, false); _hfA.lerp(e.f.getWorldPosition(_hfB), .55); }
+  return _hfA;
+}
+const _vk = { S: new V3(), E: new V3(), P: new V3(), T: new V3(), d: new V3(), n: new V3(), e2: new V3(), q: new THREE.Quaternion(), qw: new THREE.Quaternion(), qp: new THREE.Quaternion() };
+function boneRotW(b, delta) {   // apply a world-space rotation to a bone, keeping its parent where it is
+  b.getWorldQuaternion(_vk.qw); b.parent.getWorldQuaternion(_vk.qp).invert();
+  b.quaternion.copy(_vk.qp.multiply(delta.multiply(_vk.qw))); b.updateWorldMatrix(false, true);
+}
+// two-bone IK on the visible skeleton: shoulder at the upper arm, the palm carried rigidly by the forearm,
+// the elbow kept on the side it already bends to
+function visIK(mc, side, T) {
+  const U = mc.bones[mc.ix('Bip01_' + side + '_UpperArm')], F = mc.bones[mc.ix('Bip01_' + side + '_Forearm')]; if (!U || !F) return;
+  for (let it = 0; it < 2; it++) {
+    U.updateWorldMatrix(true, true); const S = U.getWorldPosition(_vk.S), E = F.getWorldPosition(_vk.E), P = palmOf(mc, side).clone();
+    const L1 = S.distanceTo(E), L2 = E.distanceTo(P); const d = _vk.d.subVectors(T, S); let len = d.length(); if (len < 1e-4) return;
+    len = clamp(len, Math.abs(L1 - L2) + .005, L1 + L2 - .002); d.normalize();
+    const ax = (L1 * L1 - L2 * L2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, L1 * L1 - ax * ax));
+    const n = _vk.n.subVectors(E, S); n.addScaledVector(d, -n.dot(d)); if (n.lengthSq() < 1e-8) n.set(0, -1, 0); n.normalize();
+    const E2 = _vk.e2.copy(S).addScaledVector(d, ax).addScaledVector(n, h);
+    boneRotW(U, _vk.q.setFromUnitVectors(_hfC.subVectors(E, S).normalize(), _hfB.subVectors(E2, S).normalize()));
+    const E3 = F.getWorldPosition(_vk.E), P2 = palmOf(mc, side).clone();
+    boneRotW(F, _vk.q.setFromUnitVectors(_hfC.subVectors(P2, E3).normalize(), _hfB.subVectors(T, E3).normalize()));
+  }
+}
+function handFix(a, mc, one) {
+  const gm = a.gunMesh; gm.updateWorldMatrix(true, false);
+  visIK(mc, 'L', gm.localToWorld(_vk.T.set(0, 0, 0)).clone());     // the game's right arm drives the scan's Bip01_L chain
+  if (!one) visIK(mc, 'R', gm.localToWorld(_vk.T.copy(a.ikHG)).clone());
+}
 function holdLongGun(a, P, dt) {
-  const gm = a.gunMesh, on = !a.dead && a.pose !== 'cower';
-  if (!on) { if (gm.parent !== P.foreR) { P.foreR.add(gm); gm.position.set(0, -.33, .015); gm.rotation.set(Math.PI / 2, 0, 0); } return; }
+  const gm = a.gunMesh, ps0 = a.debugPose || a.pose, pistol = !a.longGun, on = !a.dead && a.pose !== 'cower' && !(pistol && ps0 === 'run');
+  a.ikOn = on; a.ikOne = !on && !a.dead && a.pose !== 'cower'; if (!on) { if (gm.parent !== P.foreR) { P.foreR.add(gm); gm.position.set(0, -.33, .015); gm.rotation.set(Math.PI / 2, 0, 0); } return; }
   if (gm.parent !== P.upper) { P.upper.add(gm); gm.rotation.order = 'YXZ'; a.hold = null; }
-  const ps = a.debugPose || a.pose, want = GUNHOLD[ps === 'aim' ? 'aim' : ps === 'run' ? 'run' : 'idle'], SR = P.armR.position, SL = P.armL.position, sR = Math.sign(SR.x) || -1;
+  const ps = ps0, want = (pistol ? GUNHOLD_P : GUNHOLD)[ps === 'aim' ? 'aim' : ps === 'run' && !pistol ? 'run' : 'idle'], SR = P.armR.position, SL = P.armL.position, sR = Math.sign(SR.x) || -1;
   const h = a.hold || (a.hold = { x: want.p[0], y: want.p[1], z: want.p[2], pitch: want.pitch, yaw: want.yaw }), k = Math.min(1, dt * 7);
   for (const [n, v] of [['x', want.p[0]], ['y', want.p[1]], ['z', want.p[2]], ['pitch', want.pitch], ['yaw', want.yaw], ['el', want.el || 0]]) h[n] = lerp(h[n] == null ? v : h[n], v, k);
   const rk = a.recoilK || 0, sway = a.pose === 'run' ? Math.sin(a.walkPhase || 0) * .025 : 0;
@@ -1658,7 +1698,7 @@ function holdLongGun(a, P, dt) {
   gm.updateMatrix();
   // right hand on the grip; the gun's origin is the grip, so the hand point sits there
   const el = lerp(0, 1, h.el == null ? 0 : h.el); ik2(P.armR, P.foreR, SR, gm.position.clone(), .33, new V3(sR * (.7 + el * .5), -1 + el * .55, -.25));
-  const hg = HANDGUARD[a.gun] || HANDGUARD.ks7; const T = new V3(hg[0], hg[1] - .02, hg[2]).applyMatrix4(gm.matrix);
+  const hg = pistol ? SUPPORT_P : HANDGUARD[a.gun] || HANDGUARD.ks7; a.ikHG = (a.ikHG || new V3()).set(pistol ? hg[0] * sR : hg[0], hg[1] - (pistol ? 0 : .02), hg[2]); const T = a.ikHG.clone().applyMatrix4(gm.matrix);
   ik2(P.armL, P.foreL, SL, T, .33, new V3(-sR * .35, -1, -.1));
 }
 const POSES = {
@@ -2215,7 +2255,7 @@ function knockHat(a, dir) {
 }
 function killActor(a, zone, dir, src) {
   a.dead = true; a.deathT = 0; a.flash && (a.flash.visible = false);
-  if (a.longGun && a.gunMesh) holdLongGun(a, a.parts, 0);   // the rifle goes back to the hand it falls with
+  if (a.gunMesh) holdLongGun(a, a.parts, 0);   // the gun goes back to the hand it falls with
   a.deathType = zone === 'blast' ? 'blast' : zone === 'head' ? pick(['back', 'spin', 'back']) : pick(['crumple', 'forward', 'spin', 'back', 'crumple']);
   a.blastV = new V3(dir.x, 0, dir.z).normalize().multiplyScalar(zone === 'blast' ? 5 : 0);
   a.deathSpin = (Math.random() < .5 ? -1 : 1) * rand(3, 6);
@@ -2435,7 +2475,7 @@ function animate(a, dt) {
   const rec = a.flashT > 0 ? 1 : 0; a.recoilK = lerp(a.recoilK || 0, rec, Math.min(1, dt * (rec ? 40 : 10)));
   P.armR.rotation.x -= a.recoilK * (a.gun === 'krait' ? .32 : a.longGun ? .12 : .2);
   if (a.longGun || a.gun === 'krait') P.armL.rotation.x -= a.recoilK * .1;
-  if (a.longGun && a.gunMesh) holdLongGun(a, P, dt);
+  if (a.gunMesh) holdLongGun(a, P, dt);
   // hit reaction: eased snap back (no single-frame jump) that springs back as the flinch wears off
   a.flinchV = lerp(a.flinchV || 0, a.flinch / .35, Math.min(1, dt * (a.flinch > (a.flinchV || 0) * .35 ? 30 : 9)));
   const fv = a.flinchV;
@@ -3486,6 +3526,7 @@ function rbAnimate(a, dt) {
   if (a.gun) {
     for (const n of ['Bip01_L_Clavicle', 'Bip01_R_Clavicle', 'Bip01_L_Hand', 'Bip01_R_Hand']) { const k = mc.ix(n); B[k].quaternion.copy(mc.bind[k]); }
     for (const m of mc.map) if (m.part !== P.upper && m.part !== P.head && /Arm|Forearm/.test(B[m.k].name)) { mcGQ(m.part, g, _q2).multiply(m.rest).multiply(mc.restW[m.k]); mcSetW(mc, m.k, _q2); }
+    if ((a.ikOn && a.ikHG || a.ikOne) && a.gunMesh && mc.full < .01) handFix(a, mc, !a.ikOn);
   }
   if (mc.full > .002) {   // deaths / cowering: every mapped joint follows the hit rig, the rest of the body holds its rest shape
     const live = mc.live, lp = mc.lp.copy(B[0].position); B.forEach((b, k) => live[k].copy(b.quaternion));
