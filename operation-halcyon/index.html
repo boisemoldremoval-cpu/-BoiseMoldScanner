@@ -3099,6 +3099,16 @@ function updateVM3(dt) {
   let rx = s.rx * .05 + s.lrx + Math.atan2(ay + (ud.sightY || 0), -az) * s.aimK + Math.sin(t * 1.6) * .004 * idle * (1 - s.aimK),
     ry = s.ry * .02 - s.lry + -Math.atan2(ax, -az) * s.aimK + (ud.hipYaw || 0) * (1 - s.aimK) + Math.sin(t * .8) * .006 * idle * (1 - s.aimK) + Math.sin(ph) * .01 * mv,
     rz = (ud.fists ? 0 : -.04) * (1 - s.aimK) + Math.cos(ph) * .015 * mv + s.rz * .03 + s.tilt + s.lry * .35 - mid * .06;
+  // carry: standing, the gun is up at the ready, steady but for breathing. Walking, it comes down to a
+  // low ready (muzzle dipped, pulled in, canted) and rocks with each step; stopping, it swings forward
+  // on its own weight and settles back up. A light under-damped spring gives the overshoot.
+  if (s.wk == null) { s.wk = 0; s.vwk = 0; }
+  follow('wk', 'vwk', clamp(p.speedNow / 4, 0, 1) * (1 - s.aimK) * (1 - (p.sprintK || 0)), 40, 8);
+  { const wk = s.wk, stop = Math.min(0, s.vwk);
+    const P = ud.fists ? [0, -.014, .01, -.04, 0, 0] : ud.throwable ? [-.01, -.025, .02, -.08, 0, .05] :
+      ud.id === 'ks7' ? [-.012, -.03, .025, -.16, .06, .1] : [-.006, -.016, .015, -.12, .02, .06];   // dx dy dz pitch yaw roll
+    x += P[0] * wk; y += P[1] * wk; z += P[2] * wk + stop * .004; rx += P[3] * wk + stop * .016; ry += P[4] * wk; rz += P[5] * wk;
+    x += Math.cos(ph) * .008 * wk; rx += Math.sin(ph * 2) * .012 * wk; rz += Math.cos(ph) * .02 * wk; }
   // reload
   const mag = ud.parts && ud.parts.mag, lh = ud.lh;
   if (mag) { mag.position.copy(ud.magHome); mag.rotation.x = ud.magRot; mag.visible = true; }
@@ -4034,6 +4044,7 @@ function updatePlayer(dt) {
   const ox = p.pos.x, oz = p.pos.z;
   moveCircle(p.pos, vx * dt, vz * dt, .4, true);
   p.speedNow = Math.hypot(p.pos.x - ox, p.pos.z - oz) / dt;
+  if (window.__fakeSpeed != null) p.speedNow = window.__fakeSpeed;   // test hook
   p.walkPhase += dt * p.speedNow * 1.9;
   p.stepT -= dt * p.speedNow; if (p.stepT <= 0) { p.stepT = 2.6; if (p.speedNow > .5) sfx('step'); }
   p.eye = lerp(p.eye, p.crouch ? CROUCH * (p.slideT > 0 ? .85 : 1) : EYE, Math.min(1, dt * (p.slideT > 0 ? 14 : 10)));
