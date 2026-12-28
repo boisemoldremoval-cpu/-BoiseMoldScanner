@@ -133,18 +133,18 @@ const SELF = {
 async function fed(h) { set("fedAll"); await quote("jesus", "gather"); await say("peter", "Twelve baskets left over! From ONE lunch!"); await say("boy", "I only gave him a little bit. He made it ENOUGH."); await quote("jesus", "bread"); await found("bread"); }
 async function foundSheep(h) { set("sheep"); anim("woolly", "hop"); await say("woolly", "BAAA!"); await say(h, "Gotcha! You're safe now. You're all right."); await quote("jesus", "rejoice"); await quote("jesus", "shepherd"); await say(h, "So if I got lost, he'd come and look for ME."); await found("shepherd"); }
 async function bartSees(h) {
-  await quote("jesus", "call"); await quote(h, "cheer"); anim("bart", "jump"); await quote("jesus", "want"); await quote("bart", "see"); await quote("jesus", "healed"); set("sees"); sfx("sparkle");
-  await say("bart", "Oh. OH! There's so MUCH of it!"); await say(h, "Of what?"); await say("bart", "EVERYTHING! Is that a tree? It's so TALL! Is that a goose? It's so... goose!"); await quote("jesus", "light"); await say(h, "He turned the lights on for Bartimaeus. Outside and inside."); await found("light"); }
+  await quote("jesus", "call"); await quote(h, "cheer"); anim("bart", "jump"); kneel("bart"); await quote("jesus", "want"); await quote("bart", "see"); await quote("jesus", "healed"); kneel("bart", 0); set("sees"); sfx("sparkle"); anim("bart", "awe");
+  await say("bart", "Oh. OH! There's so MUCH of it!"); await say(h, "Of what?"); await say("bart", "EVERYTHING! Is that a tree? It's so TALL! Is that a goose? It's so... goose!"); anim("bart", "leap"); await quote("jesus", "light"); await say(h, "He turned the lights on for Bartimaeus. Outside and inside."); await found("light"); }
 async function zacDown(h) {
-  await quote("jesus", "comedown"); S.f.up = false; set("down"); anim("zac", "hop"); await say("zac", "He knows my NAME. He wants to come to MY house!"); await say("zac", "NOBODY comes to my house. I've got forty chairs, and nobody's ever sat on one!");
+  await quote("jesus", "comedown"); S.f.up = false; set("down"); await wait(1500); await say("zac", "He knows my NAME. He wants to come to MY house!"); await say("zac", "NOBODY comes to my house. I've got forty chairs, and nobody's ever sat on one!");
   await say("narr", "People grumbled. They said, why would Jesus eat with a man like that?"); await payUp(h); }
-async function payUp(h) { await quote("zac", "four"); if (!await payback()) return say(...Q.payBack); set("zacDone"); await say("zac", "All gone! And I'm not even sad! I feel... light. Is that how it works?"); await quote("jesus", "lost"); await say(h, "He came to find people. Even the ones nobody saves a seat for."); await found("seeker"); }
+async function payUp(h) { await quote("zac", "four"); if (!await payback()) return say(...Q.payBack); set("zacDone"); await say("zac", "All gone! And I'm not even sad! I feel... light. Is that how it works?"); anim("zac", "dance"); await quote("jesus", "lost"); await say(h, "He came to find people. Even the ones nobody saves a seat for."); await found("seeker"); }
 { const was = DO["talk zac"]; DO["talk zac"] = (h, s) => s.f.down && !s.f.zacDone ? payUp(h) : was(h, s); DO["use zac"] = DO["talk zac"]; }
 
 async function ride(h) {
   if (!has("palm")) return say(h, "He's ready to ride! But I want something to wave. Everybody waves a palm branch for a king.");
   await say(h, "Here he comes! Everybody shout together!"); if (!await hosanna()) return say(...Q.hosannaBack); lose("palm"); S.f.sc_ride = true;
-  await cut("gate", "The King comes in", async () => { await withIn(["crowd"], "gate", async () => { sfx("fanfare"); await quote("eli2", "hosanna"); anim("biscuit", "hop"); await say("biscuit", "HEE HAW!"); await say("nia", "Even Biscuit's cheering!"); await say("nia", "No army. No big horse. He came so gently that a donkey wasn't scared."); }); }, ["nia"]);
+  await cut("gate", "The King comes in", async () => { await withIn(["crowd"], "gate", async () => { sfx("fanfare"); rideIn(); await quote("eli2", "hosanna"); anim("magda", "dance"); anim("eli2", "dance"); await say("biscuit", "HEE HAW!"); await say("nia", "Even Biscuit's cheering!"); await say("nia", "No army. No big horse. He came so gently that a donkey wasn't scared."); }); }, ["nia"]);
   delete S.f.sc_ride; set("king"); await found("king"); await say(h, "He's gone up to a room above the street, to have supper with his friends. I'll follow them."); }
 
 async function wash(h) {
@@ -163,14 +163,14 @@ async function theHill(h) { // no puzzles, no jokes, nothing to click: just the 
 async function tombLook(h) {
   await say(h, "Clue number two. The cloths he was wrapped in are still lying here. But he isn't."); sfx("sparkle");
   await withIn(["angel"], "garden", async () => { await quote("angel", "looking"); await quote("angel", "risen"); }); set("angelSeen"); await say(h, "Risen? As in... ALIVE?");
-  await cut("garden", "Somebody in the garden", async () => { await withIn(["jesus"], "garden", async () => { await say("narr", "Mary turned around, and saw somebody standing there. She thought he was the gardener."); await quote("jesus", "crying"); await say("magda", "Sir, if you moved him, please tell me where he is."); await wait(700); await quote("jesus", "mary"); anim("magda", "take"); await say("magda", "Teacher!"); await say("narr", "She knew his voice the moment he said her name."); }); await quote("magda", "seen"); }, ["nia"]);
+  await cut("garden", "Somebody in the garden", async () => { await withIn(["jesus"], "garden", async () => { await say("narr", "Mary turned around, and saw somebody standing there. She thought he was the gardener."); await quote("jesus", "crying"); await say("magda", "Sir, if you moved him, please tell me where he is."); await wait(700); await quote("jesus", "mary"); anim("magda", "awe"); kneel("magda"); await say("magda", "Teacher!"); await say("narr", "She knew his voice the moment he said her name."); }); kneel("magda", 0); anim("magda", "leap"); await quote("magda", "seen"); }, ["nia"]);
   await found("alive"); set("told"); await say(h, "Clue number three! He's ALIVE! I have to tell Peter and Thomas!"); }
 
 async function thomas(h, s) {
   if (!s.f.told) return say("thomas", "I'm not talking today. I'm just sitting with my friends, being sad.");
   if (!s.f.metThomas) { set("metThomas"); await say(h, "Thomas! He's alive! Mary saw him!"); await quote("thomas", "unless"); await say(h, "You want proof. I respect that. I've brought my notebook."); }
   if (!await clues()) return say(...Q.cluesBack); await say("thomas", "That's a very good list. But I still wish I could see him for myself.");
-  await cut("upper", "One week later", async () => { await say("narr", "All the doors were locked. And then, there was Jesus, standing right there in the room."); await withIn(["jesus"], "upper", async () => { anim("thomas", "take"); await quote("jesus", "peace"); await wait(300); await quote("jesus", "stop"); await wait(500); await quote("thomas", "mylord"); await quote("jesus", "notseen"); await say("nia", "Not seen, and still believed. That's people like me. He was thinking about ME."); }); }, ["nia"]);
+  await cut("upper", "One week later", async () => { await say("narr", "All the doors were locked. And then, there was Jesus, standing right there in the room."); await withIn(["jesus"], "upper", async () => { anim("thomas", "take"); await quote("jesus", "peace"); await wait(300); await quote("jesus", "stop"); await wait(500); kneel("thomas"); await quote("thomas", "mylord"); await quote("jesus", "notseen"); kneel("thomas", 0); await say("nia", "Not seen, and still believed. That's people like me. He was thinking about ME."); }); }, ["nia"]);
   await found("god"); set("believes"); await finale(); }
 
 async function finale() {

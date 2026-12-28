@@ -87,7 +87,7 @@ async function found(id) {
   zip = false; await new Promise(done => { const s = $("puz"), n = Object.keys(DISCO).filter(d => S.f["d_" + d]).length, soft_ = id === "gave";
     s.innerHTML = `<div class="pbox foundp${soft_ ? " soft" : ""}" role="dialog" aria-label="I found out"><small>I found out! ${n} of ${Object.keys(DISCO).length}</small><h2>${t}</h2><p class="kid">${words_}</p><blockquote>“${V(k)}”<cite>${refOf(k)}</cite></blockquote><button class="big" data-ok>${soft_ ? "Thank you, Jesus" : "Keep going"}</button></div>`;
     s.hidden = false; if (soft_) sound("chime", .4, .8); else { sfx("gong"); sound("sparkle", .8); } let over = false; (async () => { await wait(500); if (over) return; const ms = await tell("narr", words_); await wait(ms + 250); if (!over) await tell("narr", V(k)); })();
-    const b = s.querySelector("[data-ok]"); b.focus({ preventScroll: true }); b.onclick = () => { over = true; hush(); s.hidden = true; s.innerHTML = ""; done(); }; });
+    const b = s.querySelector("[data-ok]"); b.focus({ preventScroll: true }); b.onclick = () => { over = true; hush(); s.hidden = true; s.innerHTML = ""; if (!soft_) anim(S.hero, "leap"); done(); }; });
 }
 const book = () => Object.keys(DISCO).map(d => S.f["d_" + d] ? `<li><b>${DISCO[d][0]}</b> ${DISCO[d][1]} <cite>${refOf(DISCO[d][2])}</cite></li>` : `<li class="hid"><b>?</b></li>`).join("");
 

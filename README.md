@@ -27,6 +27,7 @@ Scripture taken from the Holy Bible, NEW INTERNATIONAL VERSION®, NIV® Copyrigh
 |---|---|
 | `lantern/verses.js` | Every line of Scripture, with its reference, in both versions |
 | `lantern/story.js`, `story2.js` | The six chapters: places, things, dialogue, scenes, quests and hints |
+| `lantern/gestures.js` | How people act: gestures for each person and each verse, waiting poses, and the big scenes |
 | `lantern/puzzles.js` | The hands-on puzzles, the "I found out" pages and the quest map |
 | `lantern/cast3d.js`, `rooms3d.js`, `items3d.js` | People and animals, the 12 places, and the things in your pockets, all modelled in code |
 | `lantern/test.js` | Plays the game automatically: `ONLY=solve` checks the rules, `ONLY=play` taps through the whole story on phone screens, `ONLY=look` checks every screen size, `ONLY=talk` checks the talking |
