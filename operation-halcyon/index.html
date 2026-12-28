@@ -768,6 +768,7 @@ const vAmb = new THREE.AmbientLight(0xffffff, .72); vScene.add(vAmb);
 const vSun = new THREE.DirectionalLight(0xfff2dd, .7); vSun.position.set(.4, 1, .6); vScene.add(vSun);
 const vHemi = new THREE.HemisphereLight(0xdde6ff, 0x3a3028, 0); vScene.add(vHemi);
 const vFlash = new THREE.PointLight(0xffc870, 0, 3); vScene.add(vFlash);
+const vRim = new THREE.DirectionalLight(0xcfe0ff, 0); vRim.position.set(-.8, .5, -1); vScene.add(vRim);   // a cool edge light from behind picks out the gun's outline
 const hud = $('#hud'); const hx = hud.getContext('2d');
 const raycaster = new THREE.Raycaster();
 
@@ -2045,7 +2046,14 @@ function playerForward() { const p = G.player; return new V3(-Math.sin(p.yaw), 0
 function switchWeapon(id) {
   const p = G.player; if (!p.has[id] || p.weapon === id) return;
   if (id === 'grenade' && p.ammo.grenade <= 0) return;
-  p.weapon = id; p.switchT = .35; p.reload = 0; p.weaponNameT = 2; setViewModel(id); sfx('select');
+  p.weapon = id; p.switchT = .35; p.reload = 0; p.weaponNameT = 2; p.inspectT = 0; p.rackT = WEAPONS[id].mag ? .55 : 0; setViewModel(id); sfx('select');
+}
+// inspect: turn the gun over to look it over, then bring it back; anything else cancels it
+const INSPECT_T = 3.2;
+function inspectWeapon() {
+  const p = G.player; if (!p || p.dead || p.reload > 0 || p.switchT > 0 || p.aim || !fp3dOn()) return;
+  if (!(WEAPONS[p.weapon] || {}).mag) return;
+  p.inspectT = p.inspectT > 0 ? 0 : INSPECT_T;
 }
 function cycleWeapon(dir) {
   const p = G.player; let i = WORDER.indexOf(p.weapon);
@@ -2638,6 +2646,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyQ') cycleWeapon(1);
     if (e.code === 'KeyC' || e.code === 'ControlLeft') toggleCrouch();
     if (e.code === 'KeyV') quickMelee();
+    if (e.code === 'KeyI') inspectWeapon();
     if (e.code === 'KeyF') { G.player.aim = !G.player.aim; if (G.player.aim) aimAssistSnap(); }
     if (e.code === 'KeyP' || e.code === 'Tab') { e.preventDefault(); pauseGame(); }
   } else if (G.state === 'paused' && (e.code === 'KeyP' || e.code === 'Tab')) { e.preventDefault(); resumeGame(); }
@@ -3037,6 +3046,14 @@ function buildVM3(id) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.011, .0018, 6, 14), gunMat(id, 'LightMetal')); ring.position.set(-.018, .05, 0); ring.rotation.y = Math.PI / 2; gun.add(ring);
     ud.hip = [.11, -.1, -.26]; ud.adsZ = -.3; ud.sightY = 0; ud.throwable = true;
   }
+  if (D && !(WEAPONS[id] || {}).silenced) {   // a flash with depth: three crossed petals blown out of the muzzle, seen from any angle
+    const pg = new THREE.PlaneGeometry(1, 1); pg.translate(0, .5, 0); pg.rotateX(-Math.PI / 2);
+    const pm = new THREE.MeshBasicMaterial({ map: tex('flash'), color: 0xffd8a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const pet = new THREE.Group(), L = id === 'krait' ? .13 : id === 'ks7' ? .11 : .08;
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(pg, pm); m.rotation.z = i * Math.PI / 3; m.scale.set(L * .42, 1, L); pet.add(m); }
+    pet.visible = false; muzzle.add(pet); ud.petals = pet; ud.petalL = L;
+  }
+  if (D) ud.port = new V3(.014, (ud.sightY || .06) * .5, muzzle.position.z * (GRIPS[id] && !ud.rbPistol ? .12 : .45));   // ejection port, roughly
   gun.add(muzzle); ud.muzzle = muzzle; root.visible = false; vScene.add(root);
   root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   if (fpArmsOn()) { fpArmsRig(); for (const h of [ud.rh, ud.lh]) if (h) h.children.forEach(c => c.visible = false); ud.vmk = 1 / VMF; gun.scale.setScalar(ud.vmk);
@@ -3140,6 +3157,22 @@ function updateVM3(dt) {
   if (ud.fists && p.punchT > 0) { const k = 1 - p.punchT / .25, sw = k < .3 ? -k / .3 * .3 : Math.sin((k - .3) / .7 * Math.PI); ud.punch.position.copy(ud.punchHome); ud.punch.position.z -= Math.max(0, sw) * .2; ud.punch.position.x -= Math.max(0, sw) * .06; ud.punch.position.y += Math.max(0, sw) * .03 + Math.min(0, sw) * .05; }
   if (ud.throwable && p.punchT > 0) { const k = 1 - p.punchT / .35; const wind = k < .4 ? k / .4 : Math.max(0, 1 - (k - .4) / .2); const fw = k < .4 ? 0 : Math.sin(Math.min(1, (k - .4) / .45) * Math.PI); y += wind * .1 - fw * .05; z += wind * .1 - fw * .25; rx -= wind * .8 - fw * .4; gun.visible = k < .55; }
   else gun.visible = true;
+  // drawing: the action is racked once the gun is up
+  if (p.switchT <= 0 && p.rackT > 0) { p.rackT = Math.max(0, p.rackT - dt); const k = 1 - p.rackT / .55, pull = Math.sin(clamp((k - .25) / .5, 0, 1) * Math.PI), tw = Math.sin(k * Math.PI);
+    if (ud.parts.slide) ud.parts.slide.position.z = Math.max(ud.parts.slide.position.z, pull * .024);
+    if (ud.parts.bolt) ud.parts.bolt.position.z = Math.max(ud.parts.bolt.position.z, pull * .06);
+    rz -= tw * .22; ry += tw * .08; y += tw * .01; rx += pull * .04; }
+  // inspect: up toward the face, rolled over to show the left side, tipped to show the top and right, then back
+  if (p.inspectT > 0) {
+    if (aimNow || p.reload > 0 || p.switchT > 0 || (p.sprintK || 0) > .3 || s.shotT < .05 || (p.meleeT || 0) > 0 || !w.mag) p.inspectT = 0;
+    else { p.inspectT = Math.max(0, p.inspectT - dt); const k = 1 - p.inspectT / INSPECT_T, e = q => q * q * (3 - 2 * q), sg = (a, b) => clamp((k - a) / (b - a), 0, 1);
+      const up = e(sg(0, .16)) * (1 - e(sg(.84, 1))), sideL = e(sg(.14, .4)) * (1 - e(sg(.48, .68))), top = e(sg(.5, .72)) * (1 - e(sg(.82, 1)));
+      const pist = !GRIPS[ud.id] || ud.rbPistol || ud.id === 'rattler';
+      if (pist) { x += up * -.06 + sideL * -.01; y += up * .035 + top * .01; z += up * .07;
+        ry += up * -.3 + sideL * -.35 + top * .25; rz += sideL * 1.1 - top * .35; rx += up * .08 + top * .38 + Math.sin(k * 9) * .01 * up; }
+      else {   // a long gun swings its muzzle across to show the ejection side, then rolls to show the top and optic
+        x += up * -.035; y += up * .03 + top * .015; z += up * .03;
+        ry += up * .2 + sideL * .38 - top * .05; rz += sideL * .3 - top * .55; rx += up * .06 + top * .12 + Math.sin(k * 9) * .008 * up; } } }
   if (p.dead) y -= .5;
   const kx = ud.vmk || 1; vmCur.position.set(x * kx, y * kx, z); gun.rotation.set(rx, ry, rz);
   vmCur.visible = true;
@@ -3598,14 +3631,20 @@ function buildVM(id) {
   }
   g.add(muzzle); g.userData.muzzle = muzzle; g.visible = false; g.scale.setScalar(.78); vScene.add(g); return g;
 }
+const BRASS = {};
 function vmEffects(id) {
   if (!vmCur || !vmCur.visible) return; const mz = new V3(); vmCur.userData.muzzle.getWorldPosition(mz);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('smoke'), color: 0xd0d0d0, transparent: true, depthWrite: false, opacity: 0 }));
   sp.position.copy(mz); vScene.add(sp); { const k = vmCur.userData.vmk || 1; G.vfx.push({ sp, t: 0, dur: .6, scale: .1, s0: .32 * k, grow: 1.4 * k, op: WEAPONS[id].silenced ? .1 : .16, rise: .08 * k, drift: new V3(.04, 0, -.04).multiplyScalar(k) }); }
-  if (id !== 'krait') {
-    const sh = new THREE.Mesh(boxGeo(.011, .011, .032), lam(0xc8a040, null, { metal: .85, rough: .3 }));
-    sh.position.copy(vmCur.localToWorld(new V3(.03, .05, -.04))); if (vmCur.userData.vmk) sh.scale.setScalar(vmCur.userData.vmk); vScene.add(sh);
-    G.vfx.push({ mesh: sh, t: 0, dur: .7, v: new V3(rand(.8, 1.3), rand(1, 1.5), rand(-.1, .3)), spin: rand(12, 22) });
+  {
+    // a brass case thrown out of the ejection port, tumbling end over end
+    const ud = vmCur.userData, R = id === 'ks7' ? [.0056, .045] : [.0049, .019];
+    const geo = BRASS[id] || (BRASS[id] = (() => { const g = new THREE.CylinderGeometry(R[0], R[0] * 1.04, R[1], 10); g.rotateZ(Math.PI / 2); return g; })());
+    const sh = new THREE.Mesh(geo, BRASS.mat || (BRASS.mat = lam(0xd2a24a, null, { metal: .9, rough: .28 })));
+    if (ud.port && ud.gun) { sh.position.copy(ud.gun.localToWorld(ud.port.clone())); ud.gun.getWorldQuaternion(sh.quaternion); sh.scale.setScalar(ud.vmk || 1); }
+    else sh.position.copy(vmCur.localToWorld(new V3(.03, .05, -.04)));
+    vScene.add(sh);
+    G.vfx.push({ mesh: sh, t: 0, dur: .7, v: new V3(rand(.9, 1.4), rand(.9, 1.4), rand(.05, .35)), spin: rand(16, 28) });
   }
   if (WEAPONS[id].silenced) return;
   vFlash.position.copy(mz); vFlash.intensity = 3;
@@ -3723,6 +3762,7 @@ function updateViewModel(dt) {
   if (vmCur.userData.v3) {
     updateVM3(dt); fpArmsUpdate(); p.kick = Math.max(0, p.kick - dt * 9); vFlash.intensity = Math.max(0, vFlash.intensity - dt * 40);
     if (G.vfx.length) G.vfx = updFx(G.vfx, dt, vScene);
+    { const pt = vmCur.userData.petals; if (pt) { pt.visible = p.flash > 0; if (pt.visible) { pt.rotation.z = rand(0, 6); const k = rand(.7, 1.35); pt.scale.set(rand(.8, 1.2), rand(.8, 1.2), k); } } }
     vmFlash.visible = p.flash > 0 && !vmCur.userData.fists && !vmCur.userData.throwable; if (vmFlash.visible) { vmFlash.material.rotation = rand(0, 6); const mf = artFrames('fx_muzzle_flash_0', 3); if (mf) vmFlash.material.map = pick(mf); }
     return;
   }
@@ -4126,7 +4166,7 @@ function startMission(mi, diff) {
   HQ = save.opts.gfx === 'enhanced';
   if (VM_HQ !== HQ) { Object.values(VM).forEach(v => vScene.remove(v)); for (const k in VM) delete VM[k]; vmCur = null; VM_HQ = HQ; }
   (G.vfx || []).forEach(f => vScene.remove(f.sp || f.mesh)); G.vfx = [];
-  { const lk = clamp((THEMES[MISSIONS[mi].theme].amb || .78) / .78, .6, 1); vAmb.intensity = (HQ ? .35 : .72) * lk; vSun.intensity = (HQ ? 1.0 : .7) * lk; vHemi.intensity = (HQ ? .45 : 0) * lk; }
+  { const lk = clamp((THEMES[MISSIONS[mi].theme].amb || .78) / .78, .6, 1); vAmb.intensity = (HQ ? .35 : .72) * lk; vSun.intensity = (HQ ? 1.0 : .7) * lk; vHemi.intensity = (HQ ? .45 : 0) * lk; vRim.intensity = (HQ ? .6 : .3) * lk; }
   G.stats = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, kills: 0, civ: 0, hats: 0 };
   G.alarm = { on: false, t: 0, beep: 0, spawnT: 0, spawned: 0 };
   buildLevel(G.mission);
@@ -4336,6 +4376,7 @@ function controlsScreen(back) {
       <kbd>C</kbd><span>Crouch. Guards notice you more slowly and hit you less often.</span>
       <kbd>Shift</kbd><span>Sprint (Modern rules; walk quietly in Classic). Press C while sprinting to slide.</span>
       <kbd>V</kbd><span>Melee strike with any weapon</span>
+      <kbd>I</kbd><span>Inspect your weapon</span>
       <kbd>Esc / P / Tab</kbd><span>Wristwatch pause menu: objectives, inventory, options (including Retro / Enhanced graphics)</span>
     </div>
     <p style="margin-top:16px">Field notes: headshots kill instantly, and a shot to the hat knocks it off. Guards hear unsuppressed gunfire from far away. Red barrels explode, and dead guards drop their weapons.</p>
