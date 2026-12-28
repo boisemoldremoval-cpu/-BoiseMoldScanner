@@ -100,7 +100,7 @@ const ROOM = {
     { id: "biscuit", name: "Biscuit the donkey", x: 420, actor: ["biscuit", 540, 400, .92], box: [440, 200, 190, 180], v: "use", if: not("king") },
     { id: "eli2", name: "Old Eli", x: 660, actor: ["eli2", 740, 402, 1], box: [690, 150, 100, 230], v: "talk" },
     { id: "palm", name: "palm tree", x: 880, box: [840, 60, 160, 314], v: "take" },
-    { id: "jesus", name: "Jesus", x: 330, actor: ["jesus", 430, 398, 1], box: [380, 140, 100, 240], v: "use", if: s => s.f.colt && !s.f.king },
+    { id: "jesus", name: "Jesus", x: 330, actor: s => ["jesus", s.f.sc_ride ? 540 : 430, s.f.sc_ride ? 400 : 398, 1, s.f.sc_ride ? "ride" : ""], box: [380, 140, 100, 240], v: "use", if: s => s.f.colt && !s.f.king },
     { id: "wall", name: "city wall", x: 1080, box: [1020, 120, 160, 254], v: "look" },
     E_("right", 1, "stairs to the upstairs room")] },
   upper: { era: "Jerusalem", name: "The upstairs room", spots: [
@@ -109,7 +109,7 @@ const ROOM = {
     { id: "basin", name: "wash basin", x: 320, box: [280, 290, 110, 84], v: "take", if: not("basin") },
     { id: "table", name: "supper table", x: 590, box: [430, 270, 290, 104], v: "look" },
     { id: "window", name: "window", x: 580, box: [520, 100, 120, 130], v: "look" },
-    { id: "jesus", name: "Jesus", x: 740, actor: ["jesus", 820, 398, 1], box: [770, 140, 100, 240], v: "talk", if: s => s.chap === 5 && !s.f.washed },
+    { id: "jesus", name: "Jesus", x: 740, actor: s => ["jesus", 820, 398, 1, s.f.sc_kneel ? "kneel" : ""], box: [770, 140, 100, 240], v: "talk", if: s => s.chap === 5 && !s.f.washed },
     { id: "peter", name: "Peter", x: 860, actor: ["peter", 950, 404, 1], box: [900, 150, 100, 230], v: "talk" },
     { id: "thomas", name: "Thomas", x: 730, actor: ["thomas", 800, 402, 1], box: [750, 150, 100, 230], v: "talk", if: s => s.chap === 6 },
     { id: "towel", name: "clean towel", x: 1070, box: [1050, 180, 90, 130], v: "take", if: not("towel") },
@@ -131,7 +131,7 @@ const ROOM = {
 };
 // people and things that only turn up in the middle of a scene
 const extra = (r, id, actor) => ROOM[r].spots.push({ id, name: NAMES[actor[0]], x: actor[1], actor, box: [actor[1] - 50, 150, 100, 230], v: "look", if: on("sc_" + id + r) });
-extra("hills", "angel", ["angel", 800, 392, 1.05]); extra("garden", "angel", ["angel", 730, 392, 1]); extra("garden", "jesus", ["jesus", 960, 400, 1]);
+extra("hills", "angel", ["angel", 800, 392, 1.05]); extra("garden", "angel", ["angel", 730, 392, 1]); extra("garden", "jesus", ["jesus", 850, 402, 1]);
 extra("upper", "jesus", ["jesus", 610, 420, 1]); extra("stable", "eli", ["eli", 520, 424, 1]); extra("gate", "crowd", ["magda", 900, 412, 1]);
 async function withIn(ids, r, fn) { for (const i of ids) S.f["sc_" + i + r] = true; draw(); try { await fn(); } finally { for (const i of ids) delete S.f["sc_" + i + r]; draw(); } }
 

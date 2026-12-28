@@ -41,7 +41,9 @@ async function say(who, text) {
   if (fast) { log.push(`${who}: ${text}`); return; } if (zip) return;
   talking = who; const s = $("say"); s.textContent = text; if (REFS.has(text)) { const c = document.createElement("cite"); c.textContent = REFS.get(text); s.append(c); } s.classList.toggle("word", REFS.has(text)); s.style.color = CH[who].color; s.hidden = false; $("live").textContent = `${HERO[who]?.name || NAMES[who]}: ${text}`; camera();
   const act = perform(who, text), t0 = performance.now(); let over = false, finish; const done = new Promise(r => finish = () => { over = true; r(); }), read = 1200 + text.length * 52; let timer = 0; skip = finish;
-  speak(who, text).then(ms => { if (over) return; if (!ms) timer = setTimeout(finish, ms ? ms + 260 : Math.max(300, read - (performance.now() - t0))); });
+  speak(who, text).then(ms => { if (over) return; const left = () => Math.max(300, read - (performance.now() - t0)), tok = speaking;
+    if (ms && tok?.device) { const last = performance.now() + ms * 1.8; const peek = () => { timer = !tok.on || performance.now() > last ? setTimeout(finish, left()) : setTimeout(peek, 150); }; peek(); } // the phone's own voice says when it has finished
+    else timer = setTimeout(finish, ms ? ms + 260 : left()); });
   await done; clearTimeout(timer); hush(); skip = null; talking = null; s.hidden = true; act(); await wait(90);
 }
 const GENTLE = { jesus: 1, angel: 1, mary: 1, roman: 1 }; // no clowning from these
@@ -183,7 +185,7 @@ async function begin(isNew) {
   S = fresh(); S.started = true; draw(); save(); await run(async () => { await card("The Story Lantern"); await card(CHAPTER[1], "Chapter 1"); await wait(300); await INTRO(); }); if (S.chap === 1) toast(document.body.classList.contains("touch") ? verbsOn ? "Pick a verb, then tap something. Or just tap, and the lit verb happens." : "Tap to do things. Hold for the icon ring. Your pockets are in the corner." : "Pick a verb, then click something. The right button does the lit verb.");
 }
 $("notice2").textContent = NOTICE[BIBLE];
-function ending() { const n = Object.keys(S.gags).length; $("endGags").textContent = `You found ${n} of ${Object.keys(GAGS).length} silly things, and all ${Object.keys(DISCO).length} things about Jesus.`; $("notice").textContent = NOTICE[BIBLE]; S = fresh(); save(); playing = false; $("end").hidden = false; endSound(); $("again").focus(); }
+function ending() { const n = Object.keys(S.gags).length; $("endGags").textContent = `You found ${n} of ${Object.keys(GAGS).length} silly things, and all ${Object.keys(DISCO).length} things about Jesus.`; $("notice").textContent = NOTICE[BIBLE]; S = fresh(); save(); playing = false; $("end").hidden = false; endSound(); $("again").focus({ preventScroll: true }); }
 
 function start(d) {
   let saved = d && d.S; if (!saved) try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { saved = null; }

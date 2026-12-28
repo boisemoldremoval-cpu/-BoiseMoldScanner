@@ -70,7 +70,7 @@ const halo = (c, s, p, o = .7) => { const m = new THREE.Sprite(new THREE.SpriteM
 const beamTex = art2(64, 256, (g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, "#ffffffc0"); r.addColorStop(1, "#ffffff00"); g.fillStyle = r; g.beginPath(); g.moveTo(w * .3, 0); g.lineTo(w * .7, 0); g.lineTo(w, h); g.lineTo(0, h); g.fill(); });
 const shaft = (c, w, h, p, rot, o = .3) => { const m = pic(beamTex, w, h, p, rot, { a: 1, m: { color: c, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide } }); m.renderOrder = 4; return m; };
 const PICS = {}, cards = new Map(); function cardTex(i) { // an inventory picture, for items that are held or thrown
-  if (cards.has(i)) return cards.get(i); if (PICS[i]) { const t = new THREE.CanvasTexture(PICS[i]); t.colorSpace = THREE.SRGBColorSpace; cards.set(i, t); return t; } const html = ICON[i], ids = [...new Set([...html.matchAll(/url\(#([\w-]+)\)/g)].map(m => m[1]))], im = new Image(), t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; im.onload = () => t.needsUpdate = true; im.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 72 72" width="192" height="192"><defs>${ids.map(q => DEFS.get(q) || "").join("")}</defs>${html}</svg>`); cards.set(i, t); return t; }
+  if (cards.has(i)) return cards.get(i); if (PICS[i]) { const t = new THREE.CanvasTexture(PICS[i]); t.colorSpace = THREE.SRGBColorSpace; cards.set(i, t); return t; } return new THREE.Texture(); }
 const cardOf = (i, s = .62) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cardTex(i), transparent: true })); m.scale.set(s, s, 1); m.renderOrder = 6; return m; };
 
 // ---------- lights

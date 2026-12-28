@@ -143,15 +143,15 @@ async function payUp(h) { await quote("zac", "four"); if (!await payback()) retu
 
 async function ride(h) {
   if (!has("palm")) return say(h, "He's ready to ride! But I want something to wave. Everybody waves a palm branch for a king.");
-  await say(h, "Here he comes! Everybody shout together!"); if (!await hosanna()) return say(...Q.hosannaBack); lose("palm");
+  await say(h, "Here he comes! Everybody shout together!"); if (!await hosanna()) return say(...Q.hosannaBack); lose("palm"); S.f.sc_ride = true;
   await cut("gate", "The King comes in", async () => { await withIn(["crowd"], "gate", async () => { sfx("fanfare"); await quote("eli2", "hosanna"); anim("biscuit", "hop"); await say("biscuit", "HEE HAW!"); await say("nia", "Even Biscuit's cheering!"); await say("nia", "No army. No big horse. He came so gently that a donkey wasn't scared."); }); }, ["nia"]);
-  set("king"); await found("king"); await say(h, "He's gone up to a room above the street, to have supper with his friends. I'll follow them."); }
+  delete S.f.sc_ride; set("king"); await found("king"); await say(h, "He's gone up to a room above the street, to have supper with his friends. I'll follow them."); }
 
 async function wash(h) {
   await cut("upper", "The last supper", async () => {
-    await say("narr", "Then Jesus got up from the table, tied the towel around his waist, and knelt down on the floor."); await say("narr", "One by one, he washed his friends' dirty feet."); await say("peter", "No! Not MY feet! You're the Teacher! That's a servant's job!"); await say("narr", "But Jesus washed them anyway. Because he loved them."); await quote("jesus", "feet");
-    await say("nia", "The king of everything is on the floor, washing toes."); await say("narr", "Then he took bread. He thanked God, and he broke it, and gave it to them."); await quote("jesus", "body"); await say("nia", "What does he mean, given?"); await say("peter", "I don't know. But he looks sad. And he won't stop loving us."); await quote("jesus", "love"); }, ["nia"]);
-  set("washed"); await found("servant"); await say(h, "It's late. Jesus has gone out to a garden to pray. I'll ask Peter what happens next."); }
+    await say("narr", "Then Jesus got up from the table, tied the towel around his waist, and knelt down on the floor."); S.f.sc_kneel = true; draw(); sfx("splash"); await say("narr", "One by one, he washed his friends' dirty feet."); await say("peter", "No! Not MY feet! You're the Teacher! That's a servant's job!"); await say("narr", "But Jesus washed them anyway. Because he loved them."); await quote("jesus", "feet");
+    await say("nia", "The king of everything is on the floor, washing toes."); delete S.f.sc_kneel; draw(); await say("narr", "Then he took bread. He thanked God, and he broke it, and gave it to them."); await quote("jesus", "body"); await say("nia", "What does he mean, given?"); await say("peter", "I don't know. But he looks sad. And he won't stop loving us."); await quote("jesus", "love"); }, ["nia"]);
+  delete S.f.sc_kneel; set("washed"); await found("servant"); await say(h, "It's late. Jesus has gone out to a garden to pray. I'll ask Peter what happens next."); }
 
 async function theHill(h) { // no puzzles, no jokes, nothing to click: just the story
   await say("peter", "They came in the night, with torches. They took him away. He hadn't done anything wrong."); await say(h, "Gran? I don't like this part."); await say("gran", "I know, my love. It's the saddest part. I'll be right here with you the whole time.");
