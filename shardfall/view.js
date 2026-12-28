@@ -66,7 +66,7 @@ const MR = { '#7d838a': [.62, .5], '#3b3f45': [.7, .52], '#a9adb0': [.75, .38], 
   }
   // sculpted units (units.js): smooth surfaces with baked occlusion and edge wear
   // how each unit gets about (the numbers the shader in gfx.js knows) and its leg height, found while unpacking. CYC: ground covered by a full step, in leg heights
-  const GAIT = { v_inf: 1, v_fir: 1, v_big: 2, m_inf: 3, m_bst: 3, m_big: 3, m_wrk: 3, a_inf: 4, m_rng: 5, a_rng: 5, a_big: 5, a_cst: 6 }, CYC = [1, 2.476, 1.5, 0, 2.476, 0, 1], LEGH = {}, cyc = (g, h) => h * (CYC[g] || 4 * (.95 - .4 * Math.max(0, Math.min(1, (h - .3) / .6)))); // short crawler legs reach further, or they would blur
+  const GAIT = { v_inf: 1, v_fir: 1, v_big: 2, m_inf: 3, m_bst: 3, m_big: 3, m_wrk: 3, a_inf: 4, m_rng: 5, a_rng: 5, a_big: 5, a_cst: 6 }, CYC = [1, 2.476, 1.5, 0, 2.476, 0, 1], LEGH = {}, cyc = (g, h) => h * (CYC[g] || 4 * (.95 - .4 * Math.max(0, Math.min(1, (h - .3) / .6))) * (h > 1.5 ? .5 : 1)); // short crawler legs reach further, or they would blur; the tallest take shorter, quicker steps
   // tank tracks, as sculpted in tools/units.src.js: middle across, half width, middle height, half straight, belt radius, shoes
   const TRACK = { v_sge: [.48, .125, .205, .555, .169, 26], v_sge2: [.48, .125, .205, .455, .169, 22], v_wrk: [.28, .065, .13, .21, .112, 20] };
   function sculpt(id, lod, k) {

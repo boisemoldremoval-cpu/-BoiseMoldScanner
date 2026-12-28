@@ -35,6 +35,14 @@ for (let r = 0; r < 3; r++) { const S = M.newGame({ races: [r, 0], diff: [null, 
   for (const e of S.e) if (e.t === 'min' && hyp(e.x - S.p[0].start[0], e.y - S.p[0].start[1]) < 14) e.amt = 0; run(S, 30); const L = S.e.filter(e => e.p === 0 && T[e.t].role === 'wrk'); ck('no shards left at home: never off to the enemy ' + r, L.every(u => hyp(u.x - S.p[1].start[0], u.y - S.p[1].start[1]) > 30), L.map(u => [u.x | 0, u.y | 0]).join(' ')); }
 { const S = world(), b = mk(S, 'v_t1', 0, X + .5, Y + .5, { hp: 200 }), w = mk(S, 'v_wrk', 0, X - 6, Y); M.cmd(S, 0, { c: 'smart', ids: [w.id], id: b.id, x: b.x, y: b.y }); run(S, 12); ck('repair', b.hp > 280, b.hp); }
 for (const r of [0, 1, 2]) { const S = world(0, false, [r, 1]), P = 'vma'[r], h = S.p[0].start, w = mk(S, P + '_wrk', 0, h[0] + 4, h[1] + 4); let c; for (let i = 3; i < 9 && !c; i++) if (!M.placeErr(S, 0, P + '_sup', h[0] + i, h[1] + 3)) c = [h[0] + i, h[1] + 3]; M.cmd(S, 0, { c: 'build', ids: [w.id], b: P + '_sup', cx: c[0], cy: c[1] }); run(S, 30); const b = S.e.find(e => e.t === P + '_sup'); ck('build ' + P, b && b.pr === 1, b && b.pr); ck('builder after ' + P, r === 1 ? w.hp <= 0 : w.o && w.o.t === 'gather', w.o && w.o.t); }
+for (const t of US) if (T[t].role === 'wrk') { // workers fight when told to, and only then
+  const S = world(), u = mk(S, t, 0, X - 4, Y), e = DUM(S, X, Y + 1); M.cmd(S, 0, { c: 'amove', ids: [u.id], x: X + 6, y: Y }); run(S, 25); ck('worker attack-move ' + t, e.hp <= 0 && at(u, X + 6, Y) < 1, [e.hp, u.x]);
+  const B = world(), v = mk(B, t, 0, X, Y), f = DUM(B, X + 1.5, Y); run(B, 5); ck('idle worker keeps out of it ' + t, f.hp === 30 && at(v, X, Y) < .1, f.hp);
+}
+for (const c of ['amove', 'patrol']) { // deployed tanks stay put and say why; the rest of the army goes
+  const S = world(), u = mk(S, 'v_sge', 0, X - 4, Y, { dep: true }), i = mk(S, 'v_inf', 0, X - 4, Y + 2); ck('deployed says so ' + c, M.cmd(S, 0, { c, ids: [u.id], x: X + 4, y: Y }) === 'Pack up first'); ck('mixed army is fine ' + c, !M.cmd(S, 0, { c, ids: [u.id, i.id], x: X + 4, y: Y })); run(S, 3); ck('tank stays, trooper goes ' + c, u.dep && at(u, X - 4, Y) < .1 && i.x > X, [u.x, i.x]);
+}
+{ const S = world(), h = mk(S, 'v_hq', 0, X, Y - 6), e = DUM(S, X + 3, Y); M.cmd(S, 0, { c: 'smart', ids: [h.id], x: X + 6, y: Y }); M.cmd(S, 0, { c: 'train', u: 'v_wrk', ids: [h.id] }); run(S, 18); ck('rallied worker does not pick fights', e.hp === 30, e.hp); }
 { // abilities do what they say
   let S = world(), u = mk(S, 'v_sge', 0, X, Y), e = mk(S, 'v_t1', 1, X + 10.5, Y + .5); M.cmd(S, 0, { c: 'ability', a: 'siege', ids: [u.id] }); run(S, 8); ck('siege', u.dep && e.hp < 850, e.hp); M.cmd(S, 0, { c: 'move', ids: [u.id], x: X - 5, y: Y }); run(S, 8); ck('packs up and moves', !u.dep && at(u, X - 5, Y) < 1);
   S = world(); u = mk(S, 'a_rng', 0, X, Y); M.cmd(S, 0, { c: 'ability', a: 'blink', ids: [u.id], x: X + 5, y: Y }); run(S, .5); ck('blink', at(u, X + 5, Y) < 1, [u.x, u.y, u.ac]);
