@@ -27,7 +27,7 @@ When the folder is served over https (or from `localhost`), the game can be inst
 - `assets/`: webp images (character skins, weapons, effects, textures, portraits, mission art), scanned `pbr_*` materials, `env_*.hdr` lighting `model_*.gltf` props and `model_guns.json` first-person guns.
 - `OperationHalcyon.html`: single-file offline build.
 - `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png`: installable app (home-screen icon, full screen, offline cache).
-- `media/OperationHalcyon-trailer.mp4`: 36-second trailer recorded from the game itself in Enhanced mode, one firefight per mission. `media/OperationHalcyon-preview.gif`: short looping clip for sharing.
+- `media/OperationHalcyon-trailer.mp4`: 36-second trailer recorded from the game itself in Enhanced mode, one firefight per mission. `media/OperationHalcyon-preview.gif`: short looping clip for sharing. `media/keyart/`: 1920×1080 stills of each mission and firefight.
 
 Missions: Vostrava Dam, Bioplant, Control. Graphics modes: Retro (240p, N64 look) and Enhanced (lighting and post-processing).
 
