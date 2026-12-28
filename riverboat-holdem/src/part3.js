@@ -81,11 +81,13 @@ function musicTick() {
 const MUSIC_VOL = 0.32;
 function syncMusic() {
   const want = MUS.on && SND.on && SND.unlocked && ctx.view !== "table" && !document.hidden;
-  if (typeof MUSIC_MP3 === "undefined" || MUS.synth) { if (want !== !!MUS.timer) synthMusic(want); return; }
+  // the recorded track arrives just after the game starts; until then stay quiet (the built-in tune is only a fallback)
+  if (!window.RB_MUSIC && !MUS.synth) { if (document.readyState === "complete") MUS.synth = true; else { if (!MUS.waiting) { MUS.waiting = true; addEventListener("rb-music", () => syncMusic(), {once: true}); addEventListener("load", () => syncMusic(), {once: true}); } return; } }
+  if (MUS.synth) { if (want !== !!MUS.timer) synthMusic(want); return; }
   let el = MUS.el;
   if (!el) {
     if (!want) return;
-    try { el = MUS.el = new Audio(MUSIC_MP3); } catch (e) { MUS.synth = true; return syncMusic(); }
+    try { el = MUS.el = new Audio(window.RB_MUSIC); } catch (e) { MUS.synth = true; return syncMusic(); }
     el.loop = true; el.preload = "auto"; el.setAttribute("playsinline", "");
     el.addEventListener("error", () => { MUS.synth = true; MUS.el = null; syncMusic(); });
     try { const a = audio(); if (a) { MUS.node = a.createMediaElementSource(el); MUS.gain = a.createGain(); MUS.gain.gain.value = 0.0001; MUS.node.connect(MUS.gain); MUS.gain.connect(a.destination); } } catch (e) { MUS.gain = null; }
