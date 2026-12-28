@@ -296,7 +296,10 @@ function botMove(T, P, i) {
   P.eqMemo = P.eqMemo || {}; const ek = i + ":" + T.board.length + ":" + opp;
   const eq = P.eqMemo[ek] ?? (P.eqMemo[ek] = equity(P.holes[i], T.board, opp, 220)), r = Math.random(), r2 = Math.random();
   // on tilt after a bad beat, any bot plays looser and wilder for a few hands
-  const base = styleOf(s.bot), sty = (s.tilt || 0) > 0 ? Object.assign({}, base, {tight: base.tight - 0.2, aggro: base.aggro * 1.5, bluff: base.bluff * 2, shove: base.shove * 2 + 0.03}) : base, t = sty.tight;
+  const base = styleOf(s.bot), soft = typeof CFG !== "undefined" && CFG[T.id] && CFG[T.id].beginner;
+  // beginner tables: the same cast, playing gently. Far fewer all-ins and bluffs, small raises, and they pay off good hands.
+  const sty = soft ? Object.assign({}, base, {aggro: Math.min(base.aggro, 1) * 0.55, bluff: base.bluff * 0.3, shove: base.shove * 0.1, trap: base.trap * 0.4, call: base.call + 0.04, minraise: Math.max(base.minraise, 0.5)})
+    : (s.tilt || 0) > 0 ? Object.assign({}, base, {tight: base.tight - 0.2, aggro: base.aggro * 1.5, bluff: base.bluff * 2, shove: base.shove * 2 + 0.03}) : base, t = sty.tight;
   const hole = P.holes[i], ace = hole.some(c => rk(c) === 12), pair = rk(hole[0]) === rk(hole[1]);
   const strength = eq * (opp + 1);              // above 1 = better than an average hand against this many opponents
   const late = i === T.button;
@@ -311,7 +314,7 @@ function botMove(T, P, i) {
   const raiseTo = frac => r2 < sty.minraise ? T.curBet + T.minRaise : Math.max(T.curBet + T.minRaise, T.phase === "preflop" ? openTo : T.curBet + round(pot * frac));
   // the free-chip shove: all-in before the flop, more often with an ace, a pair or anything decent
   if (T.phase === "preflop" && r < sty.shove * (strength > 0.95 ? 1 : ace || pair ? 0.6 : 0.15)) return ["allin"];
-  if (strength > 2.3 + t && (r < 0.2 * sty.aggro || s.stack <= pot)) return ["allin"];
+  if (strength > 2.3 + t && (r < 0.2 * sty.aggro || s.stack <= pot) && !(soft && s.stack > pot * 3)) return ["allin"];
   if (strength > 1.75 + t) {
     // big hand: usually bet it, sometimes slow-play (trap) by just checking or calling
     if (r < sty.trap && T.phase !== "river") return toCall === 0 ? ["check"] : ["call"];

@@ -1089,7 +1089,7 @@ function openProfile(pid) {
   ensureChar(pid);
   $("buysheet").innerHTML = '<div class="bs prof"><div class="pf-top">' + avHTML(pid, "pf-av") + '<div><h3 id="bsTitle">' + esc(nameOf(pid)) + (p.bot ? ' <span class="tag">BOT</span>' : "") + "</h3>" +
     '<div class="sub"><span class="lvl sm">' + (p.lvl || 1) + "</span> Level " + (p.lvl || 1) + (pid === ctx.me ? " · that's you" : p.bot ? " · house player" : "") + "</div>" +
-    (p.bot ? '<div class="pf-style"><b>' + esc(styleOf(p.bot).name) + "</b> · " + esc(styleOf(p.bot).d) + "</div>" : "") + "</div></div>" +
+    (p.bot ? '<div class="pf-style"><b>' + esc(styleOf(p.bot).name) + "</b> · " + esc(styleOf(p.bot).d) + (ctx.T && (CFG[ctx.T.id] || {}).beginner ? ". Plays gently at beginner tables." : "") + "</div>" : "") + "</div></div>" +
     '<div class="stat pf-stats">' + box(fmt(st.hands), "Hands played") + box(fmt(st.wins), "Pots won") + box(st.hands ? Math.round(st.wins / st.hands * 100) + "%" : "–", "Win rate") +
     box(fmt(st.biggest), "Biggest pot") + box(esc(st.bestName || "–"), "Best hand") + (p.bot ? "" : box(earned.length + "/" + ACH.length, "Achievements")) + "</div>" +
     (p.bot ? "" : '<div class="pf-ach">' + (earned.length ? earned.map(a => '<span class="badge-a" title="' + esc(a.d) + '">🏅 ' + esc(a.t) + "</span>").join("") : '<span class="sub">No achievements yet.</span>') + "</div>") +
@@ -1164,6 +1164,9 @@ const clampBuy = (cfg, amt, bal) => Math.max(cfg.minBuy, Math.min(cfg.maxBuy, ba
 function playNowPick() {
   const bal = ctx.bank ? ctx.bank.balance : 0, pref = loadPref();
   if (pref && bal >= CFG[pref.id].minBuy) return {id: pref.id, amt: clampBuy(CFG[pref.id], loadOpts().max ? CFG[pref.id].maxBuy : pref.amt, bal)};
+  // brand-new players start at the beginner table
+  const beg = TABLES.find(t => t.beginner);
+  if (beg && levelOf(ctx.bank && ctx.bank.xp) < 3 && bal >= beg.minBuy) return {id: beg.id, amt: clampBuy(beg, beg.maxBuy, bal)};
   // otherwise the biggest game you can sit at with a quarter of your bank, else the smallest one you can afford
   const norm = TABLES.filter(t => !t.turn), fit = norm.slice().reverse().find(t => bal >= t.maxBuy * 4) || norm.find(t => bal >= t.minBuy);
   return fit ? {id: fit.id, amt: clampBuy(fit, fit.maxBuy, bal)} : null;
@@ -1843,7 +1846,7 @@ function render() {
   let metaH;
   if (T && T.tourney) { const ti = tInfo(T); metaH = '<span><b>' + esc(cfg.name) + '</b></span><span>Prize <b>' + (T.tourney.kind === "sng" ? T.tourney.pays.map(fmt).join(" / ") : Date.now() < T.tourney.start - 900 ? "spinning…" : fmt(T.tourney.prize) + " (×" + T.tourney.mult + ")") + "</b></span>" +
     '<span>Blinds <b>' + fmt(T.sb) + "/" + fmt(T.bb) + '</b> → ' + fmt(ti.next[0]) + "/" + fmt(ti.next[1]) + ' in <b data-lvl>–</b></span><span>Left <b>' + ti.left + "/" + (T.tourney.size || 3) + "</b></span>" + (ti.rank ? "<span>Rank <b>" + ti.rank + "</b></span>" : "") + "<span>Avg <b>" + fmt(ti.avg) + "</b></span>"; }
-  else metaH = '<span><span class="dot ' + (T && T.hostId ? "on" : "") + '"></span>' + hostTxt + "</span><span><b>" + esc(cfg.name) + "</b></span><span>Blinds <b>" + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</b></span>" + (T && T.turn && T.turn < TURN_MS ? '<span><b>Fast</b> · ' + T.turn / 1000 + "s</span>" : "") + (cfg.priv ? '<span class="invite">Code <b class="codechip">' + cfg.code + '</b><button class="mini" data-invite="' + cfg.code + '">Invite</button></span>' : "") +
+  else metaH = '<span><span class="dot ' + (T && T.hostId ? "on" : "") + '"></span>' + hostTxt + "</span><span><b>" + esc(cfg.name) + "</b>" + (cfg.beginner ? ' <span class="begtag">Beginner</span>' : "") + "</span><span>Blinds <b>" + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</b></span>" + (T && T.turn && T.turn < TURN_MS ? '<span><b>Fast</b> · ' + T.turn / 1000 + "s</span>" : "") + (cfg.priv ? '<span class="invite">Code <b class="codechip">' + cfg.code + '</b><button class="mini" data-invite="' + cfg.code + '">Invite</button></span>' : "") +
     (T && T.handNo ? "<span>Hand <b>#" + T.handNo + "</b></span>" : "") + "<span>Seated <b>" + players + "/" + (T && T.max || N) + "</b></span>";
   if (meta.dataset.h !== metaH) { meta.innerHTML = metaH; meta.dataset.h = metaH; }
   if (!T) {
@@ -2469,7 +2472,7 @@ function renderLobby() {
     } else btn = '<button class="mini gold play" data-play="' + cfg.id + '">Play</button>';
     return '<article class="tcard' + (cfg.id === at ? " here" : "") + '">' +
       '<div class="tart" style="background-image:var(--la-' + cfg.id + ')"><span class="seatrow">' + seats.concat(Array(N).fill(null)).slice(0, N).filter((z, j) => !cfg.max || cfg.max >= N || SEAT5.includes(j)).map(z => '<i class="' + (z ? (z.bot ? "bot" : "on") : "") + '"></i>').join("") + "</span></div>" +
-      '<div><div class="tname">' + esc(cfg.name) + '</div><div class="tstakes">Blinds ' + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</div></div>" +
+      '<div><div class="tname">' + esc(cfg.name) + (cfg.beginner ? ' <span class="begtag">Beginner</span>' : "") + '</div><div class="tstakes">Blinds ' + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</div></div>" +
       '<div class="tinfo"><span>Buy-in ' + fmt(cfg.minBuy) + "–" + fmt(cfg.maxBuy) + " · " + esc(cfg.note) + "</span><span>" + status + "</span></div>" + btn + "</article>";
   }).join("");
   // private tables

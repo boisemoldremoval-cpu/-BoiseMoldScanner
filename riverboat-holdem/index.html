@@ -721,6 +721,7 @@ body.at-table .lower{display:none}
   #table.crowd .center .card,#table.crowd .center .slot{--cw:62px}
 }
 .dealer{z-index:4}
+.begtag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#2f6b3e;color:#e9fbe9;font:600 11px/1.5 var(--f-ui);letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
 /* hand replay */
 .replay .rp-top{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 6px;font-family:var(--f-ui);letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:#bfb4a2}
 .replay .rp-ph{color:var(--win)}.replay .rp-pot b{color:var(--ink);font-size:15px}
@@ -1035,7 +1036,7 @@ const ORD = ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
 const N = 9, TURN_MS = 18000, NEXT_MS = 3200, NEXT_QUIET_MS = 2000, WELCOME = 10000;
 // the card room: id "main" keeps the original table's history
 const TABLES = [
-  {id: "natchez", name: "Natchez", sb: 5, bb: 10, minBuy: 200, maxBuy: 1000, felt: ["#17584a", "#23775f", "#0d382f"], note: "Learn the ropes"},
+  {id: "natchez", name: "Natchez", sb: 5, bb: 10, minBuy: 200, maxBuy: 1000, felt: ["#17584a", "#23775f", "#0d382f"], note: "Softer bots · learn the ropes", beginner: true},
   {id: "main", name: "Riverboat", sb: 10, bb: 20, minBuy: 400, maxBuy: 2000, felt: ["#1c5a3c", "#29784f", "#0f3824"], note: "The house game"},
   {id: "express", name: "Delta Express", sb: 10, bb: 20, minBuy: 400, maxBuy: 2000, turn: 8000, max: 5, felt: ["#5a3d16", "#7a5420", "#33220b"], note: "Fast · 5 seats · 8 seconds to act"},
   {id: "memphis", name: "Memphis", sb: 25, bb: 50, minBuy: 1000, maxBuy: 5000, felt: ["#1d4f73", "#2a6a96", "#12324b"], note: "Mid stakes"},
@@ -1500,7 +1501,10 @@ function botMove(T, P, i) {
   P.eqMemo = P.eqMemo || {}; const ek = i + ":" + T.board.length + ":" + opp;
   const eq = P.eqMemo[ek] ?? (P.eqMemo[ek] = equity(P.holes[i], T.board, opp, 220)), r = Math.random(), r2 = Math.random();
   // on tilt after a bad beat, any bot plays looser and wilder for a few hands
-  const base = styleOf(s.bot), sty = (s.tilt || 0) > 0 ? Object.assign({}, base, {tight: base.tight - 0.2, aggro: base.aggro * 1.5, bluff: base.bluff * 2, shove: base.shove * 2 + 0.03}) : base, t = sty.tight;
+  const base = styleOf(s.bot), soft = typeof CFG !== "undefined" && CFG[T.id] && CFG[T.id].beginner;
+  // beginner tables: the same cast, playing gently. Far fewer all-ins and bluffs, small raises, and they pay off good hands.
+  const sty = soft ? Object.assign({}, base, {aggro: Math.min(base.aggro, 1) * 0.55, bluff: base.bluff * 0.3, shove: base.shove * 0.1, trap: base.trap * 0.4, call: base.call + 0.04, minraise: Math.max(base.minraise, 0.5)})
+    : (s.tilt || 0) > 0 ? Object.assign({}, base, {tight: base.tight - 0.2, aggro: base.aggro * 1.5, bluff: base.bluff * 2, shove: base.shove * 2 + 0.03}) : base, t = sty.tight;
   const hole = P.holes[i], ace = hole.some(c => rk(c) === 12), pair = rk(hole[0]) === rk(hole[1]);
   const strength = eq * (opp + 1);              // above 1 = better than an average hand against this many opponents
   const late = i === T.button;
@@ -1515,7 +1519,7 @@ function botMove(T, P, i) {
   const raiseTo = frac => r2 < sty.minraise ? T.curBet + T.minRaise : Math.max(T.curBet + T.minRaise, T.phase === "preflop" ? openTo : T.curBet + round(pot * frac));
   // the free-chip shove: all-in before the flop, more often with an ace, a pair or anything decent
   if (T.phase === "preflop" && r < sty.shove * (strength > 0.95 ? 1 : ace || pair ? 0.6 : 0.15)) return ["allin"];
-  if (strength > 2.3 + t && (r < 0.2 * sty.aggro || s.stack <= pot)) return ["allin"];
+  if (strength > 2.3 + t && (r < 0.2 * sty.aggro || s.stack <= pot) && !(soft && s.stack > pot * 3)) return ["allin"];
   if (strength > 1.75 + t) {
     // big hand: usually bet it, sometimes slow-play (trap) by just checking or calling
     if (r < sty.trap && T.phase !== "river") return toCall === 0 ? ["check"] : ["call"];
@@ -2634,7 +2638,7 @@ function openProfile(pid) {
   ensureChar(pid);
   $("buysheet").innerHTML = '<div class="bs prof"><div class="pf-top">' + avHTML(pid, "pf-av") + '<div><h3 id="bsTitle">' + esc(nameOf(pid)) + (p.bot ? ' <span class="tag">BOT</span>' : "") + "</h3>" +
     '<div class="sub"><span class="lvl sm">' + (p.lvl || 1) + "</span> Level " + (p.lvl || 1) + (pid === ctx.me ? " · that's you" : p.bot ? " · house player" : "") + "</div>" +
-    (p.bot ? '<div class="pf-style"><b>' + esc(styleOf(p.bot).name) + "</b> · " + esc(styleOf(p.bot).d) + "</div>" : "") + "</div></div>" +
+    (p.bot ? '<div class="pf-style"><b>' + esc(styleOf(p.bot).name) + "</b> · " + esc(styleOf(p.bot).d) + (ctx.T && (CFG[ctx.T.id] || {}).beginner ? ". Plays gently at beginner tables." : "") + "</div>" : "") + "</div></div>" +
     '<div class="stat pf-stats">' + box(fmt(st.hands), "Hands played") + box(fmt(st.wins), "Pots won") + box(st.hands ? Math.round(st.wins / st.hands * 100) + "%" : "–", "Win rate") +
     box(fmt(st.biggest), "Biggest pot") + box(esc(st.bestName || "–"), "Best hand") + (p.bot ? "" : box(earned.length + "/" + ACH.length, "Achievements")) + "</div>" +
     (p.bot ? "" : '<div class="pf-ach">' + (earned.length ? earned.map(a => '<span class="badge-a" title="' + esc(a.d) + '">🏅 ' + esc(a.t) + "</span>").join("") : '<span class="sub">No achievements yet.</span>') + "</div>") +
@@ -2709,6 +2713,9 @@ const clampBuy = (cfg, amt, bal) => Math.max(cfg.minBuy, Math.min(cfg.maxBuy, ba
 function playNowPick() {
   const bal = ctx.bank ? ctx.bank.balance : 0, pref = loadPref();
   if (pref && bal >= CFG[pref.id].minBuy) return {id: pref.id, amt: clampBuy(CFG[pref.id], loadOpts().max ? CFG[pref.id].maxBuy : pref.amt, bal)};
+  // brand-new players start at the beginner table
+  const beg = TABLES.find(t => t.beginner);
+  if (beg && levelOf(ctx.bank && ctx.bank.xp) < 3 && bal >= beg.minBuy) return {id: beg.id, amt: clampBuy(beg, beg.maxBuy, bal)};
   // otherwise the biggest game you can sit at with a quarter of your bank, else the smallest one you can afford
   const norm = TABLES.filter(t => !t.turn), fit = norm.slice().reverse().find(t => bal >= t.maxBuy * 4) || norm.find(t => bal >= t.minBuy);
   return fit ? {id: fit.id, amt: clampBuy(fit, fit.maxBuy, bal)} : null;
@@ -3388,7 +3395,7 @@ function render() {
   let metaH;
   if (T && T.tourney) { const ti = tInfo(T); metaH = '<span><b>' + esc(cfg.name) + '</b></span><span>Prize <b>' + (T.tourney.kind === "sng" ? T.tourney.pays.map(fmt).join(" / ") : Date.now() < T.tourney.start - 900 ? "spinning…" : fmt(T.tourney.prize) + " (×" + T.tourney.mult + ")") + "</b></span>" +
     '<span>Blinds <b>' + fmt(T.sb) + "/" + fmt(T.bb) + '</b> → ' + fmt(ti.next[0]) + "/" + fmt(ti.next[1]) + ' in <b data-lvl>–</b></span><span>Left <b>' + ti.left + "/" + (T.tourney.size || 3) + "</b></span>" + (ti.rank ? "<span>Rank <b>" + ti.rank + "</b></span>" : "") + "<span>Avg <b>" + fmt(ti.avg) + "</b></span>"; }
-  else metaH = '<span><span class="dot ' + (T && T.hostId ? "on" : "") + '"></span>' + hostTxt + "</span><span><b>" + esc(cfg.name) + "</b></span><span>Blinds <b>" + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</b></span>" + (T && T.turn && T.turn < TURN_MS ? '<span><b>Fast</b> · ' + T.turn / 1000 + "s</span>" : "") + (cfg.priv ? '<span class="invite">Code <b class="codechip">' + cfg.code + '</b><button class="mini" data-invite="' + cfg.code + '">Invite</button></span>' : "") +
+  else metaH = '<span><span class="dot ' + (T && T.hostId ? "on" : "") + '"></span>' + hostTxt + "</span><span><b>" + esc(cfg.name) + "</b>" + (cfg.beginner ? ' <span class="begtag">Beginner</span>' : "") + "</span><span>Blinds <b>" + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</b></span>" + (T && T.turn && T.turn < TURN_MS ? '<span><b>Fast</b> · ' + T.turn / 1000 + "s</span>" : "") + (cfg.priv ? '<span class="invite">Code <b class="codechip">' + cfg.code + '</b><button class="mini" data-invite="' + cfg.code + '">Invite</button></span>' : "") +
     (T && T.handNo ? "<span>Hand <b>#" + T.handNo + "</b></span>" : "") + "<span>Seated <b>" + players + "/" + (T && T.max || N) + "</b></span>";
   if (meta.dataset.h !== metaH) { meta.innerHTML = metaH; meta.dataset.h = metaH; }
   if (!T) {
@@ -4014,7 +4021,7 @@ function renderLobby() {
     } else btn = '<button class="mini gold play" data-play="' + cfg.id + '">Play</button>';
     return '<article class="tcard' + (cfg.id === at ? " here" : "") + '">' +
       '<div class="tart" style="background-image:var(--la-' + cfg.id + ')"><span class="seatrow">' + seats.concat(Array(N).fill(null)).slice(0, N).filter((z, j) => !cfg.max || cfg.max >= N || SEAT5.includes(j)).map(z => '<i class="' + (z ? (z.bot ? "bot" : "on") : "") + '"></i>').join("") + "</span></div>" +
-      '<div><div class="tname">' + esc(cfg.name) + '</div><div class="tstakes">Blinds ' + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</div></div>" +
+      '<div><div class="tname">' + esc(cfg.name) + (cfg.beginner ? ' <span class="begtag">Beginner</span>' : "") + '</div><div class="tstakes">Blinds ' + fmt(cfg.sb) + "/" + fmt(cfg.bb) + "</div></div>" +
       '<div class="tinfo"><span>Buy-in ' + fmt(cfg.minBuy) + "–" + fmt(cfg.maxBuy) + " · " + esc(cfg.note) + "</span><span>" + status + "</span></div>" + btn + "</article>";
   }).join("");
   // private tables

@@ -720,6 +720,7 @@ body.at-table .lower{display:none}
   #table.crowd .center .card,#table.crowd .center .slot{--cw:62px}
 }
 .dealer{z-index:4}
+.begtag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#2f6b3e;color:#e9fbe9;font:600 11px/1.5 var(--f-ui);letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
 /* hand replay */
 .replay .rp-top{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 6px;font-family:var(--f-ui);letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:#bfb4a2}
 .replay .rp-ph{color:var(--win)}.replay .rp-pot b{color:var(--ink);font-size:15px}
@@ -1034,7 +1035,7 @@ const ORD = ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
 const N = 9, TURN_MS = 18000, NEXT_MS = 3200, NEXT_QUIET_MS = 2000, WELCOME = 10000;
 // the card room: id "main" keeps the original table's history
 const TABLES = [
-  {id: "natchez", name: "Natchez", sb: 5, bb: 10, minBuy: 200, maxBuy: 1000, felt: ["#17584a", "#23775f", "#0d382f"], note: "Learn the ropes"},
+  {id: "natchez", name: "Natchez", sb: 5, bb: 10, minBuy: 200, maxBuy: 1000, felt: ["#17584a", "#23775f", "#0d382f"], note: "Softer bots · learn the ropes", beginner: true},
   {id: "main", name: "Riverboat", sb: 10, bb: 20, minBuy: 400, maxBuy: 2000, felt: ["#1c5a3c", "#29784f", "#0f3824"], note: "The house game"},
   {id: "express", name: "Delta Express", sb: 10, bb: 20, minBuy: 400, maxBuy: 2000, turn: 8000, max: 5, felt: ["#5a3d16", "#7a5420", "#33220b"], note: "Fast · 5 seats · 8 seconds to act"},
   {id: "memphis", name: "Memphis", sb: 25, bb: 50, minBuy: 1000, maxBuy: 5000, felt: ["#1d4f73", "#2a6a96", "#12324b"], note: "Mid stakes"},
