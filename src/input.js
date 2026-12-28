@@ -1,9 +1,9 @@
 // Keyboard + mouse, with an on-screen pad for phones and tablets.
-import { clamp } from './util.js';
+import { clamp, TOUCH } from './util.js';
 import { Easy } from './easy.js';
 export class Input {
   constructor(game, canvas) {
-    this.g = game; this.k = {}; this.mouse = {}; this.sens = 1; this.el = canvas; this.touch = matchMedia('(pointer:coarse)').matches; this.tm = { x: 0, z: 0 }; this.tb = {}; this.locked = false; this.free = false; this.tap = {}; this.edge = [0, 0]; document.addEventListener('mouseleave', () => this.edge = [0, 0]);
+    this.g = game; this.k = {}; this.mouse = {}; this.sens = 1; this.el = canvas; this.touch = TOUCH; this.tm = { x: 0, z: 0 }; this.tb = {}; this.locked = false; this.free = false; this.tap = {}; this.edge = [0, 0]; document.addEventListener('mouseleave', () => this.edge = [0, 0]);
     addEventListener('keydown', e => { if (e.target.closest?.('input,select')) return; if (!e.repeat) { this.k[e.code] = true; if (e.code === 'Space') this.tap.jump = true; this.press(e.code, e); } if (game.active && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'KeyF', 'KeyC', 'KeyV', 'KeyG', 'KeyQ', 'KeyX'].includes(e.code) && !e.ctrlKey) e.preventDefault(); }); addEventListener('keyup', e => this.k[e.code] = false); addEventListener('blur', () => this.clear());
     canvas.addEventListener('mousedown', e => { if (!game.active || this.touch) return; if (!this.locked && !this.free) { this.lock(); return; } this.mouse[e.button] = true; if (e.button === 0) this.tap.fire = true; if (e.button === 1) game.rig.swap(); if (e.button) e.preventDefault(); }); addEventListener('mouseup', e => this.mouse[e.button] = false); addEventListener('contextmenu', e => { if (game.active) e.preventDefault(); });
     addEventListener('mousemove', e => { if (game.active && (this.locked || this.free && (this.mouse[0] || this.mouse[2] || true)) && !this.touch) this.turn(e.movementX, e.movementY); if (this.free && !this.locked) { const f = (v, m) => { const k = v / m; return k < .07 ? k / .07 - 1 : k > .93 ? (k - .93) / .07 : 0; }; this.edge = [f(e.clientX, innerWidth), f(e.clientY, innerHeight)]; } });

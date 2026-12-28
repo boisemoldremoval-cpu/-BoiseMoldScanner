@@ -146,7 +146,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*.13*po
   }
   ventMeshes() { for (const v of this.vents) { const g = []; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28; g.push({ a }); this.pool('rockB', 160).add(mtx(v.x + Math.cos(a) * 1.35, v.y - .1, v.z + Math.sin(a) * 1.35, a * 3, 1.1), 0x8a8078); } const m = new T.Mesh(new T.CircleGeometry(1.15, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color(1.6, .42, .1), transparent: true, opacity: .85 })); m.position.set(v.x, v.y + .05, v.z); this.scene.add(m); v.mesh = m; } }
   cull(cam, focus, zoom) { // only draw what can be seen
-    cam.updateMatrixWorld(); const F = this.fr ||= new T.Frustum(); F.setFromProjectionMatrix((this.pm ||= new T.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k in this.pools) this.pools[k].cull(F, cam.position, focus, Math.min(3, zoom));
+    cam.updateMatrixWorld(); const F = this.fr ||= new T.Frustum(); F.setFromProjectionMatrix((this.pm ||= new T.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k in this.pools) this.pools[k].cull(F, cam.position, focus, Math.min(3, zoom), this.reach);
     this.field.center.copy(cam.position);
     for (const g of this.grass) { const d = Math.max(0, Math.hypot(g.cx - cam.position.x, g.cz - cam.position.z) - 8); g.count = g.full * Math.min(1, this.density / 1.7) * (d < 14 ? 1 : Math.max(.45, 1 - (d - 14) / 45)) | 0; g.visible = d < 60 && g.count > 0; }
   }

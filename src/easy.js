@@ -6,7 +6,7 @@ export class Easy {
   reset() { this.on = 0; this.vis = false; this.visT = 0; this.ang = 9; this.dist = 99; this.nearT = 0; this.nearO = null; this.fix = null; this.calm = 0; this.look = 0; this.hop = 0; this.pulse = false; }
   // ---- aim: where the rival sits relative to the crosshair, and whether a shot could reach
   track() {
-    const g = this.g, p = g.player, f = g.rival, c = g.camera.position; this.ang = 9; if (!p.gun || p.build || p.state !== 'play' || f.dead || g.phase !== 'fight') { this.vis = false; return; }
+    const g = this.g, p = g.player, c = g.camera.position; let f = g.rival; if (g.mode === 'practice') { let b = 9; for (const q of [g.rival, ...g.range.plates]) { const P = q.pos || q.m.position, a = q.dead ? 9 : Math.abs(wrap(Math.atan2(c.x - P.x, c.z - P.z) - p.yaw)); if (a < b) { b = a; f = q.pos ? q : { pos: P }; } } } this.ang = 9; if (!p.gun || p.build || p.state !== 'play' || f.dead || g.phase !== 'fight') { this.vis = false; return; }
     const y = f.pos.y + (f.crouching ? .72 : 1.08), dx = f.pos.x - c.x, dy = y - c.y, dz = f.pos.z - c.z, h = Math.hypot(dx, dz) || 1; this.dist = Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z); this.ey = wrap(Math.atan2(-dx, -dz) - p.yaw); this.ep = Math.atan2(dy, h) - p.pitch; this.ang = Math.hypot(this.ey, this.ep);
     if (--this.visT <= 0) { this.visT = 5; const ex = f.pos.x - p.pos.x, ez = f.pos.z - p.pos.z, sy = p.pos.y + p.eye, ty = y - sy, l = Math.hypot(ex, ty, ez) || 1; this.vis = l < 70 && !g.phys.ray(p.pos.x, sy, p.pos.z, ex / l, ty / l, ez / l, Math.max(.1, l - .4)); }
   }

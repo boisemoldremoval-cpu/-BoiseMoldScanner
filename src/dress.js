@@ -5,11 +5,12 @@ import { box as raw, cyl, boxUV, merge, paint, LodPool } from './util.js';
 import { CELL as C, LH as L } from './terrain.js';
 import { grained } from './surface.js';
 import { ironMat } from './details.js';
+let plain = false; // far copies: the same stones without the bevels
 let seed = 5; const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const r = seed / 2147483647; return b === undefined ? r * a : a + r * (b - a); };
 let cut; export const cutStone = tex => cut ||= grained(new T.MeshStandardMaterial({ vertexColors: true, map: tex.rock_d, roughness: .93 }), { size: .30, bump: .006, dust: .25, dirt: .35, grey: .78, matte: 1, tint: 1.75 });
 // a hewn block: bevelled edges and slightly uneven corners
 export function block(w, h, d, x, y, z, hex = 0xffffff, bev = .018, rough = .008) {
-  const g = new T.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position, j = [...Array(8)].map(() => [rnd(-rough, rough), rnd(-rough, rough), rnd(-rough, rough)]), a = [w / 2, h / 2, d / 2];
+  const g = new T.BoxGeometry(w, h, d, ...plain ? [1, 1, 1] : [3, 3, 3]), p = g.attributes.position, j = [...Array(8)].map(() => [rnd(-rough, rough), rnd(-rough, rough), rnd(-rough, rough)]), a = [w / 2, h / 2, d / 2];
   const v = [0, 0, 0]; for (let i = 0; i < p.count; i++) { v[0] = p.getX(i); v[1] = p.getY(i); v[2] = p.getZ(i); const at = v.map((q, k) => Math.abs(Math.abs(q) - a[k]) < 1e-5), n = at.filter(Boolean).length, c = (v[0] > 0) + 2 * (v[1] > 0) + 4 * (v[2] > 0);
     for (let k = 0; k < 3; k++) { if (!at[k]) v[k] = Math.sign(v[k]) * (a[k] - bev); else if (n > 1) v[k] -= Math.sign(v[k]) * bev * (n === 3 ? .55 : .3); v[k] += j[c][k]; } p.setXYZ(i, ...v); }
   const q = paint(g, hex); q.computeVertexNormals(); const o = rnd(9), t = rnd(9); return boxUV(q, .55, o, t).translate(x, y, z);
@@ -35,8 +36,8 @@ const MAKE = {
 export class Dresser {
   constructor(scene, A, pools, glow) { Object.assign(this, { scene, pools }); this.mats = { cut: cutStone(A.tex), timber: A.mats.timber, stone: A.mats.stone, tile: A.mats.tile, iron: ironMat(), glow, clay: grained(new T.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), { size: .25, bump: .002, dust: .2, dirt: .5 }) }; }
   hang(piece, kind, matrix, args = [], tint = 0xffffff) {
-    if (!piece) return; const k = 'dress_' + kind + args.join(); if (!this.pools[k]) { seed = 5 + k.length * 77; const parts = Object.entries(MAKE[kind](...args)).map(([m, l]) => ({ geometry: merge(l), material: this.mats[m] })), b = new T.Box3(); for (const p of parts) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox); }
-      this.pools[k] = new LodPool(this.scene, parts, 96, { max: kind === 'plinth' ? 95 : 400, r: Math.max(b.min.length(), b.max.length()), up: 0 }); }
+    if (!piece) return; const k = 'dress_' + kind + args.join(); if (!this.pools[k]) { const make = p => { plain = p; seed = 5 + k.length * 77; const r = Object.entries(MAKE[kind](...args)).map(([m, l]) => ({ geometry: merge(l), material: this.mats[m] })); plain = false; return r; }, parts = make(false), far = ['plinth', 'course', 'quoin', 'cope'].includes(kind) ? make(true) : null, b = new T.Box3(); for (const p of parts) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox); }
+      this.pools[k] = new LodPool(this.scene, parts, 96, { far, near: 13, max: kind === 'plinth' ? 95 : 400, r: Math.max(b.min.length(), b.max.length()), up: 0 }); }
     const it = this.pools[k].add(matrix, tint); if (it) (piece.trim ||= []).push([this.pools[k], it]);
   }
   static strip(piece) { if (piece.trim) { for (const [pool, it] of piece.trim) pool.remove(it); piece.trim = null; } }

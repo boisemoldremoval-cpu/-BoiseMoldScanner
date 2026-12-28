@@ -2,6 +2,7 @@ import { rand, clamp } from './util.js';
 const FILES = 'boom boom2 break1 chest chop cloth coins confirm equip error glass gong head hit hover hurt metal1 metal2 pickup pistol pump reload reload2 rifle shotgun smg sniper splash spring step0 step2 step4 step6 stone1 ui wood1 wood2'.split(' ');
 export class Audio {
   constructor() { this.buf = {}; this.vol = .8; this.L = { x: 0, y: 0, z: 0, yaw: 0 }; this.raw = Promise.all(FILES.map(f => fetch(`assets/snd/${f}.mp3`).then(r => r.arrayBuffer()).then(b => [f, b]).catch(() => null))); }
+  sleep(off) { const c = this.ctx; if (!c) return; if (off) c.suspend().catch(() => { }); else if (c.state !== 'running') c.resume().catch(() => { }); } // a call or another app silences the page; it has to be woken again
   async start() { // called from a click, as browsers require
     if (this.ctx) { this.ctx.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.ctx = new C();
     this.out = c.createGain(); this.out.gain.value = this.vol; const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; this.out.connect(k).connect(c.destination);

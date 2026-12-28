@@ -78,7 +78,9 @@
   <button type="button" id="lobbyx">Close</button></section>
 <section id="rec" class="sheet" hidden><h2>Your record</h2><table><tbody></tbody></table><button type="button" data-close class="big">Done</button></section>
 <section id="result"><h2 id="rt"></h2><p id="rs" role="status"></p><p id="unlock"></p><table id="stats"></table><button type="button" id="again" class="big">Play again</button><button type="button" id="tomenu">Main menu</button></section>
-<div id="load"><h1>Ashfall Duel</h1><div><i></i></div><span>Loading the island</span></div>
+<div id="load"><h1>Ashfall Duel</h1><div><i></i></div><span>Loading the island</span><button type="button" id="reload" class="big" hidden onclick="location.reload()">Try again</button></div>
+<section id="lost" class="sheet" hidden><h2>Graphics stopped</h2><p>Your device closed the game's graphics, which can happen when it is low on memory. Your record is safe.</p><button type="button" id="lostgo" class="big">Reload the game</button></section>
+<script>if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) document.querySelector('#load span').textContent = 'This browser is too old for the game. On an iPhone it needs iOS 16.4 or later.';</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

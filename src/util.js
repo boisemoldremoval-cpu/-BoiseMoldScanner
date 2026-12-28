@@ -1,4 +1,6 @@
 import * as T from 'three';
+// Phones and tablets. A few Android phones with a pen report a fine pointer, so the browser's name counts too.
+export const TOUCH = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -92,10 +94,10 @@ export class LodPool {
   set(it, matrix, color) { if (matrix) { it.m.copy(matrix); it.k = matrix.getMaxScaleOnAxis(); } if (color !== undefined) it.c.set(color); }
   remove(it) { if (!it || it.i < 0) return; const l = this.items.pop(); if (l !== it) { l.i = it.i; this.items[it.i] = l; } it.i = -1; }
   clear() { for (const it of this.items) it.i = -1; this.items.length = 0; }
-  cull(fr, cam, focus, zoom) {
+  cull(fr, cam, focus, zoom, reach = 40) {
     let a = 0, b = 0; for (const it of this.items) {
       const e = it.m.elements, x = e[12], y = e[13] + this.up * it.k, z = e[14], d = Math.hypot(x - cam.x, z - cam.z) / zoom; if (d > this.max) continue; _s.center.set(x, y, z); _s.radius = this.r * it.k;
-      if (!fr.intersectsSphere(_s) && !(this.shadow && Math.hypot(x - focus.x, z - focus.z) < 40)) continue; const far = this.lo && d > this.near, n = far ? b++ : a++; for (const m of far ? this.lo : this.hi) { m.instanceMatrix.array.set(e, n * 16); it.c.toArray(m.instanceColor.array, n * 3); }
+      if (!fr.intersectsSphere(_s) && !(this.shadow && Math.hypot(x - focus.x, z - focus.z) < reach)) continue; const far = this.lo && d > this.near, n = far ? b++ : a++; for (const m of far ? this.lo : this.hi) { m.instanceMatrix.array.set(e, n * 16); it.c.toArray(m.instanceColor.array, n * 3); }
     }
     for (const [l, n] of [[this.hi, a], [this.lo, b]]) if (l) for (const m of l) { m.count = n; m.visible = n > 0; if (n) { for (const [q, s] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * s); q.needsUpdate = true; } } }
   }

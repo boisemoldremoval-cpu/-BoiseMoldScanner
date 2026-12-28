@@ -28,11 +28,11 @@ import { Lobby, Puppet } from './net.js';
 import { Rig, sweep } from './camera.js';
 import { GUNS, RARITY, ITEMS, AMMO, gun, stack, label } from './weapons.js';
 import { height } from './terrain.js';
-import { clamp, damp, lerp, rand, pick, rng } from './util.js';
+import { clamp, damp, lerp, rand, pick, rng, TOUCH } from './util.js';
 const $ = s => document.querySelector(s);
 // Every preset keeps the scanned materials, live sky, soft shadows and reflections; they only trade resolution and density.
 const QUALITY = {
-  low: { name: 'Fast', pr: 1, shadow: 1536, taps: 10, relief: 0, ao: false, bloom: true, grass: .45, msaa: 0, span: 32 },
+  low: { name: 'Fast', pr: 1, shadow: 1536, taps: 10, relief: 0, ao: false, bloom: true, grass: .3, msaa: 0, span: 28, reach: 24 },
   medium: { name: 'Balanced', pr: 1.25, shadow: 2048, taps: 14, relief: 12, ao: true, half: true, bloom: true, grass: .8, msaa: 0, span: 36 },
   high: { name: 'High', pr: 1.5, shadow: 3072, taps: 20, relief: 18, ao: true, half: true, bloom: true, grass: 1.1, msaa: 4, span: 42 },
   ultra: { name: 'Ultra', pr: 2, shadow: 4096, taps: 30, relief: 28, ao: true, bloom: true, grass: 1.7, msaa: 4, span: 48 },
@@ -44,8 +44,8 @@ class Game {
   get mode() { return this.net ? this.net.mode : this.set.mode; }
   async init() {
     softShadows(); haze();
-    const old = store.get(); if (matchMedia('(pointer:coarse)').matches && !('coached' in old)) delete old.level; // phones that played before the easy rival existed start on it once
-    this.set = Object.assign({ who: 'a', mode: 'match', level: matchMedia('(pointer:coarse)').matches ? 'easy' : 'veteran', autofire: true, assist: true, grab: true, coached: false, quality: matchMedia('(pointer:coarse)').matches ? 'low' : 'medium', sens: 1, vol: .8, autorun: false, dyn: true, wear: { a: 'classic', b: 'classic' } }, old); if (!QUALITY[this.set.quality]) this.set.quality = 'medium';
+    const old = store.get(); if (TOUCH && !('coached' in old)) delete old.level; // phones that played before the easy rival existed start on it once
+    this.set = Object.assign({ who: 'a', mode: 'match', level: TOUCH ? 'easy' : 'veteran', autofire: true, assist: true, grab: true, coached: false, quality: TOUCH ? 'low' : 'medium', sens: 1, vol: .8, autorun: false, dyn: true, wear: { a: 'classic', b: 'classic' } }, old); if (!QUALITY[this.set.quality]) this.set.quality = 'medium';
     const r = this.renderer = new T.WebGLRenderer({ canvas: $('#view'), antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .98; r.info.autoReset = false;
     this.rig = new Rig(); this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(68, innerWidth / innerHeight, .08, 900); this.audio = new Audio();
     const A = this.A = await loadAssets(k => { $('#load i').style.width = k * 92 + '%'; }); $('#load span').textContent = 'Building the island'; await new Promise(q => setTimeout(q, 30));
@@ -54,19 +54,28 @@ class Game {
     this.phys = new Physics(); this.fx = new FX(this.scene, A); this.fx.groundAt = (x, y, z) => { const h = height(x, z); return h; }; this.building = new Building(this.scene, this.phys, this.fx, this.audio, A.mats); this.world = new World(this.scene, A, this.phys, this.building, QUALITY[this.set.quality]); this.day = new Day(this); this.day.start(8.6);
     this.world.onFell = o => { this.fx.debris(o.x, o.y + .5, o.z, 0xc98a4b, 8, 1.5); this.audio.at('break1', o.x, o.y, o.z, .8, .7); };
     this.fighters = { a: new Fighter(this.scene, A, 'a'), b: new Fighter(this.scene, A, 'b') }; this.fighters.a.fx = this.fx; for (const f of Object.values(this.fighters)) f.ground = (x, y, z) => this.phys.ground(x, y + .55, z); this.actors = []; this.loot = []; this.lootGroup = new T.Group(); this.scene.add(this.lootGroup); this.frags = []; this.time = 0; this.version = 0; this.zoom = 1; this.score = [0, 0]; this.round = 1; this.phase = 'menu'; this.shake = 0; this.ring = { x: 0, z: 0, r: 90, nx: 0, nz: 0, nr: 90, wait: 99, shrink: false, st: 0 };
-    this.models(); this.icons = this.makeIcons(); this.input = new Input(this, $('#view')); this.hud = new Hud(this); this.input.sens = this.set.sens; this.audio.setVolume(this.set.vol); this.quality(this.set.quality); this.ui(); addEventListener('resize', () => this.resize()); this.resize();
+    this.models(); this.icons = this.makeIcons(); this.input = new Input(this, $('#view')); this.hud = new Hud(this); this.input.sens = this.set.sens; this.audio.setVolume(this.set.vol); this.quality(this.set.quality); this.ui(); this.guard(); this.resize();
     this.world.populate(4); r.compile(this.scene, this.camera); this.menu(); this.last = performance.now(); this.acc = 0; r.setAnimationLoop(() => this.frame()); setTimeout(() => { $('#load').classList.add('done'); }, 250);
   }
   // ---- rendering
   quality(q) {
-    const Q = this.Q = QUALITY[q], s = this.sun.shadow; s.radius = pack(Q.span, Q.taps); relief.value = Q.relief; this.scale = 1; s.mapSize.set(Q.shadow, Q.shadow); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -Q.span, right: Q.span, top: Q.span, bottom: -Q.span, near: 1, far: 190 }); s.camera.updateProjectionMatrix();
+    const Q = this.Q = QUALITY[q], s = this.sun.shadow; s.radius = pack(Q.span, Q.taps); relief.value = Q.relief; this.scale = 1; this.top = TOUCH && q === 'low' ? 1.5 : 1; this.n = this.hold = this.stuck = 0; this.world.reach = Q.reach || 40; this.renderer.shadowMap.autoUpdate = !Q.reach; s.mapSize.set(Q.shadow, Q.shadow); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -Q.span, right: Q.span, top: Q.span, bottom: -Q.span, near: 1, far: 190 }); s.camera.updateProjectionMatrix();
     this.composer?.renderTarget1.dispose(); this.composer?.renderTarget2.dispose(); const c = this.composer = new EffectComposer(this.renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: Q.ao ? 0 : Q.msaa }));
     if (Q.ao) { const n = this.ao = new N8AOPass(this.scene, this.camera, 4, 4); Object.assign(n.configuration, { aoRadius: 1.6, distanceFalloff: 1.1, intensity: 2.6, halfRes: !!Q.half, gammaCorrection: false }); n.configuration.color = new T.Color(.02, .015, .01); n.setQualityMode(Q.half ? 'Performance' : 'Medium'); c.addPass(n); } else c.addPass(new RenderPass(this.scene, this.camera));
     if (Q.bloom) c.addPass(new UnrealBloomPass(new T.Vector2(4, 4), .26, .55, 1.15)); c.addPass(new OutputPass()); this.grade = new ShaderPass(Grade); c.addPass(this.grade); this.smaa = new SMAAPass(4, 4); c.addPass(this.smaa);
     this.world.density = Q.grass; this.world.field.density(Q.grass); this.resize();
   }
-  resize() { const w = innerWidth, h = innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); const pr = Math.min(devicePixelRatio || 1, this.Q.pr) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.grade.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); }
-  adapt(ms) { if (!this.set.dyn || document.hidden) return; this.ms = lerp(this.ms || 16, Math.min(ms, 100), .04); this.at = (this.at || 0) + ms; if (this.at < 1600) return; this.at = 0; const o = this.scale; if (this.ms > 21) this.scale = Math.max(.55, o - .1); else if (this.ms < 13.5) this.scale = Math.min(1, o + .05); if (Math.abs(o - this.scale) > .01) this.resize(); }
+  resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); const pr = Math.min(devicePixelRatio || 1, this.Q.pr) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.grade.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); if (this.paused && !this.net) this.render(0); }
+  adapt(ms) { // resolution follows the frame rate, but only where that helps
+    if (!this.set.dyn || document.hidden) return; this.ms = lerp(this.ms || 16, Math.min(ms, 100), .04); this.hold -= ms; this.stuck -= ms; this.at = (this.at || 0) + ms; if (this.at < 1600) return; const now = this.at; this.at = 0; const o = this.scale; this.up = (this.up ?? 1e9) + now;
+    if (this.ms > 21) { if (this.stuck > 0) return; if (!this.n) { this.from = o; this.was = this.ms; } if (this.up < 7000) this.hold = 45000; if (++this.n > 3 && this.ms > this.was * .94) { this.scale = Math.min(1, this.from); this.stuck = 60000; this.n = 0; } else this.scale = Math.max(.55, o - .1); } // no faster after three steps (a battery saver holding 30, say): go back to sharp
+    else { this.n = 0; if (this.ms < 17.8 && this.hold <= 0 && o < this.top) { this.scale = Math.min(this.top, o + .05); this.up = 0; } } if (Math.abs(o - this.scale) > .01) this.resize();
+  }
+  guard() { // the things phones do to a page: turn, hide it, mute it, take the graphics away
+    const again = () => { this.resize(); setTimeout(() => this.resize(), 300); }; addEventListener('resize', () => this.resize()); addEventListener('orientationchange', again); window.visualViewport?.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => { this.audio.sleep(document.hidden); this.last = performance.now(); }); for (const e of ['touchend', 'pointerup']) addEventListener(e, () => this.audio.sleep(false), { passive: true }); addEventListener('pageshow', () => this.audio.sleep(false));
+    $('#view').addEventListener('webglcontextlost', () => { this.pause(true); this.renderer.setAnimationLoop(null); if (this.net) this.net.quit(); $('#lost').hidden = false; }); for (const b of ['#reload', '#lostgo']) $(b).onclick = () => location.reload();
+  }
   models() { // simple hand-built pieces that have no scan: armour plate and hatchet head tint
     this.show = { rifle: [1], smg: [1.1], shotgun: [1], sniper: [.95], pistol: [1.5], bandage: ['dressing', 2.4], medkit: ['medkit', 1], plate: ['plate', 1.25], frag: ['frag', 2.6], ammo: ['ammo', 1.2], axe: ['axe', 1.6] };
   }
@@ -83,7 +92,7 @@ class Game {
     for (const c of document.querySelectorAll('.pick')) { c.setAttribute('aria-pressed', S.who === c.dataset.w); c.onclick = () => { S.who = c.dataset.w; save(); this.audio.start(); this.audio.play('confirm', .35); for (const x of document.querySelectorAll('.pick')) x.setAttribute('aria-pressed', x === c); this.menuPose(); this.fits(); }; }
     const rg = (id, key, fn) => { const e = $(id); e.value = S[key]; e.oninput = () => { S[key] = +e.value; fn(S[key]); save(); }; }; rg('#r_sens', 'sens', v => this.input.sens = v); rg('#r_vol', 'vol', v => this.audio.setVolume(v)); for (const [id, k] of [['#c_run', 'autorun'], ['#c_dyn', 'dyn'], ['#c_fire', 'autofire'], ['#c_aim', 'assist'], ['#c_grab', 'grab']]) { const e = $(id); e.checked = S[k]; e.onchange = () => { S[k] = e.checked; if (k === 'dyn' && !e.checked) { this.scale = 1; this.resize(); } save(); }; }
     this.career = new Career(S, save, () => this.fits()); this.lobby = new Lobby(this, (l, t) => this.drawLobby(l, t)); $('#friend').onclick = () => { this.audio.start(); this.audio.play('ui', .4); $('#lobby').hidden = false; $('#menunote').textContent = ''; this.lobby.open(); }; $('#lobbyx').onclick = () => { $('#lobby').hidden = true; this.lobby.close(); }; $('#recbtn').onclick = () => { $('#rec tbody').innerHTML = this.career.rows().map(q => `<tr><td>${q[0]}</td><td>${q[1]}</td></tr>`).join(''); $('#rec').hidden = false; this.audio.play('ui', .4); }; this.fits();
-    $('#play').onclick = () => { this.audio.start(); this.audio.play('confirm', .6); this.input.lock(); this.startMatch(); }; $('#resume').onclick = () => this.pause(false); $('#quit').onclick = () => this.menu(); $('#again').onclick = () => { if (this.net) { this.net.rematch(); $('#again').disabled = true; $('#again').textContent = 'Waiting for your friend'; return; } this.input.lock(); this.startMatch(); }; $('#tomenu').onclick = () => this.menu(); for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => { const p = $(b.dataset.open); p.hidden = !p.hidden; this.audio.play('ui', .4); }; for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('.sheet').hidden = true;
+    $('#play').onclick = () => { this.audio.start(); this.audio.play('confirm', .6); this.input.lock(); this.startMatch(); }; $('#resume').onclick = () => { this.audio.start(); this.pause(false); }; $('#quit').onclick = () => this.menu(); $('#again').onclick = () => { if (this.net) { this.net.rematch(); $('#again').disabled = true; $('#again').textContent = 'Waiting for your friend'; return; } this.input.lock(); this.startMatch(); }; $('#tomenu').onclick = () => this.menu(); for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => { const p = $(b.dataset.open); p.hidden = !p.hidden; this.audio.play('ui', .4); }; for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('.sheet').hidden = true;
     if (this.input.touch) $('#keys').hidden = true;
   }
   modeText() { const m = this.set.mode; $('#modetext').textContent = m === 'match' ? 'Drop in, loot, harvest and build. First to 2 rounds.' : m === 'duel' ? 'Both fighters fully armed on a small ring. First to 3 rounds.' : 'Every weapon, free building, and nobody shooting back.'; $('#rivalrow').hidden = m === 'practice'; }
@@ -211,7 +220,7 @@ class Game {
     const Q = this.Q, tx = Q.span * 2 / Q.shadow * 8, sx = Math.round(f.x / tx) * tx, sz = Math.round(f.z / tx) * tx, sy = Math.round((f.y || 0) / 4) * 4; this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx, sy, sz).addScaledVector(this.day.dir, 95); this.sun.target.updateMatrixWorld(); this.audio.L.x = c.x; this.audio.L.y = c.y; this.audio.L.z = c.z; this.audio.L.yaw = this.player?.yaw || 0;
     if (this.audio.ctx) { this.audio.sea.gain.setTargetAtTime(.02 + .22 * clamp((Math.hypot(c.x, c.z) - 32) / 30, 0, 1), this.audio.ctx.currentTime, .3); this.audio.storm.gain.setTargetAtTime(this.phase === 'menu' ? 0 : inAsh ? .9 : .5 * clamp(1 - (R.r - Math.hypot(c.x - R.x, c.z - R.z)) / 22, 0, 1), this.audio.ctx.currentTime, .3); }
     lens.value = this.renderer.domElement.height * .5 / Math.tan(this.camera.fov * .00873); for (const f of Object.values(this.fighters)) if (f.locks) f.locks.visible = f.root.position.distanceTo(this.camera.position) * Math.tan(this.camera.fov * .00873) < 6.5; // single hairs only when close enough to see them
-    this.renderer.info.reset(); this.composer.render(dt);
+    this.renderer.info.reset(); this.odd = !this.odd; if (this.Q.reach && (this.odd || this.paused)) this.renderer.shadowMap.needsUpdate = true; this.composer.render(dt);
   }
 }
-const game = window.game = new Game(); game.init().catch(e => { console.error(e); $('#load span').textContent = 'Could not start: ' + e.message; $('#load').classList.add('err'); });
+const game = window.game = new Game(); game.init().catch(e => { console.error(e); $('#load span').textContent = 'Could not start: ' + e.message; $('#load').classList.add('err'); $('#reload').hidden = false; });

@@ -7,13 +7,14 @@ import { finish } from './finish.js';
 import { armoury } from './arms.js';
 import { unpack } from './unpack.js';
 const TEX = ['planks', 'brick', 'iron', 'tiles', 'grass', 'dirt', 'sand', 'ash', 'rock', 'leather'];
+const again = async (f, n = 0) => { try { return await f(); } catch (e) { if (n > 2) throw Error('part of the game did not arrive. Check your connection'); await new Promise(r => setTimeout(r, 500 * 3 ** n)); return again(f, n + 1); } }; // phones drop requests now and then
 export async function loadAssets(progress) {
   const cib = globalThis.createImageBitmap; globalThis.createImageBitmap = undefined; // makes the model loader decode textures through <img>, which works under stricter page policies
   const A = { tex: {}, parts: {}, clips: {}, mats: {} }, gl = new GLTFLoader(), tl = new T.TextureLoader(); let done = 0; const jobs = [];
   const track = p => { jobs.push(p); return p.then(r => { progress(++done / jobs.length); return r; }); };
   const wait = [];
-  for (const n of TEX) for (const k of ['d', 'n']) wait.push(track(tl.loadAsync(`assets/tex/${n}_${k}.webp`)).then(t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k === 'd') t.colorSpace = T.SRGBColorSpace; A.tex[n + '_' + k] = t; }));
-  const load = f => track(fetch(`assets/${f}.glb`).then(r => { if (!r.ok) throw Error('could not load ' + f); return r.arrayBuffer(); }).then(unpack).then(b => gl.parseAsync(b, 'assets/')));
+  for (const n of TEX) for (const k of ['d', 'n']) wait.push(track(again(() => tl.loadAsync(`assets/tex/${n}_${k}.webp`))).then(t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k === 'd') t.colorSpace = T.SRGBColorSpace; A.tex[n + '_' + k] = t; }));
+  const load = f => track(again(() => fetch(`assets/${f}.glb`).then(r => { if (!r.ok) throw Error('could not load ' + f); return r.arrayBuffer(); })).then(unpack).then(b => gl.parseAsync(b, 'assets/')));
   wait.push(load('anims').then(g => g.animations.forEach(c => A.clips[c.name] = c)), load('fighter_a').then(g => A.fighterA = g.scene), load('fighter_b').then(g => A.fighterB = g.scene));
   for (const f of ['guns', 'weapons', 'props', 'trees']) wait.push(load(f).then(g => { g.scene.updateMatrixWorld(true); for (const o of g.scene.children) A.parts[o.name] = flatten(o); }));
   await Promise.all(wait); globalThis.createImageBitmap = cib;
@@ -37,6 +38,7 @@ export async function loadAssets(progress) {
   rough('boulder', { size: .55, bump: .007, dust: .3, dirt: .4, grey: .55, matte: 1, tint: .95 }); for (const k of ['rockA', 'rockB']) rough(k, { size: .55, bump: .007, dust: .4, dirt: .3, grey: .7, matte: 1, tint: 1.5 }); for (const k of ['stump', 'deadlog']) rough(k, { size: .4, bump: .004, dust: .2, grey: .5, matte: 1, tint: 1.6 });
   for (const k of ['crateA', 'crateB', 'chest', 'barrel', 'tank', 'generator', 'tub', 'tyre']) rough(k, { size: .3, bump: .0012, dust: .35 });
   rough('sniper', { size: .07, bump: .00012, dust: 0, dirt: .25, grey: .34, tint: .85 }); for (const k of ['rifle', 'smg', 'shotgun', 'pistol', 'axe', 'frag', 'plate', 'medkit', 'ammo']) rough(k, { size: .07, bump: .00012, dust: 0, dirt: .15 });
+  for (const l of Object.values(A.parts)) for (const { material: m } of l) if (m.transmission) { m.transmission = 0; m.transparent = true; m.opacity = .3; m.roughness = .08; m.depthWrite = false; } // see-through glass makes three.js draw the whole island a second time
   return A;
 }
 function flatten(root) { // node tree -> [{geometry, material}] in world space
