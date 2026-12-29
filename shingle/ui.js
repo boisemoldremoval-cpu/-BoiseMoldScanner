@@ -100,10 +100,11 @@ function jobs() {
   open(head('Jobs', `${s.days} work ${s.days === 1 ? 'day' : 'days'} left this week`) + (s.jobs.length ? s.jobs.map(J => `<div class="item pic"><img src="${face(J.who)}" alt=""><div><b>${J.n}</b><p>${esc(J.name)}, ${money(J.price)}. ${J.left} ${J.left > 1 ? 'days' : 'day'} left${J.started ? '' : `, ${money(J.m)} in materials`}. ${s.week > J.due ? '<b class="neg">Late</b>' : 'Due by week ' + J.due}</p></div><button class="btn" data-j="${J.id}" ${s.days ? '' : 'disabled'}>Work</button></div>`).join('') + (s.days ? '' : tip('You’re out of days. End the week to get more.')) : '<p>No jobs lined up. Send some quotes first.</p><button class="btn wide" id="c">See who’s calling</button>'));
   sfx('open'); on('#c', calls); on('[data-j]', b => work(s.jobs.find(j => j.id == b.dataset.j)));
 }
-const ANIM = { scrub: 'interact-right', nail: 'attack-melee-right', spot: 'crouch', order: 'holding-both' };
+const ANIM = { scrub: 'interact-right', trace: 'interact-right', recall: 'interact-right', tap: 'attack-melee-right', stack: 'attack-melee-right', spot: 'crouch', scan: 'crouch', light: 'crouch', pipes: 'crouch', order: 'holding-both', sort: 'holding-both', hold: 'holding-both', catch: 'holding-both' };
 async function work(J) {
-  if (busy) return; busy = true; close(); $('#dock').hidden = true; await town.goHouse(J.house); town.work(J.house, true, ANIM[J.g]);
-  const st = $('#stage'); st.innerHTML = ''; st.classList.add('on'); aim(st); tagsDirty = true; const score = await play(J.g, s.career, st, { easy: !!s.flags.tools }); st.classList.remove('on');
+  if (busy) return; busy = true; close(); $('#dock').hidden = true; await town.goHouse(J.house); 
+  const st = $('#stage'); st.innerHTML = ''; st.classList.add('on'); aim(st); tagsDirty = true; const list = S.nextTasks(s, J); let score = 0;
+  for (const [i, t] of list.entries()) { town.work(J.house, true, ANIM[t.k]); score += await play(t, st, { easy: !!s.flags.tools, lv: S.jobLevel(s, J), n: i + 1, of: list.length }) / list.length; } st.classList.remove('on');
   const r = S.workJob(s, J.id, score); town.work(J.house, false); const good = score > .62; town.cheer(good); sfx(r.finished ? (r.stars > 3 ? 'win' : 'bad') : 'good'); if (r.paid) setTimeout(() => sfx('coin'), 350);
   const up = town.setLevel(level()); hud(); $('#dock').hidden = true;
   if (!r.finished) await ask(`<h2>Good progress</h2><p class="say" style="margin-top:8px">${r.n} ${r.n > 1 ? 'days' : 'day'} done, ${J.left} to go. ${s.days ? '' : 'You’re out of days this week.'}</p>${r.mats ? `<div class="chips"><span class="dn">−${money(r.mats)} materials</span></div>` : ''}<button class="btn wide" id="ok">Pack up the truck</button>`, '#ok');

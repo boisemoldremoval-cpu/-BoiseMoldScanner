@@ -1,6 +1,12 @@
 // Plays whole years with simple bots: a careful owner should usually make it, a careless one usually shouldn't.
-import { CAREERS, EVENTS, CARDS, STATES, cardFor } from '../data.js'; import * as S from '../sim.js';
+import { CAREERS, EVENTS, CARDS, STATES, cardFor } from '../data.js'; import * as S from '../sim.js'; import { ALL, JOBS } from '../work.js'; import fs from 'fs';
 for (const e of EVENTS) for (const o of e.o) for (const c of [o.fx, ...(o.odds || []).map(x => x[2])]) if (c?.card && !CARDS[c.card]) throw Error('missing card ' + c.card);
+// every job has real tasks, every task is used, and every picture exists
+const mini = fs.readFileSync(new URL('../mini.js', import.meta.url), 'utf8'), hasPic = k => /^[cj]#/.test(k) || new RegExp(`[ {]${k}: ['\`]`).test(mini) || fs.existsSync(new URL(`../assets/item/${k}.webp`, import.meta.url)); let count = 0;
+for (const c of CAREERS) { const used = new Set();
+  for (const j of [...c.jobs, c.sub]) { const t = JOBS[c.id][j[0]]?.split(' '); if (!t || t.length < 3) throw Error('no tasks for ' + j[0]); for (const id of t) { if (!ALL[c.id][id]) throw Error('no task ' + id); used.add(id); } }
+  for (const [id, t] of Object.entries(ALL[c.id])) { count++; if (!used.has(id)) throw Error('unused task ' + c.id + ' ' + id); const pics = [t.tool, t.icon, t.find, t.a, t.b, t.keep, t.pads, t.items?.map(x => x[1]?.length > 1 ? x[0] : x), t.bins?.map(x => x[1]), t.k === 'pipes' ? [t.from, t.to] : null].flat(3).filter(Boolean); for (const k of pics) if (!hasPic(k)) throw Error(`no picture "${k}" in ${c.id} ${id}`); } }
+console.log(count, 'tasks checked');
 const CODES = Object.keys(STATES);
 function play(id, seed, kind, state) { const smart = kind === 'careful', avg = kind === 'average';
   const s = S.newGame({ career: id, name: 'T', hero: 'worker', owner: 'x', seed, state });

@@ -68,37 +68,29 @@ export function cardFor(id, s) {
 export const CAREERS = [
   { id: 'remodel', name: 'Remodeling contractor', short: 'Remodeling', level: 'Hard', cash: 9000, car: 'truck', hue: '#f26b3a', gl: 162, bills: 420, cpl: 166, lead: .75,
     pitch: 'Big checks, big materials bills, and a surprise behind every wall.', reqs: ['register'],
-    jobs: [['Patch and paint a room', 130, 1, 640, 'scrub', 0], ['Hang a new door', 290, 1, 850, 'nail', 0], ['Repair a fence', 210, 1, 780, 'nail', 0], ['Rebuild a deck', 2050, 3, 3900, 'nail', 2.4], ['Remodel a bathroom', 4700, 6, 8200, 'spot', 3.2], ['Remodel a kitchen', 9900, 9, 15500, 'nail', 3.9]],
-    sub: ['Hang drywall on a new build', 60, 2, 1050, 'nail'] },
+    jobs: [['Patch and paint a room', 130, 1, 640, 0], ['Hang a new door', 290, 1, 850, 0], ['Repair a fence', 210, 1, 780, 0], ['Rebuild a deck', 2050, 3, 3900, 2.4], ['Remodel a bathroom', 4700, 6, 8200, 3.2], ['Remodel a kitchen', 9900, 9, 15500, 3.9]],
+    sub: ['Hang drywall on a new build', 60, 2, 1050] },
   { id: 'mold', name: 'Mold and water damage pro', short: 'Mold and water', level: 'Medium', cash: 6500, car: 'van', hue: '#2f7de1', gl: 162, bills: 640, cpl: 91, lead: .72,
     pitch: 'Emergency calls, crawl spaces, and customers who are already having a bad day.', reqs: ['register'],
-    jobs: [['Inspect and write a report', 25, 1, 480, 'spot', 0], ['Dry out a wet basement', 260, 2, 1450, 'nail', 0], ['Clean a moldy bathroom', 160, 1, 890, 'scrub', 0], ['Clear a crawl space', 1250, 3, 3400, 'scrub', 2.5], ['Clean a whole attic', 2500, 5, 5600, 'scrub', 3.2], ['Restore a flooded house', 8800, 9, 14800, 'spot', 3.9]],
-    sub: ['Dry-out for a big restoration company', 60, 2, 980, 'spot'] },
+    jobs: [['Inspect and write a report', 25, 1, 480, 0], ['Dry out a wet basement', 260, 2, 1450, 0], ['Clean a moldy bathroom', 160, 1, 890, 0], ['Clear a crawl space', 1250, 3, 3400, 2.5], ['Clean a whole attic', 2500, 5, 5600, 3.2], ['Restore a flooded house', 8800, 9, 14800, 3.9]],
+    sub: ['Dry-out for a big restoration company', 60, 2, 980] },
   { id: 'clean', name: 'House cleaning company', short: 'Cleaning', level: 'Easy', cash: 3500, car: 'hatchback-sports', hue: '#18a7b5', gl: 59, bills: 210, cpl: 47, lead: 1.15,
     pitch: 'Cheap to start and steady once customers trust you with the key.', reqs: [],
-    jobs: [['Standard house clean', 15, 1, 290, 'scrub', 0], ['Deep clean a kitchen', 25, 1, 360, 'scrub', 0], ['Move-out clean', 40, 1, 440, 'spot', 0], ['Clean up after a remodel', 90, 2, 980, 'scrub', 2.5], ['Clean a small office', 160, 2, 1050, 'spot', 3], ['Reset six vacation rentals', 420, 5, 2500, 'scrub', 3.8]],
-    sub: ['Overflow work for a hotel', 30, 2, 520, 'scrub'] },
+    jobs: [['Standard house clean', 15, 1, 290, 0], ['Deep clean a kitchen', 25, 1, 360, 0], ['Move-out clean', 40, 1, 440, 0], ['Clean up after a remodel', 90, 2, 980, 2.5], ['Clean a small office', 160, 2, 1050, 3], ['Reset six vacation rentals', 420, 5, 2500, 3.8]],
+    sub: ['Overflow work for a hotel', 30, 2, 520] },
   { id: 'lawn', name: 'Landscaping company', short: 'Landscaping', level: 'Medium', cash: 6500, car: 'truck-flat', hue: '#3aa655', gl: 63, bills: 290, cpl: 65, lead: 1.05, seasonal: true,
     pitch: 'Sunburn, loud machines, and a winter you had better save up for.', reqs: [],
-    jobs: [['Mow and edge a yard', 20, 1, 340, 'scrub', 0], ['Pull weeds and lay mulch', 110, 1, 520, 'spot', 0], ['Trim hedges', 15, 1, 390, 'nail', 0], ['Fix a sprinkler system', 180, 1, 640, 'spot', 2.4], ['Lay new sod', 1250, 2, 2300, 'scrub', 3], ['Redo a whole backyard', 5400, 7, 9400, 'spot', 3.8]],
-    sub: ['Mow lots for a property manager', 40, 2, 620, 'scrub'] },
+    jobs: [['Mow and edge a yard', 20, 1, 340, 0], ['Pull weeds and lay mulch', 110, 1, 520, 0], ['Trim hedges', 15, 1, 390, 0], ['Fix a sprinkler system', 180, 1, 640, 2.4], ['Lay new sod', 1250, 2, 2300, 3], ['Redo a whole backyard', 5400, 7, 9400, 3.8]],
+    sub: ['Mow lots for a property manager', 40, 2, 620] },
   { id: 'food', name: 'Food truck', short: 'Food truck', level: 'Hard', cash: 9000, car: 'delivery', hue: '#e8453c', gl: 47, bills: 1750, cpl: 70, lead: 1.2,
     pitch: 'You love cooking. Now meet permits, propane and the lunch rush.', reqs: ['food'],
-    jobs: [['Lunch stop at an office park', 270, 1, 690, 'order', 0], ['Birthday party', 310, 1, 820, 'order', 0], ['Brewery night', 330, 1, 910, 'nail', 0], ['Company lunch for 80', 850, 1, 1650, 'order', 2.6], ['Wedding dinner', 2100, 3, 3900, 'order', 3.3], ['Three-day festival', 3900, 5, 6900, 'order', 3.8]],
-    sub: ['Cook for another caterer', 40, 2, 640, 'order'] },
+    jobs: [['Lunch stop at an office park', 270, 1, 690, 0], ['Birthday party', 310, 1, 820, 0], ['Brewery night', 330, 1, 910, 0], ['Company lunch for 80', 850, 1, 1650, 2.6], ['Wedding dinner', 2100, 3, 3900, 3.3], ['Three-day festival', 3900, 5, 6900, 3.8]],
+    sub: ['Cook for another caterer', 40, 2, 640] },
   { id: 'web', name: 'Web design studio', short: 'Web design', level: 'Easy', cash: 2500, car: 'sedan', hue: '#7a5cff', gl: 45, bills: 160, cpl: 70, lead: .85,
     pitch: 'Almost nothing to buy. The hard part is getting paid and saying no.', reqs: [],
-    jobs: [['Fix a broken website', 0, 1, 380, 'spot', 0], ['Design a logo', 10, 1, 420, 'nail', 0], ['Build a one-page site', 30, 2, 1050, 'order', 0], ['Build a small business site', 190, 5, 2700, 'order', 2.6], ['Set up an online store', 700, 8, 5200, 'spot', 3.3], ['Rebrand a restaurant group', 2100, 11, 9200, 'order', 3.9]],
-    sub: ['Overflow work for an agency', 0, 2, 700, 'spot'] },
+    jobs: [['Fix a broken website', 0, 1, 380, 0], ['Design a logo', 10, 1, 420, 0], ['Build a one-page site', 30, 2, 1050, 0], ['Build a small business site', 190, 5, 2700, 2.6], ['Set up an online store', 700, 8, 5200, 3.3], ['Rebrand a restaurant group', 2100, 11, 9200, 3.9]],
+    sub: ['Overflow work for an agency', 0, 2, 700] },
 ];
-
-// How each mini-game is dressed per career
-export const SKIN = {
-  scrub: { remodel: ['Paint the wall', 'Drag to roll on fresh paint', '#cfc6b8', '#4fb6a5'], mold: ['Scrub the mold', 'Drag to clean it off', '#51604a', '#e9eef2'], clean: ['Make it shine', 'Drag to wipe off the grime', '#a08f72', '#e6f6fa'], lawn: ['Mow the lawn', 'Drag to cut every strip', '#2d7a37', '#8bd069'], food: ['Clean the grill', 'Drag to scrape it', '#4a3a33', '#c9ced6'], web: ['Clear the clutter', 'Drag to clean up the page', '#8a86a8', '#f4f2ff'] },
-  nail: { remodel: ['Drive the nails', 'Tap when the marker is in the green', 'nail'], mold: ['Set the drying fans', 'Tap when the dial is in the green', 'fan'], lawn: ['Trim the hedge', 'Tap when the blade is in the green', 'leaf'], food: ['Flip the burgers', 'Tap when they’re just right', 'patty'], web: ['Line up the logo', 'Tap when it’s centered', 'square'], clean: ['Polish the glass', 'Tap in the green', 'square'] },
-  spot: { remodel: ['Find the problems', 'Tap leaks and sparks. Leave the good pipes alone', 'drip', 'pipe'], mold: ['Find the wet spots', 'Tap the damp patches. Skip the dry ones', 'drip', 'dry'], clean: ['Catch every mess', 'Tap the stains. Leave the clean spots', 'stain', 'spark'], lawn: ['Pull the weeds', 'Tap the weeds. Leave the flowers', 'weed', 'flower'], food: ['Swat the flies', 'Tap the flies, not the food', 'bug', 'spark'], web: ['Squash the bugs', 'Tap the bugs. Leave the hearts', 'bug', 'heart'] },
-  order: { food: ['Lunch rush', 'Tap what each customer ordered'], web: ['Match the brief', 'Tap what the client asked for'] },
-};
 
 // ---------- People ----------
 export const HEROES = ['female-f', 'male-a', 'female-b', 'male-e', 'worker', 'female-e', 'male-f', 'female-c', 'male-b', 'raider'];

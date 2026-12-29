@@ -1,5 +1,6 @@
 // Pure game rules. No drawing in here, so tools/test.mjs can play whole years quickly.
 import { CAREERS, EVENTS, FOLKS, ASKS, GOALS, stateOf, regFee, regApplies, regJobs } from './data.js';
+import { tasks } from './work.js';
 
 export const YEAR = 52, TAX_WEEKS = { 15: 'April', 24: 'June', 37: 'September' }, TAX = .22, DRAW = 500;
 export const career = s => CAREERS.find(c => c.id === s.career);
@@ -36,12 +37,12 @@ export function earn(s, n) { // returns the part that went into the tax jar
 
 export function addLead(s, { job, sub, vip } = {}) {
   const c = career(s); let j;
-  if (sub) { const [n, m, d, p, g] = c.sub; j = { n, m, d, fair: p, g, sub: true }; }
+  if (sub) { const [n, m, d, p] = c.sub; j = { n, m, d, fair: p, sub: true }; }
   else {
-    const open = c.jobs.map((x, i) => [x, i]).filter(([x]) => s.rep >= x[5]);
+    const open = c.jobs.map((x, i) => [x, i]).filter(([x]) => s.rep >= x[4]);
     const w = open.map(([, i]) => i < 3 ? 3 : 2.1); let r = rnd(s) * w.reduce((a, b) => a + b, 0), k = 0;
     while ((r -= w[k]) > 0 && k < w.length - 1) k++;
-    const [n, m, d, p, g] = c.jobs[job ?? open[k][1]]; j = { n, m, d, fair: p, g };
+    const [n, m, d, p] = c.jobs[job ?? open[k][1]]; j = { n, m, d, fair: p };
   }
   const v = .9 + rnd(s) * .25, free = FOLKS.filter(x => ![...s.leads, ...s.jobs].some(l => l.who === x[0])), f = pick(s, free.length ? free : FOLKS);
   const used = new Set([...s.leads, ...s.jobs].map(x => x.house)); let h = Math.floor(rnd(s) * 18), t = 0;
@@ -93,6 +94,14 @@ export function quote(s, id, price, dep, paper) {
 }
 
 // ---------- work ----------
+// Pick the next tasks for a job: ones this job hasn't had yet, then the ones you've played least
+export function nextTasks(s, J) {
+  const all = tasks(s.career, J.n), n = Math.min(s.days, J.left) >= 4 ? 2 : 1, out = []; s.played ??= {}; J.did ??= [];
+  while (out.length < n) { const left = all.filter(t => !J.did.includes(t.id)); if (!left.length) { J.did = out.map(t => t.id); continue; }
+    const low = Math.min(...left.map(t => s.played[t.id] || 0)), t = left.find(t => (s.played[t.id] || 0) === low); J.did.push(t.id); s.played[t.id] = low + 1; out.push(t); }
+  return out;
+}
+export const jobLevel = (s, J) => { const r = J.sub ? 0 : career(s).jobs.find(x => x[0] === J.n)?.[4] || 0; return r >= 3 ? 2 : r ? 1 : 0; };
 export function startJob(s, J) { if (J.started) return 0; J.started = true; spend(s, J.m); return J.m; }
 export function workJob(s, id, score) { // score 0..1 from the mini-game, or null for a plain day of work
   const J = s.jobs.find(j => j.id === id); if (!J || s.days < 1) return null;
