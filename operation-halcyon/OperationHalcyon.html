@@ -10732,7 +10732,7 @@ if (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window) setupTo
 //  3D first-person weapons: Quaternius "Ultimate Gun Pack" models (CC0) held in modelled hands
 // =====================================================================
 const GUNCOL = { Black: [0x161719, .2, .5], Metal: [0x34363a, .85, .5], LightMetal: [0x55595e, .9, .46], DarkMetal: [0x222325, .8, .4], Grey: [0x2e3134, .6, .48], Wood: [0x262624, 0, .72], DarkWood: [0x1e1e1d, 0, .75] };
-const GUNCOL_OVR = { krait: { LightMetal: [0xb4b8bc, .9, .24], Metal: [0x5c6066, .85, .34], Black: [0x1a1b1d, .1, .62] }, rattler: { Black: [0x26282b, .1, .66], Grey: [0x3a3d41, .3, .58], Metal: [0x2c2e31, .85, .42], DarkMetal: [0x1c1d1f, .8, .36] } };
+const GUNCOL_OVR = { krait: { LightMetal: [0x8a8f95, .85, .42], Metal: [0x50545a, .85, .4], Black: [0x1a1b1d, .1, .62] }, rattler: { Black: [0x26282b, .1, .66], Grey: [0x3a3d41, .3, .58], Metal: [0x2c2e31, .85, .42], DarkMetal: [0x1c1d1f, .8, .36] } };
 const FP_SKIN = 0x8d6352, FP_GLOVE = 0x2f2c28, FP_KNUCKLE = 0x1d1c1a, FP_CUFF = 0x26241f;
 const fpCamo = () => { const t = camoTex('camo_player', MILP.player.cols); return HQ ? addDetail(new THREE.MeshStandardMaterial({ map: t, roughness: .95, metalness: 0, side: THREE.DoubleSide }), 'fabric') : new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }); };
 const fp3dOn = () => !!(ART.guns && save.opts.fpStyle !== 'art');
@@ -11193,7 +11193,9 @@ function updateVM3(dt) {
   }
   if (p.switchT > 0) { const k = Math.pow(p.switchT / .35, 1.6); y -= k * .3; rx -= k * .9; }
   const sk = p.sprintK || 0;
-  if (sk > .01 && !ud.fists) { const ph2 = ph * 1.0; x += sk * (.02 + Math.cos(ph2) * .018); y += sk * (-.055 - Math.abs(Math.sin(ph2)) * .02); z += sk * .03; rx -= sk * .45; ry += sk * (ud.throwable ? .2 : .75); rz += sk * (.35 + Math.cos(ph2) * .05); }
+  if (sk > .01 && !ud.fists) {   // sprint: rifles tip across the chest, handguns drop and point down and in; both hands stay in frame
+    const ph2 = ph * 1.0, P = (window.__SP && window.__SP[p.weapon]) || SPRINT_POSE[p.weapon] || SPRINT_POSE.def;
+    x += sk * (P[0] + Math.cos(ph2) * .014); y += sk * (P[1] - Math.abs(Math.sin(ph2)) * .016); z += sk * P[2]; rx += sk * P[3]; ry += sk * P[4]; rz += sk * (P[5] + Math.cos(ph2) * .05); }
   else if (sk > .01) { y += Math.abs(Math.sin(ph)) * .03 * sk; rx += Math.sin(ph) * .1 * sk; }
   if (p.slideT > 0) { rz += .25; y -= .02; }
   { const ck = p.cookT != null ? Math.min(1, p.cookT / .2) : (p.nadeArmT || 0) / .35; if (ck > 0) { y -= ck * .09; x += ck * .05; rz -= ck * .35; rx -= ck * .25; } }
@@ -11721,6 +11723,7 @@ const SPRITES = {
   fists: { hipH: .72, idle: 'wpn_fists_fp_idle', thrown: 'wpn_fists_fp_punch', reload: [], full: true, centre: true },
   ks7: { size: 1, hipH: 0.7, aimScale: 1.085, aim: 'wpn_ks7_fp_aim', aimMuzzle: [0.435, 0.126], idle: 'wpn_ks7_fp_idle', fire: 'wpn_ks7_fp_fire', reload: ['wpn_ks7_fp_reload_01', 'wpn_ks7_fp_reload_02'], muzzle: [.09, .12], flash: 1, full: true },
 };
+const SPRINT_POSE = { def: [.02, -.055, .03, -.45, .75, .35], grenade: [.02, -.055, .03, -.45, .2, .35], ks7: [-.03, 0, 0, -.2, .45, .6], rattler: [0, -.005, -.01, -.35, .4, .45], pk9: [0, 0, -.02, -.4, .35, .45], krait: [0, 0, -.02, -.4, .35, .45] };
 const GUN_ICONS = {};
 function gunIcon(id) {   // a side-on silhouette of the real 3D gun, drawn once: light grey with a soft edge shade, like a modern loadout icon
   if (id in GUN_ICONS) return GUN_ICONS[id]; GUN_ICONS[id] = null;
