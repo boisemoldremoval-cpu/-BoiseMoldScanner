@@ -10,7 +10,7 @@ export const RemotionRoot: React.FC = () => (
     width={1080}
     height={1920}
     defaultProps={{
-      phone: "(208) XXX-XXXX",
+      phone: "(208) 412-0899",
       logo: "",
       beforePhoto: "",
       afterPhoto: "",

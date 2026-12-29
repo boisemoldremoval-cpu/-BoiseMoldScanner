@@ -4,7 +4,7 @@ A 20-second vertical video ad (1080x1920) for Reels, Shorts, and TikTok, built w
 
 ## Before posting
 
-The phone number is a placeholder. Edit `defaultProps` in `src/Root.tsx`:
+To change the phone number, logo, or photos, edit `defaultProps` in `src/Root.tsx`:
 
 - `phone`: your number
 - `logo`: a file in `public/`, such as `logo.png`. Empty shows the business name as text.
