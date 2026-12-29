@@ -9717,6 +9717,7 @@ function givePickup(p) {
   if (p.type === 'weapon') {
     const [id, kind, amt] = p.data; const had = pl.has[id];
     pl.has[id] = true; addAmmo(kind, amt);
+    if (!had && WEAPONS[id].mag && !(pl.mag[id] > 0)) { const n = Math.min(WEAPONS[id].mag, pl.ammo[kind]); pl.mag[id] = n; pl.ammo[kind] -= n; }   // a picked-up gun comes with its magazine in
     msg = had ? `Picked up ${WEAPONS[id].name} ammo.` : `Picked up a ${WEAPONS[id].name}.`;
     if (!had && WORDER.indexOf(id) > WORDER.indexOf(pl.weapon) && pl.weapon !== 'grenade') switchWeapon(id);
   } else if (p.type === 'ammo') { const [k, n] = p.data; if (pl.ammo[k] >= AMMO_MAX[k]) return false; addAmmo(k, n); if (k === 'grenade') pl.has.grenade = true; msg = `Picked up ${n} ${AMMO_NAME[k]}.`; }
@@ -12546,7 +12547,7 @@ function briefing(mi, d, tab) {
 }
 function showDebrief(r) {
   menuRefresh = null;
-  const s = G.stats; const acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0;
+  const s = G.stats; const acc = s.shots ? Math.min(100, Math.round(s.hits / s.shots * 100)) : 0;
   const result = r.aborted ? 'Aborted' : r.win ? 'Completed' : 'Failed';
   const reason = r.aborted ? 'Mission aborted from the field.' : r.win ? '' : (G.player.dead ? 'Agent Rook was killed in action.' : 'One or more objectives were failed.');
   let L = 0;
@@ -12677,7 +12678,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
