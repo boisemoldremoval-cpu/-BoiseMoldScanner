@@ -8481,6 +8481,7 @@ function buildLevel(m) {
       ti.receiveShadow = true; scene.add(ti);
     });
     if (!i && th.outdoor) outdoorArch(list, th, H);
+    if (!th.outdoor) indoorArch(list, th, H, m.theme, i);
   });
   buildAO(fw, fd, H, th);
   // ceiling lamps (Enhanced): fixtures that glow, plus positions for the moving point-light pool
@@ -8566,14 +8567,27 @@ function archTextures() {
   if (ARCH_TEX) return ARCH_TEX;
   const cv = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
   const wear = (g, w, h, n) => { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n; i++) { g.globalAlpha = Math.random() * .8; const r = Math.random() * 5 + 1; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, r, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
-  const SIGNS = [['VD-3', '#1e1c18', 0], ['SECTOR B', '#d8a72a', 0], ['NO ENTRY', '#b8322a', 1], ['SPILLWAY \u2192', '#1e1c18', 0], ['DANGER 11 kV', '#d8a72a', 1], ['ZONE 4', '#d8a72a', 0], ['GATE 2 \u2190', '#1e1c18', 0], ['AUTHORISED ONLY', '#d9d2c0', 1]];
-  const signs = SIGNS.map(([t, col, box]) => cv(512, 160, (g, w, h) => {
+  return ARCH_TEX = { signs: signTextures(DAM_SIGNS), stain: null, puddle: null, ...archBase() };
+}
+const DAM_SIGNS = [['VD-3', '#1e1c18', 0], ['SECTOR B', '#d8a72a', 0], ['NO ENTRY', '#b8322a', 1], ['SPILLWAY \u2192', '#1e1c18', 0], ['DANGER 11 kV', '#d8a72a', 1], ['ZONE 4', '#d8a72a', 0], ['GATE 2 \u2190', '#1e1c18', 0], ['AUTHORISED ONLY', '#d9d2c0', 1]];
+const IN_SIGNS = {
+  lab: [['BIOHAZARD', '#d8a72a', 1], ['LAB 3', '#24303a', 0], ['DECON \u2192', '#24303a', 0], ['EYEWASH', '#2f8a4a', 1], ['CLEAN ZONE', '#24303a', 0], ['NO ENTRY', '#b8322a', 1], ['SECTOR 9', '#24303a', 0], ['PPE REQUIRED', '#2c5fa8', 1]],
+  bunker: [['LEVEL B2', '#d9d2c0', 0], ['COMMS', '#d9d2c0', 0], ['NO SMOKING', '#b8322a', 1], ['AUTHORISED ONLY', '#d8a72a', 1], ['\u2190 EXIT', '#2f8a4a', 1], ['GRID 7', '#d9d2c0', 0], ['HIGH VOLTAGE', '#d8a72a', 1], ['C-14', '#d9d2c0', 0]],
+};
+const SIGN_CACHE = {};
+function signTextures(SIGNS) {
+  const cv = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+  const wear = (g, w, h, n) => { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n; i++) { g.globalAlpha = Math.random() * .8; const r = Math.random() * 5 + 1; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, r, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+  return SIGNS.map(([t, col, box]) => cv(512, 160, (g, w, h) => {
     let fs = 112; g.font = `700 ${fs}px "Arial Narrow", Oswald, Impact, sans-serif`; const tw = g.measureText(t).width; if (tw > w - 60) { fs = Math.floor(fs * (w - 60) / tw); g.font = `700 ${fs}px "Arial Narrow", Oswald, Impact, sans-serif`; }
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (box) { g.fillStyle = col; g.fillRect(8, 10, w - 16, h - 20); g.fillStyle = col === '#d9d2c0' ? '#8a2a20' : '#1a1814'; g.fillText(t, w / 2, h / 2 + 4); }
-    else { g.fillStyle = col; g.fillText(t, w / 2, h / 2 + 4); g.fillStyle = 'rgba(0,0,0,0)'; for (let x = 36; x < w; x += 58) { g.clearRect(x, 0, 5, h); } }   // stencil bridges
-    wear(g, w, h, 520);
+    if (box) { g.fillStyle = col; g.fillRect(8, 10, w - 16, h - 20); g.fillStyle = col === '#d9d2c0' || col === '#d8a72a' ? '#1a1814' : '#f2efe6'; g.fillText(t, w / 2, h / 2 + 4); }
+    else { g.fillStyle = col; g.fillText(t, w / 2, h / 2 + 4); for (let x = 36; x < w; x += 58) g.clearRect(x, 0, 5, h); }   // stencil bridges
+    wear(g, w, h, box ? 260 : 520);
   }));
+}
+function archBase() {
+  const cv = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
   const stain = cv(128, 512, (g, w, h) => { for (let i = 0; i < 26; i++) { const x = Math.random() * w, ww = 3 + Math.random() * 14, L = h * (.25 + Math.random() * .75), gr = g.createLinearGradient(0, 0, 0, L);
     gr.addColorStop(0, 'rgba(18,16,12,.55)'); gr.addColorStop(.5, 'rgba(18,16,12,.25)'); gr.addColorStop(1, 'rgba(18,16,12,0)'); g.fillStyle = gr; g.fillRect(x, 0, ww, L); }
     const gt = g.createLinearGradient(0, 0, 0, 60); gt.addColorStop(0, 'rgba(14,12,9,.6)'); gt.addColorStop(1, 'rgba(14,12,9,0)'); g.fillStyle = gt; g.fillRect(0, 0, w, 60); });
@@ -8581,7 +8595,69 @@ function archTextures() {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = x / w - .5, dy = y / h - .5, r = Math.hypot(dx, dy) * 2; let n = 0, a = .5, f = 1; for (let o = 0; o < 4; o++) { n += a * nz(x / w * 4 * f, y / h * 4 * f, 4 * f); a *= .5; f *= 2; }
       const v = clamp((n * 1.2 - r * .9) * 4 - .2, 0, 1), i = (y * w + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = v * 255; }
     g.putImageData(im, 0, 0); });
-  return ARCH_TEX = { signs, stain, puddle };
+  return { stain, puddle };
+}
+// ---------- indoor dressing: pipe bundles under the ceiling, cable trays, junction boxes and conduit, extinguishers, grime, signs ----------
+function mergeGeos(gs) {   // indexed geometries with position/normal/uv into one
+  const pos = [], nor = [], uv = [], idx = []; let base = 0;
+  for (const g of gs) { const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv; if (!N || !U || !g.index) return null;
+    pos.push(...P.array); nor.push(...N.array); uv.push(...U.array); for (const i of g.index.array) idx.push(i + base); base += P.count; }
+  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); m.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); m.setIndex(idx); return m;
+}
+const IN_LOOK = {
+  lab: { pipeA: 0xd9ded6, pipeB: 0x6f9f7c, band: 0xd8a72a, tray: 0x9aa3a6, grime: .28, signH: 1.7 },
+  bunker: { pipeA: 0x8d9a78, pipeB: 0xa0582e, band: 0xd8b038, tray: 0x80857f, grime: .55, signH: 1.75 },
+};
+function indoorArch(list, th, H, theme, wi) {
+  if (!artOn()) return; const L = IN_LOOK[theme]; if (!L) return;
+  let seed = 7121 + G.W * 31 + G.Hh * 7 + wi * 977; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const hsh = (a, b) => { let h = (a * 374761393 + b * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h & 0xffff) / 65536; };
+  const faces = [];
+  for (const [x, z] of list) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const n = cellAt(x + dx, z + dz); if (!n || n.wall || n.ch === 'D' || n.door || n.exit) continue;
+    faces.push({ x, z, dx, dz, fx: x * S + S / 2 + dx * S / 2, fz: z * S + S / 2 + dz * S / 2, yaw: Math.atan2(dx, dz) });
+  }
+  const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3(1, 1, 1), ps = new V3(), E = new THREE.Euler();
+  const at = (x, y, z, yaw, rx, rz, sx, sy, sz) => mt.compose(ps.set(x, y, z), q.setFromEuler(E.set(rx || 0, yaw, rz || 0, 'YXZ')), sc.set(sx || 1, sy || 1, sz || 1)).clone();
+  const inst = (geo, mat, arr, shadow) => { if (!arr.length) return null; const im = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((m, j) => im.setMatrixAt(j, m)); im.instanceMatrix.needsUpdate = true;
+    if (HQ) { im.castShadow = !!shadow; im.receiveShadow = true; } scene.add(im); return im; };
+  const Mset = pbrSet(['rusty_painted_metal', .8, L.pipeB, 1], 1, 1);
+  const mA = lam(L.pipeA, null, { rough: .45, metal: .3 }), mB = Mset ? pbrMat(Mset, { macro: .4 }) : lam(L.pipeB, null, { rough: .5, metal: .5 });
+  const mBand = lam(L.band, null, { rough: .5 }), mTray = lam(L.tray, null, { rough: .55, metal: .6 }), mCable = lam(0x141414, null, { rough: .7 }), mBox = lam(0x7d8582, null, { rough: .5, metal: .5 });
+  const along = f => [f.dz ? 1 : 0, f.dx ? 1 : 0];   // unit vector along the wall
+  const R = { pA: [], pB: [], band: [], br: [], tray: [], cab: [], box: [], cond: [], ext: [], extTop: [], grime: [], signs: [] };
+  for (const f of faces) {
+    const line = f.dx ? f.x * 4 + (f.dx > 0 ? 1 : 2) : 1000 + f.z * 4 + (f.dz > 0 ? 1 : 2), seg = Math.floor((f.dx ? f.z : f.x) / 4);
+    const [ax, az] = along(f), off = (d) => [f.fx + f.dx * d, f.fz + f.dz * d];
+    if (hsh(line, seg) < .5) {   // a pair of pipes running the length of this stretch, high on the wall
+      let [x, z] = off(.2); R.pA.push(at(x, H - .2, z, f.yaw, 0, Math.PI / 2)); [x, z] = off(.36); R.pB.push(at(x, H - .32, z, f.yaw, 0, Math.PI / 2));
+      if (hsh(line, seg * 7 + 3) < .5) { [x, z] = off(.2); R.band.push(at(x + ax * (rnd() - .5) * 1.6, H - .2, z + az * (rnd() - .5) * 1.6, f.yaw, 0, Math.PI / 2)); }
+      [x, z] = off(.2); R.br.push(at(x, H - .1, z, f.yaw)); }
+    else if (hsh(line + 17, seg) < .55) {   // cable tray with a bundle in it
+      let [x, z] = off(.24); R.tray.push(at(x, H - .55, z, f.yaw)); R.cab.push(at(x, H - .52, z, f.yaw, 0, Math.PI / 2)); }
+    const u = rnd();
+    if (u < .1) { const t = (rnd() - .5) * 1.4; let [x, z] = off(.07); R.box.push(at(x + ax * t, 1.55, z + az * t, f.yaw)); const hh = H - 1.8; R.cond.push(at(x + ax * t, 1.75 + hh / 2, z + az * t, f.yaw, 0, 0, 1, hh, 1)); }
+    else if (u < .15) { const t = (rnd() - .5) * 1.6; let [x, z] = off(.12); R.ext.push(at(x + ax * t, 1.0, z + az * t, f.yaw)); R.extTop.push(at(x + ax * t, 1.3, z + az * t, f.yaw)); }
+    else if (u < .33) R.signs.push(f);
+    if (rnd() < .6) R.grime.push(f);
+  }
+  const cyl = (r, h, n) => new THREE.CylinderGeometry(r, r, h, n || 10, 1, true);
+  inst(cyl(.075, S + .002), mA, R.pA, true); inst(uvMetres(cyl(.055, S + .002), 'cyl', .35, S), mB, R.pB, true); inst(cyl(.079, .12), mBand, R.band, false);
+  inst(new THREE.BoxGeometry(.05, .22, .46), mTray, R.br, false);
+  { const tg = new THREE.BoxGeometry(S + .002, .03, .32); const lip = new THREE.BoxGeometry(S + .002, .08, .015); const grp = mergeGeos([tg, lip.clone().translate(0, .04, .16), lip.clone().translate(0, .04, -.16)]);
+    inst(grp || tg, mTray, R.tray, true); }
+  inst(cyl(.06, S + .002, 7), mCable, R.cab, false);
+  inst(new THREE.BoxGeometry(.32, .42, .12), mBox, R.box, true); inst(cyl(.02, 1, 6), mBox, R.cond, false);
+  inst(new THREE.CylinderGeometry(.075, .075, .5, 12), lam(0xa01812, null, { rough: .35, metal: .1 }), R.ext, true); inst(new THREE.CylinderGeometry(.03, .045, .1, 8), lam(0x1a1a1a, null, { rough: .5, metal: .6 }), R.extTop, false);
+  const T = archTextures();
+  // grime: damp rising from the floor and dirt along the top, strongest in the bunker
+  if (R.grime.length) { const gm = new THREE.MeshBasicMaterial({ map: T.stain, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, opacity: L.grime });
+    inst(new THREE.PlaneGeometry(1, 1), gm, R.grime.map(f => at(f.fx + f.dx * .04, .75, f.fz + f.dz * .04, f.yaw, 0, Math.PI, S * (.5 + rnd() * .5), 1.5, 1)), false);
+    inst(new THREE.PlaneGeometry(1, 1), gm, R.grime.filter(() => rnd() < .5).map(f => at(f.fx + f.dx * .012, H - .7, f.fz + f.dz * .012, f.yaw, 0, 0, S * (.6 + rnd() * .4), 1.4, 1)), false); }
+  const ST = SIGN_CACHE[theme] || (SIGN_CACHE[theme] = signTextures(IN_SIGNS[theme]));
+  for (const f of R.signs) { const t = ST[Math.floor(rnd() * ST.length)], [ax, az] = along(f), sl = (rnd() - .5) * 1.2;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.15, .36), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.position.set(f.fx + f.dx * .045 + ax * sl, L.signH + rnd() * .2, f.fz + f.dz * .045 + az * sl); m.rotation.y = f.yaw; m.renderOrder = 1; scene.add(m); }
 }
 function outdoorArch(list, th, H) {
   if (!artOn()) return;
