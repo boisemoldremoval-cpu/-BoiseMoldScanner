@@ -37,7 +37,7 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
   for (const p of ['chars', 'cars', 'sub', 'com', 'road']) { const t = tex.load(url(`assets/${p}/colormap.png`)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; packs[p] = new THREE.MeshLambertMaterial({ map: t }); }
   for (const v of ['a', 'b', 'c']) { const t = tex.load(url(`assets/sub/variation-${v}.png`)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; packs['sub' + v] = new THREE.MeshLambertMaterial({ map: t }); }
   const need = new Set(['chars/character-worker', 'chars/' + 'character-' + hero, 'cars/' + car, 'cars/sedan', 'cars/taxi', 'cars/suv', 'cars/garbage-truck', 'cars/box', 'cars/cone', 'sub/tree-large', 'sub/tree-small', 'sub/planter', 'sub/fence-low', 'road/road-straight', 'road/road-crossroad', 'road/road-crossing', 'road/light-curved', 'road/construction-barrier', 'road/dumpster', 'com/building-skyscraper-a', 'com/building-skyscraper-c', 'com/building-j', 'com/building-k', 'com/building-l', ...HQ, ...Object.values(SPOTS).map(s => s.m), ...HOUSES.map(h => h.m)]);
-  ['female-a', 'female-d', 'male-b', 'male-e', 'female-e', 'robot', 'male-d'].forEach(c => need.add('chars/character-' + c));
+  ['female-a', 'female-d', 'male-b', 'male-e', 'female-e', 'worker', 'male-d'].forEach(c => need.add('chars/character-' + c));
   let got = 0; const load = async k => { if (cache[k]) return cache[k]; const g = await loader.parseAsync(bytes(`assets/${k}.glb`), ''), mat = packs[k.split('/')[0]]; g.scene.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = o.receiveShadow = true; o.frustumCulled = !o.isSkinnedMesh; } }); return cache[k] = g; };
   await Promise.all([...need].map(k => load(k).then(() => onProgress?.(++got / need.size))));
   const make = k => { const o = cloneRig(cache[k].scene); return o; };
@@ -81,7 +81,7 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
   function person(id, x, z, s = CHAR) { const o = make('chars/character-' + id); o.scale.setScalar(s); o.position.set(x, .02, z); scene.add(o); const mix = new THREE.AnimationMixer(o), p = { o, mix, cur: null, play(n, fade = .18) { if (p.name === n) return; const a = mix.clipAction(clips[n] || clips.idle); a.reset().setEffectiveWeight(1).fadeIn(fade).play(); p.cur?.fadeOut(fade); p.cur = a; p.name = n; } }; p.play('idle'); people.push(p); return p; }
   await Promise.all(['chars/character-' + hero].map(load));
   let me = person(hero, SPOTS.hq.x + .3, SPOTS.hq.z + 1.32, CHAR * 1.12);
-  const walkers = [['female-a', 'x', -.78], ['male-b', 'x', .78], ['female-d', 'x', 6.22], ['robot', 'x', 7.78], ['male-e', 'z', -.78], ['female-e', 'z', .78], ['male-d', 'z', 6.22]].map(([id, ax, off], i) => { const p = person(id, 0, 0, CHAR * .92); p.ax = ax; p.off = off; p.t = -9 + i * 2.7; p.v = (.38 + rand() * .25) * (i % 2 ? 1 : -1); p.play(id === 'robot' ? 'sprint' : 'walk'); return p; });
+  const walkers = [['female-a', 'x', -.78], ['male-b', 'x', .78], ['female-d', 'x', 6.22], ['worker', 'x', 7.78], ['male-e', 'z', -.78], ['female-e', 'z', .78], ['male-d', 'z', 6.22]].map(([id, ax, off], i) => { const p = person(id, 0, 0, CHAR * .92); p.ax = ax; p.off = off; p.t = -9 + i * 2.7; p.v = (.38 + rand() * .25) * (i % 2 ? 1 : -1); p.play('walk'); return p; });
 
   // ---- vehicles ----
   const wheels = o => { const w = []; o.traverse(n => /^wheel/.test(n.name) && w.push(n)); return w; };

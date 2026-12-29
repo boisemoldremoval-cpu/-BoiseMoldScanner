@@ -14,10 +14,13 @@ function play(id, seed, kind, state) { const smart = kind === 'careful', avg = k
   while (!s.over) {
     const ev = S.rollEvent(s); if (ev) S.choose(s, ev, smart ? 0 : Math.floor(S.rnd(s) * ev.o.length));
     if (avg && s.week % 6 === 3 && s.cash > 800) S.act(s, 'flyers'); if (smart) { if (s.week === 2) S.act(s, 'flyers'); if (s.week === 4 && s.cash > 1500) S.act(s, 'site'); if (s.week % 5 === 0 && s.days > 2) S.act(s, 'network'); if (s.leads.length < 1 && s.cash > 1500) S.act(s, 'flyers'); if (!s.flags.tools && s.cash > 5000) S.act(s, 'tools'); if (s.week === 47) S.act(s, 'annual'); }
-    for (const L of [...s.leads]) if (s.jobs.reduce((a, j) => a + j.left, 0) < 9) { const p = L.sub ? L.fair : L.fair * (smart ? 1.02 : .88 + S.rnd(s) * .3); S.quote(s, L.id, Math.round(p), smart ? .3 : 0, smart || (avg && S.rnd(s) < .6)); }
+    const answer = r => { while (r?.counter) r = S.counter(s, r.L.id, smart ? r.counter > r.L.m * 1.25 + r.L.d * 170 ? 'take' : 'hold' : ['take', 'trim', 'hold', 'walk'][Math.floor(S.rnd(s) * 4)]); };
+    for (const b of S.answers(s)) answer(S.decide(s, b.id));
+    for (const L of [...s.leads]) if ([...s.jobs, ...s.bids].reduce((a, j) => a + (j.left ?? j.d), 0) < 9) { if (!L.sub && (smart || (avg && S.rnd(s) < .5))) S.visit(s, L.id); const mid = L.sub ? L.fair : (L.going[0] + L.going[1]) / 2; answer(S.quote(s, L.id, Math.round(L.sub ? mid : mid * (smart ? 1.01 : .88 + S.rnd(s) * .3)), smart ? .3 : 0, smart || (avg && S.rnd(s) < .6))); }
+    for (const J of [...s.jobs]) if (s.days > 0 && S.surprise(J)) S.resolve(s, J, smart ? 'change' : ['change', 'eat', 'hide'][Math.floor(S.rnd(s) * 3)]);
     for (const J of [...s.jobs].sort((a, b) => a.due - b.due)) if (s.days > 0) S.workJob(s, J.id, smart ? .6 + S.rnd(s) * .4 : (avg ? .4 : .25) + S.rnd(s) * .55);
     S.endWeek(s); S.checkGoals(s);
-    if (![s.cash, s.rep, s.days, s.taxJar].every(Number.isFinite) || s.days < 0) throw Error('bad state ' + JSON.stringify(s).slice(0, 300));
+    if (![s.cash, s.rep, s.days, s.taxJar].every(Number.isFinite) || s.days < 0 || s.eve < 0 || !Object.values(s.mo).every(Number.isFinite)) throw Error('bad state ' + JSON.stringify(s).slice(0, 300));
   } return s;
 }
 let bad = 0; // targets: careful 80%+, average 30-90%, careless under 50%

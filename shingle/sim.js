@@ -1,5 +1,5 @@
 // Pure game rules. No drawing in here, so tools/test.mjs can play whole years quickly.
-import { CAREERS, EVENTS, FOLKS, ASKS, GOALS, stateOf, regFee, regApplies, regJobs } from './data.js';
+import { CAREERS, EVENTS, FOLKS, ASKS, GOALS, HIDDEN, stateOf, regFee, regApplies, regJobs } from './data.js';
 import { tasks } from './work.js';
 
 export const YEAR = 52, TAX_WEEKS = { 15: 'April', 24: 'June', 37: 'September' }, TAX = .22, DRAW = 500;
@@ -14,11 +14,15 @@ export function rnd(s) { // seeded, so a saved game stays the same game
 }
 const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
 
+export const EVENINGS = 3, CARD_FEE = .029, SLOW = 1500; // site visits a week; what card processors keep; jobs this big take a few days to decide
+const newMonth = () => ({ rev: 0, mat: 0, over: 0, misc: 0, draw: 0 });
+export function fix(s) { s.bids ??= []; s.eve ??= EVENINGS; s.mo ??= newMonth(); for (const L of s.leads) if (!L.sub && !L.going) dress(s, L); return s; } // brings older saves up to date
+
 export function newGame({ career: id, name, hero, owner, state = 'ID', seed = (Math.random() * 1e9) | 0 }) {
   const c = CAREERS.find(x => x.id === id);
   const s = { v: 1, seed, career: id, name, hero, owner, state, reqs: c.reqs.filter(r => r !== 'register' || regApplies(stateOf({ state }))), week: 1, days: 5, cash: c.cash, start: c.cash, rep: 2.2, done: 0, lost: 0, won: 0, best: 0, crew: 0,
     structure: null, flags: {}, taxRate: 0, taxJar: 0, qProfit: 0, taxOwed: 0, loan: 0, ads: 0, flyers: 0, network: 0, leads: [], jobs: [], owed: 0, invoices: [], cards: [], seen: {}, goals: [], log: [],
-    rev: 0, cost: 0, fines: 0, drawTotal: 0, red: 0, nextId: 1, hist: [c.cash], over: null };
+    bids: [], eve: EVENINGS, mo: newMonth(), rev: 0, cost: 0, fines: 0, drawTotal: 0, red: 0, nextId: 1, hist: [c.cash], over: null };
   addLead(s, { job: 0 }); addLead(s, { job: 1 });
   return s;
 }
@@ -29,10 +33,22 @@ export const learn = (s, id) => { if (id && !s.cards.includes(id)) { s.cards.pus
 export const owedTotal = s => s.invoices.reduce((a, i) => a + i.amt, 0);
 const sync = s => { s.owed = owedTotal(s); };
 
-function spend(s, n, biz = true) { s.cash -= n; if (biz) { s.cost += n; s.qProfit -= n; } }
+function spend(s, n, biz = true, cat = 'misc') { s.cash -= n; if (biz) { s.cost += n; s.qProfit -= n; s.mo[cat] += n; } }
 export function earn(s, n) { // returns the part that went into the tax jar
-  s.cash += n; s.rev += n; s.qProfit += n;
+  s.cash += n; s.rev += n; s.qProfit += n; s.mo.rev += n;
   const j = Math.round(n * s.taxRate); s.cash -= j; s.taxJar += j; return j;
+}
+
+// What you know from the phone call alone: rough numbers, and maybe a problem nobody mentioned
+function dress(s, L) {
+  const r10 = n => Math.round(n / 10) * 10; L.seen = false; L.em = r10(L.m * (.75 + rnd(s) * .5)); L.ed = L.d > 2 ? Math.max(1, L.d + Math.round((rnd(s) - .6) * L.d * .5)) : L.d;
+  L.going = [r10(L.fair * (.68 + rnd(s) * .14)), r10(L.fair * (1.15 + rnd(s) * .22))];
+  if (rnd(s) < (L.d > 1 ? .42 : .18)) L.hid = { n: pick(s, HIDDEN[s.career]), m: r10(L.m * .1 + L.fair * .05) + 20, d: L.d > 1 ? 1 : 0 };
+}
+export function visit(s, id) { // an evening trip to see the job
+  const L = s.leads.find(l => l.id === id); if (!L || L.seen || s.eve < 1) return null; s.eve--; L.seen = true; learn(s, 'visit'); let found = null;
+  if (L.hid && rnd(s) < .85) { found = L.hid; L.hid = null; L.fair = Math.round((L.fair + found.m * 1.25 + found.d * L.fair / L.d * .7) / 10) * 10; L.m += found.m; L.d += found.d; }
+  L.em = L.m; L.ed = L.d; L.going = [Math.round(L.fair * .088) * 10, Math.round(L.fair * .114) * 10]; return { L, found };
 }
 
 export function addLead(s, { job, sub, vip } = {}) {
@@ -44,11 +60,11 @@ export function addLead(s, { job, sub, vip } = {}) {
     while ((r -= w[k]) > 0 && k < w.length - 1) k++;
     const [n, m, d, p] = c.jobs[job ?? open[k][1]]; j = { n, m, d, fair: p };
   }
-  const v = .9 + rnd(s) * .25, free = FOLKS.filter(x => ![...s.leads, ...s.jobs].some(l => l.who === x[0])), f = pick(s, free.length ? free : FOLKS);
-  const used = new Set([...s.leads, ...s.jobs].map(x => x.house)); let h = Math.floor(rnd(s) * 18), t = 0;
+  const v = .9 + rnd(s) * .25, free = FOLKS.filter(x => ![...s.leads, ...s.bids, ...s.jobs].some(l => l.who === x[0])), f = pick(s, free.length ? free : FOLKS);
+  const used = new Set([...s.leads, ...s.bids, ...s.jobs].map(x => x.house)); let h = Math.floor(rnd(s) * 18), t = 0;
   while (used.has(h) && t++ < 18) h = (h + 1) % 18;
   const L = { id: s.nextId++, ...j, m: Math.round(j.m * v / 5) * 5, fair: Math.round(j.fair * v / 10) * 10, who: f[0], name: f[1], ask: pick(s, ASKS), house: h, ttl: 2, mood: .92 + rnd(s) * .2 };
-  if (sub) { L.who = 'male-e'; L.name = 'Finch Builders'; L.ask = 'My price, my schedule. I pay 30 days after you finish.'; }
+  if (sub) { L.who = 'male-e'; L.name = 'Finch Builders'; L.ask = 'My price, my schedule. I pay 30 days after you finish.'; } else dress(s, L);
   s.leads.push(L); return L;
 }
 
@@ -62,7 +78,7 @@ export function leadRate(s) {
 // ---------- quoting ----------
 export function chance(s, L, price, dep, paper) {
   if (L.sub) return 1;
-  const top = 1.1 + (s.rep - 3) * .09;
+  const top = 1.09 + (s.rep - 3) * .09 + (L.seen ? .05 : -.04); // people trust someone who came to look
   let p = 1 / (1 + Math.exp((price / L.fair / L.mood - top) * 8.5));
   if (dep >= .5) p *= .9; if (paper) p *= 1.03; if (s.flags.gl) p *= 1.04;
   return clamp(p, .02, .96);
@@ -79,18 +95,35 @@ export function helperWeek(s) {
 }
 export const compWeek = s => Math.round(28 * stateOf(s).comp / 1.1); // $28 in Idaho, scaled by each state's average rate
 
+// Send a price. Small jobs get an answer now; bigger ones wait until the end of the week.
 export function quote(s, id, price, dep, paper) {
   const i = s.leads.findIndex(l => l.id === id), L = s.leads[i]; if (!L) return null;
-  s.leads.splice(i, 1);
-  if (L.sub && !s.flags.gl) return { won: false, why: 'coi', L };
-  if (needsReg(s, price) && rnd(s) < .4) { s.lost++; return { won: false, why: 'reg', L }; }
-  if (rnd(s) > chance(s, L, price, dep, paper)) { s.lost++; return { won: false, why: price > L.fair * 1.12 ? 'price' : 'rick', L }; }
-  if (needsReg(s, price)) s.bigUnreg = true;
-  const d = s.flags.tools && L.d > 2 ? L.d - 1 : L.d;
-  const J = { ...L, price, dep, paper, left: d, d, q: null, started: false, due: s.week + 4 };
-  s.jobs.push(J); s.won++; s.best = Math.max(s.best, price);
-  const up = Math.round(price * dep); if (up) earn(s, up);
-  return { won: true, L: J, up };
+  s.leads.splice(i, 1); const B = { ...L, price, dep, paper, ready: L.sub || L.fair < SLOW }; s.bids.push(B);
+  return B.ready ? decide(s, id) : { wait: true, L: B };
+}
+export const answers = s => s.bids.filter(b => b.ready);
+const drop = (s, b, why) => { s.bids = s.bids.filter(x => x !== b); if (why !== 'coi') s.lost++; return { won: false, why, L: b }; };
+export function decide(s, id) {
+  const b = s.bids.find(x => x.id === id); if (!b) return null; if (b.counter) return { counter: b.counter, L: b };
+  if (b.sub && !s.flags.gl) return drop(s, b, 'coi');
+  if (needsReg(s, b.price) && rnd(s) < .4) return drop(s, b, 'reg');
+  if (rnd(s) <= chance(s, b, b.price, b.dep, b.paper)) return win(s, b);
+  const c = Math.round(Math.min(b.price * .95, b.fair * b.mood * (.9 + rnd(s) * .1)) / 10) * 10; // close, so they haggle
+  if (b.price > b.fair * .85 && b.price < b.fair * 1.4 && c > b.m * 1.1 && rnd(s) < .5) { b.counter = c; learn(s, 'haggle'); return { counter: c, L: b }; }
+  return drop(s, b, b.price > b.fair * 1.12 ? 'price' : 'rick');
+}
+export function counter(s, id, how) { // take their price, trim the job to fit it, hold firm, or walk away
+  const b = s.bids.find(x => x.id === id); if (!b?.counter) return null; const c = b.counter;
+  if (how === 'take') { b.price = c; return win(s, b); }
+  if (how === 'trim' && rnd(s) < .72) { b.price = c; b.trim = true; b.m = Math.round(b.m * .85); b.em = Math.round(b.em * .85); if (b.d > 3) { b.d--; b.ed = Math.max(1, b.ed - 1); } return win(s, b); }
+  if (how === 'hold' && rnd(s) < .4) return win(s, b);
+  return drop(s, b, how === 'walk' ? 'walk' : 'price');
+}
+function win(s, b) {
+  s.bids = s.bids.filter(x => x !== b); if (needsReg(s, b.price)) s.bigUnreg = true;
+  const cut = s.flags.tools && b.d > 2 ? 1 : 0, d = b.d - cut, J = { ...b, left: d, d, ed: Math.max(1, (b.ed ?? b.d) - cut), q: null, started: false, due: s.week + 4 };
+  s.jobs.push(J); s.won++; s.best = Math.max(s.best, b.price); J.up = Math.round(b.price * b.dep); if (J.up) earn(s, J.up);
+  return { won: true, L: J, up: J.up };
 }
 
 // ---------- work ----------
@@ -102,24 +135,34 @@ export function nextTasks(s, J) {
   return out;
 }
 export const jobLevel = (s, J) => { const r = J.sub ? 0 : career(s).jobs.find(x => x[0] === J.n)?.[4] || 0; return r >= 3 ? 2 : r ? 1 : 0; };
-export function startJob(s, J) { if (J.started) return 0; J.started = true; spend(s, J.m); return J.m; }
+export function startJob(s, J) { if (J.started) return 0; J.started = true; spend(s, J.m, true, 'mat'); return J.m; }
+// The problem nobody mentioned. how: 'change' asks the customer to pay, 'eat' pays for it yourself, 'hide' covers it up
+export const surprise = J => !J.started && J.hid && !J.hid.how ? J.hid : null;
+export const extraFor = J => Math.round((J.hid.m * 1.3 + J.hid.d * J.price / J.d * .7) / 10) * 10;
+export function resolve(s, J, how) {
+  const h = J.hid; h.how = how; learn(s, 'change'); if (how === 'hide') return { how };
+  const extra = extraFor(J), yes = how === 'change' && rnd(s) < (J.paper ? .88 : .5); if (yes) { J.price += extra; J.extra = extra; }
+  J.m += h.m; J.left += h.d; J.d += h.d; if (how === 'eat') s.rep = clamp(s.rep + .05, 1, 5); return { how, yes, extra };
+}
 export function workJob(s, id, score) { // score 0..1 from the mini-game, or null for a plain day of work
   const J = s.jobs.find(j => j.id === id); if (!J || s.days < 1) return null;
-  const mats = startJob(s, J); const n = Math.min(s.days, J.left); J.left -= n; s.days -= n;
+  if (surprise(J)) resolve(s, J, 'eat'); const mats = startJob(s, J); const n = Math.min(s.days, J.left); J.left -= n; s.days -= n;
   if (score != null) J.q = J.q == null ? score : (J.q + score) / 2;
   if (J.left > 0) return { J, n, mats, finished: false };
-  s.jobs = s.jobs.filter(j => j !== J); s.done++;
+  if (J.q != null && J.q < .4 && !J.redo) { J.redo = true; J.left = 1; learn(s, 'callback'); return { J, n, mats, finished: false, redo: true }; } // not good enough: go back and fix it for free
+  s.jobs = s.jobs.filter(j => j !== J); s.done++; const caught = J.hid?.how === 'hide' && rnd(s) < .6 ? J.hid.m * 3 + 150 : 0;
   const q = J.q ?? .7, stars = q > .85 ? 5 : q > .62 ? 4 : q > .4 ? 3 : 2;
-  const late = s.week > J.due ? 1 : 0, given = Math.max(1, stars - late);
+  const late = s.week > J.due ? 1 : 0, given = caught ? 1 : Math.max(1, stars - late); if (caught) { spend(s, caught); s.fines += caught; }
   const w = s.done < 4 ? .28 : .13; const was = s.rep; s.rep = clamp(s.rep + (given - s.rep) * w, 1, 5);
-  let bal = J.price - Math.round(J.price * J.dep), note = '', paid = 0, jar = 0, dispute = 0;
+  let bal = J.price - (J.up ?? Math.round(J.price * J.dep)), note = '', paid = 0, jar = 0, dispute = 0, fee = 0;
   if (!J.paper && !J.sub && rnd(s) < .16) { dispute = Math.min(bal, Math.round(J.price * .35)); bal -= dispute; learn(s, 'contract'); }
   if (J.sub) { s.invoices.push({ who: J.name, amt: bal, wk: 4 + Math.floor(rnd(s) * 2) }); note = 'net30'; learn(s, 'sub'); }
   else if (rnd(s) < (s.flags.soft ? .1 : .24)) { s.invoices.push({ who: J.name, amt: bal, wk: 1 + Math.floor(rnd(s) * 3) }); note = 'late'; learn(s, 'cashflow'); }
-  else { paid = bal; jar = earn(s, bal); }
-  if (given === 5 && rnd(s) < .35) { addLead(s); note += ' referral'; }
+  else { paid = bal; jar = earn(s, bal); if (rnd(s) < .45) { fee = Math.round(bal * CARD_FEE); spend(s, fee); if (fee > 20) learn(s, 'cards'); } }
+  learn(s, 'costing');
+  if (given === 5 && !caught && rnd(s) < .35) { addLead(s); note += ' referral'; }
   sync(s);
-  return { J, n, mats, finished: true, stars: given, late, paid, jar, bal, dispute, note, profit: J.price - dispute - J.m, repUp: s.rep - was };
+  return { J, n, mats, finished: true, stars: given, late, paid, jar, bal, dispute, fee, caught, note, profit: J.price - dispute - fee - caught - J.m, repUp: s.rep - was };
 }
 
 // ---------- errands ----------
@@ -205,7 +248,7 @@ export function weeklyBills(s) {
 export const owesReport = s => s.structure === 'llc' && !s.flags.annual && stateOf(s).rep != null;
 export function endWeek(s) {
   const R = { week: s.week, bills: weeklyBills(s), paid: [], expired: 0, tax: null, news: [], before: s.cash };
-  for (const [n, a, biz] of R.bills) { spend(s, a, biz); if (n === 'Take-home pay for you') s.drawTotal += a; if (n === 'Loan payment') s.loan -= a; if (n === 'IRS payment plan') s.taxOwed -= a; }
+  for (const [n, a, biz] of R.bills) { spend(s, a, biz, 'over'); if (n === 'Take-home pay for you') { s.drawTotal += a; s.mo.draw += a; } if (n === 'Loan payment') s.loan -= a; if (n === 'IRS payment plan') s.taxOwed -= a; }
   s.invoices.forEach(i => i.wk--); for (const i of s.invoices.filter(i => i.wk <= 0)) { earn(s, i.amt); R.paid.push([i.who, i.amt]); } s.invoices = s.invoices.filter(i => i.wk > 0);
   s.leads.forEach(l => l.ttl--); R.expired = s.leads.filter(l => l.ttl <= 0).length; s.leads = s.leads.filter(l => l.ttl > 0);
   for (const j of s.jobs) if (s.week === j.due) R.news.push(`${j.name} is tired of waiting for “${j.n}.” Finish it soon or lose a star.`);
@@ -214,7 +257,9 @@ export function endWeek(s) {
   if (s.cash < 0 && s.flags.gl && s.cash < -800) { s.flags.gl = false; const reg = s.flags.register && stateOf(s).reg?.gl; if (reg) s.flags.register = false; R.news.push(reg ? 'Your insurance payment bounced. The policy lapsed, and your contractor paperwork went with it.' : 'Your insurance payment bounced, and the policy lapsed.'); }
   if (s.week === 46 && owesReport(s)) R.news.push(`A notice from the state: your LLC report is due soon. It costs ${money(costOf(s, 'annual'))}. File it at the State Office.`);
   if (s.week === 14) R.news.push('Tax day is next week. Check your tax jar in the books.');
-  s.week++; s.days = maxDays(s);
+  const m0 = month(s); s.week++; s.days = maxDays(s); s.eve = EVENINGS; s.bids.forEach(b => b.ready = true);
+  if (month(s) !== m0 || s.week > YEAR) { R.month = { m: m0, ...s.mo, owed: owedTotal(s) }; s.last = R.month; s.mo = newMonth(); learn(s, 'pnl'); }
+  if (s.week <= YEAR && rnd(s) < ({ lawn: .18, food: .16, remodel: .1 }[s.career] || 0)) { s.days--; const m = month(s); R.news.push(m < 2 || m > 10 ? 'Snow and ice on Monday. You lose a day, and the bills don’t.' : m > 4 && m < 8 ? 'A storm washes out Tuesday. You lose a work day.' : 'It rains all Monday. You lose a work day.'); }
   if (s.week <= YEAR) { let n = 0, L = leadRate(s), p = Math.exp(-L), k = 0, r = rnd(s), c = p; while (r > c && k < 7) { k++; p *= L / k; c += p; } n = k; while (n-- > 0 && s.leads.length < 7) addLead(s); if (s.flags.gl && s.done > 1 && rnd(s) < .09) addLead(s, { sub: true }); }
   s.hist.push(s.cash); s.red = s.cash < 0 ? s.red + 1 : 0; sync(s);
   if (s.cash < -3000 || s.red >= 4) s.over = 'broke';
@@ -232,6 +277,6 @@ export function checkGoals(s) { const got = []; for (const g of GOALS) if (!s.go
 export const goal = s => GOALS.find(g => !s.goals.includes(g.id) && !(g.skip && g.skip(s)));
 export function grade(s) {
   const net = s.cash + s.taxJar + owedTotal(s) - s.loan - s.taxOwed, up = net - s.start;
-  const pts = (up > 0 ? 2 : 0) + (up > 12000 ? 1 : 0) + (up > 35000 ? 1 : 0) + (s.rep >= 3.8 ? 1 : 0) + (s.rep >= 4.4 ? 1 : 0) + (s.cards.length >= 14 ? 1 : 0) + (s.flags.gl ? 1 : 0);
+  const pts = (up > 0 ? 2 : 0) + (up > 12000 ? 1 : 0) + (up > 35000 ? 1 : 0) + (s.rep >= 3.8 ? 1 : 0) + (s.rep >= 4.4 ? 1 : 0) + (s.cards.length >= 18 ? 1 : 0) + (s.flags.gl ? 1 : 0);
   return { net, up, g: s.over === 'broke' ? 'Closed' : pts >= 7 ? 'A' : pts >= 5 ? 'B' : pts >= 3 ? 'C' : 'D' };
 }

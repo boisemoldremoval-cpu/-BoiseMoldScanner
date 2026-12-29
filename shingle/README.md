@@ -18,6 +18,16 @@ A 3D browser game that teaches people how to start a company. Pick one of six ca
 | `tools/tasks.html` | Developer page: play any single task on its own |
 | `tools/test.mjs` | Plays about 8,500 full years with bots, across every state, to check balance: `node tools/test.mjs` |
 
+## How it stays realistic
+
+- A phone call only gives rough numbers. Seeing the job takes one of three evenings a week, and it usually catches hidden problems.
+- Jobs worth about $1,500 or more get an answer at the end of the week. Customers may haggle.
+- Problems nobody mentioned need a change order, and a written contract makes a yes more likely.
+- Poor work means a free return trip. Weather costs days. Some customers pay by card, which costs 2.9%.
+- Every job ends with guess against actual and dollars per hour. Every month ends with a profit and loss.
+
+The odds behind these (how often customers haggle, find a problem or pay late) are game estimates, not from a dataset.
+
 ## Where the data comes from
 
 State figures come from these open datasets, adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):

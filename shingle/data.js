@@ -32,6 +32,12 @@ export const CARDS = {
   scope: { t: 'Scope creep', b: '“One more tiny revision” is unpaid work. Say how many rounds are included and what the next one costs before you start.', s: null },
   hire: { t: 'What a worker really costs', b: 'A wage is only the start. Add payroll tax, workers’ comp, training and slow weeks. Hire when you are turning away work, not when you hope to have some.', s: null },
   ten99: { t: 'Paying other people', b: 'Pay a subcontractor $2,000 or more in 2026 and you generally send them a 1099 form. Calling a real employee a “1099 worker” to save money can bring back taxes and penalties.', s: ['IRS, 1099 instructions', 'https://www.irs.gov/pub/irs-prior/i1099mec--2026.pdf'] },
+  visit: { t: 'See the job before you price it', b: 'A price given over the phone is a guess. Go look, measure, take photos and ask what’s been tried before. An hour there can save you a week of free work, and people hire someone they’ve met more often than a voice on the phone.', s: null },
+  haggle: { t: 'Trade, don’t just discount', b: 'When a customer wants a lower price, take something out of the job. Dropping the price for the same work teaches them your first number was padded.', s: null },
+  costing: { t: 'Check every job afterward', b: 'Compare what you guessed with what the job really took: materials, days and dollars per hour. Do it every time and your estimates get better. Skip it and you repeat the same mistake for years.', s: null },
+  pnl: { t: 'Read your profit and loss', b: 'Once a month, list what came in, then take away materials, then bills. What’s left is profit. It’s what taxes are based on, and it’s where your own pay has to come from. If your pay is bigger than your profit, you’re living off your savings.', s: null },
+  callback: { t: 'Callbacks cost you twice', b: 'When work isn’t right, you go back and fix it for free. You lose that day, and the paying job you could have done instead. Slowing down the first time is cheaper.', s: null },
+  cards: { t: 'Card fees come out of your pocket', b: 'Customers like paying by card, and processors commonly keep around 3% of the total. On a $5,000 job that’s about $150. Build it into your price, or offer a check or bank transfer.', s: null },
   odds: { t: 'The real odds', b: 'About one in five new businesses closes in the first year, and roughly half are gone after five. Running out of cash is the classic way to go.', s: ['SBA, small business FAQ', 'https://advocacy.sba.gov/wp-content/uploads/2021/12/Small-Business-FAQ-Revised-December-2021.pdf'] },
   rival: { t: 'You can’t win a race to the bottom', b: 'Someone will always be cheaper. Sell being on time, insured and easy to deal with, and let the bargain hunters go.', s: null },
 };
@@ -93,14 +99,24 @@ export const CAREERS = [
 ];
 
 // ---------- People ----------
-export const HEROES = ['female-f', 'male-a', 'female-b', 'male-e', 'worker', 'female-e', 'male-f', 'female-c', 'male-b', 'raider'];
-export const FOLKS = [['female-a', 'Tasha'], ['female-d', 'Mrs. Pruitt'], ['male-b', 'Big Dale'], ['male-a', 'Andre'], ['female-c', 'Joy'], ['male-f', 'Marco'], ['female-b', 'Kelsey'], ['male-e', 'Mr. Finch'], ['female-e', 'Dr. Lin'], ['male-c', 'Officer Bud'], ['raider', 'Rosa'], ['female-f', 'Pam'], ['robot', 'Unit 7'], ['alien', 'Zorb'], ['zombie', 'Gary (he’s tired)'], ['knight', 'Sir Kevin']];
+export const HEROES = ['female-f', 'male-a', 'female-b', 'male-e', 'worker', 'female-e', 'male-f', 'female-c', 'male-b'];
+export const FOLKS = [['female-a', 'Tasha'], ['female-d', 'Mrs. Pruitt'], ['male-b', 'Big Dale'], ['male-a', 'Andre'], ['female-c', 'Joy'], ['male-f', 'Marco'], ['female-b', 'Kelsey'], ['male-e', 'Mr. Finch'], ['female-e', 'Dr. Lin'], ['male-c', 'Officer Bud'], ['female-f', 'Pam'], ['worker', 'Luis'], ['male-e', 'Gary'], ['male-b', 'Kevin'], ['female-b', 'Rosa'], ['female-a', 'Denise']];
 export const MENTOR = { c: 'male-g', n: 'Mack' };
 export const RIVAL = { c: 'male-d', n: 'Rick, Lowest Bidder LLC' };
 
 export const ASKS = [
-  'Can you start yesterday?', 'My cousin said he’d do it for a pizza. He did not do it.', 'I watched a video, so I basically know how this works.', 'The last person stopped answering my calls.', 'I need it done before my in-laws land.', 'Please be careful of the cat. She bites on Tuesdays.', 'I found you online. Are you real?', 'I’m getting three quotes, just so you know.', 'It’s a small job. Well. You’ll see.', 'My neighbor says you’re good. She doesn’t like anyone.',
+  'How soon could you start?', 'My cousin was going to do it. That was in March.', 'I watched a video on it. Is it really that much work?', 'What would something like this cost, roughly?', 'The last person stopped answering my calls.', 'I need it done before my in-laws land.', 'Are you licensed and insured?', 'I found you online. Do you have any references?', 'I’m getting three quotes, just so you know.', 'It’s a small job. Well. You’ll see.', 'My neighbor says you’re good. She doesn’t like anyone.',
 ];
+
+// What you find once you look closely. A site visit usually catches it. Otherwise it turns up on day one.
+export const HIDDEN = {
+  remodel: ['rotten wood underneath', 'an old repair that was never done right', 'nothing in the place is level or square'],
+  mold: ['a second wet spot behind the wall', 'a slow leak that’s still running', 'soaked insulation nobody mentioned'],
+  clean: ['pet stains under the furniture', 'years of grime baked on', 'twice the clutter they described'],
+  lawn: ['a yard much bigger than they said', 'a heap of old junk in the brush', 'soggy ground that needs work first'],
+  food: ['twenty more guests than they told you', 'no power hookup at the spot', 'three guests with serious food allergies'],
+  web: ['no photos and no text ready', 'three bosses who don’t agree', 'a much longer wish list than they sent'],
+};
 
 // ---------- Story events ----------
 // need(s): when it can happen. fx keys: cash, rep, days, lead, flag, card, insured (cost if uninsured), bill
@@ -108,10 +124,10 @@ export const ASKS = [
 const has = c => s => c.includes(s.career);
 export const EVENTS = [
   // paperwork and scams
-  { id: 'einscam', w: 3, need: s => !s.flags.ein && s.week < 14, who: ['robot', 'Federal-ish Filing Center'], t: 'A very official letter offers to get your tax ID for “only $249.” There’s an eagle on it and everything.', o: [
+  { id: 'einscam', w: 3, need: s => !s.flags.ein && s.week < 14, who: ['male-d', 'Business Filing Center'], t: 'A very official letter offers to get your tax ID for “only $249.” It looks like it came from the government.', o: [
     { l: 'Pay the $249', r: 'You got your EIN, and a lesson. The IRS does this for free.', fx: { cash: -249, flag: 'ein', card: 'ein' } },
     { l: 'Toss it and use the IRS site', r: 'Ten minutes later you have an EIN. Cost: nothing.', fx: { flag: 'ein', card: 'ein', rep: 0 } }] },
-  { id: 'domain', w: 1, need: s => s.flags.site, who: ['robot', 'Domain Renewal Dept.'], t: 'An invoice says your web address expires tomorrow unless you send $180. You don’t recognize the company.', o: [
+  { id: 'domain', w: 1, need: s => s.flags.site, who: ['male-d', 'Domain Renewal Dept.'], t: 'An invoice says your web address expires tomorrow unless you send $180. You don’t recognize the company.', o: [
     { l: 'Pay it to be safe', r: 'It was junk mail dressed as a bill. Your real renewal was $20.', fx: { cash: -180 } },
     { l: 'Check your real account first', r: 'Your address is paid up until next year. Into the shredder it goes.', fx: {} }] },
   { id: 'claim', w: 3, need: s => s.done > 1, once: false, gap: 16, who: ['female-d', 'Mrs. Pruitt'], t: 'Something you did at the last job damaged the floor. She has photos. Many photos. The repair is $3,400.', o: [
@@ -140,21 +156,21 @@ export const EVENTS = [
   { id: 'late', w: 4, need: s => s.owed > 300, once: false, gap: 9, who: ['male-b', 'Big Dale'], t: 'Dale’s payment is late. He says the check is in the mail. The mail says otherwise.', o: [
     { l: 'Call him, friendly and firm', r: 'He pays the same day. He’d honestly forgotten.', fx: { collect: 1, card: 'cashflow' } },
     { l: 'Wait and hope', odds: [[.5, 'It shows up two weeks later.', { slow: 2 }], [.5, 'Hope is not a payment plan. You’re still waiting.', { slow: 4 }]], fx: { card: 'cashflow' } }] },
-  { id: 'nonpay', w: 2, need: s => s.done > 5 && ['remodel', 'mold', 'lawn'].includes(s.career), who: ['zombie', 'Gary'], t: 'Gary loves the finished work and will not pay the last $900. It’s been two months.', o: [
+  { id: 'nonpay', w: 2, need: s => s.done > 5 && ['remodel', 'mold', 'lawn'].includes(s.career), who: ['male-e', 'Gary'], t: 'Gary loves the finished work and will not pay the last $900. It’s been two months.', o: [
     { l: 'Send a letter about your lien rights', r: 'You’re still inside the 90 days, and Gary knows it. He pays.', fx: { cash: 900, card: 'lien' } },
     { l: 'Take him to small claims court', r: 'It costs you a day and a filing fee, but you win.', fx: { cash: 780, days: -1, card: 'lien' } },
     { l: 'Let it go', r: 'The deadline passes. So does your $900.', fx: { cash: 0, card: 'lien' } }] },
   { id: 'cancel', w: 2, need: s => s.done > 2 && s.career !== 'food', who: ['female-c', 'Joy'], t: 'Joy signed at her kitchen table yesterday. Today she wants to cancel and get her deposit back.', o: [
     { l: 'Refund it. She has three days', r: 'No hard feelings. She sends her sister your way.', fx: { lead: 1, rep: .08, card: 'cooling' } },
     { l: 'A deal’s a deal', r: 'It isn’t, for three business days. You refund it anyway, after an ugly review.', fx: { rep: -.35, card: 'cooling' } }] },
-  { id: 'badreview', w: 3, need: s => s.done > 3, who: ['knight', 'Sir Kevin'], t: 'One star: “Verily, they were ten minutes late.” He writes it in four places.', o: [
+  { id: 'badreview', w: 3, need: s => s.done > 3, who: ['male-b', 'Kevin'], t: 'One star: “Work was fine, but they showed up late and didn’t call.” He writes it in four places.', o: [
     { l: 'Reply kindly and offer to make it right', r: 'He raises it to four stars. New customers read your reply, too.', fx: { rep: .12 } },
     { l: 'Reply with everything you’re feeling', r: 'It’s very well written. It’s also now the first thing anyone sees.', fx: { rep: -.4 } },
-    { l: 'Ignore it', r: 'It sits there, being medieval.', fx: { rep: -.12 } }] },
+    { l: 'Ignore it', r: 'It sits at the top of your page, unanswered.', fx: { rep: -.12 } }] },
   { id: 'buyreviews', w: 2, need: s => s.week > 5, who: ['male-d', 'A guy named Trent'], t: '“Fifty 5-star reviews for $200. All real. Real-ish.”', o: [
     { l: 'Buy them', odds: [[.35, 'Your stars jump. You feel a bit sick.', { rep: .35 }], [.65, 'The site spots them, wipes your page and puts a warning on it.', { rep: -.8 }]], fx: { cash: -200, card: 'reviews' } },
     { l: 'Ask your real customers instead', r: 'Three say yes right away. It cost you nothing.', fx: { rep: .15, card: 'reviews' } }] },
-  { id: 'friend', w: 2, need: s => s.week > 2, who: ['raider', 'Your cousin Rosa'], t: '“Family discount, right?” She means free. She has always meant free.', o: [
+  { id: 'friend', w: 2, need: s => s.week > 2, who: ['female-b', 'Your cousin Rosa'], t: '“Family discount, right?” She means free. She has always meant free.', o: [
     { l: 'Family price: 15% off', r: 'She grumbles, pays, and tells everyone she knows.', fx: { cash: 280, days: -1, lead: 1 } },
     { l: 'Do it for free', r: 'It takes a whole day. Now your uncle wants one.', fx: { days: -1, rep: .05 } },
     { l: 'I’m booked up', r: 'Thanksgiving will be interesting.', fx: {} }] },
@@ -169,7 +185,7 @@ export const EVENTS = [
   { id: 'breakdown', w: 3, need: s => s.week > 4 && s.career !== 'web', once: false, gap: 18, who: ['worker', 'Your mechanic'], t: '“You hear that noise? That’s $740.”', o: [
     { l: 'Fix it now', r: 'Ouch. But you’re back on the road tomorrow.', fx: { cash: -740, days: -1 } },
     { l: 'Turn up the radio', odds: [[.35, 'The noise stops. You choose not to think about it.', {}], [.65, 'It quits on the freeway. The tow and the bigger repair cost $1,350.', { cash: -1350, days: -2 }]], fx: {} }] },
-  { id: 'laptop', w: 2, need: s => s.career === 'web', who: ['robot', 'Your laptop'], t: 'Your laptop makes a sound like a tiny plane, then stops being a laptop.', o: [
+  { id: 'laptop', w: 2, need: s => s.career === 'web', who: ['worker', 'The repair shop'], t: 'Your laptop makes a sound like a tiny plane, then stops being a laptop.', o: [
     { l: 'Buy a new one: $900', r: 'Your backups save the day. You did have backups, right? You did.', fx: { cash: -900 } },
     { l: 'Repair it: $300', odds: [[.5, 'It lives!', {}], [.5, 'It lives for a week. You lose two days of work.', { days: -2, cash: -600 }]], fx: { cash: -300 } }] },
   { id: 'price', w: 2, need: s => ['remodel', 'lawn', 'food'].includes(s.career) && s.week > 6, who: ['male-e', 'Supply store'], t: 'Material prices just jumped. Your next few jobs will cost more to do.', o: [
@@ -219,8 +235,8 @@ export const EVENTS = [
   { id: 'spot', w: 2, need: has(['food']), who: ['male-c', 'Officer Bud'], t: '“You can’t park a food truck here. Got a permit for this spot?”', o: [
     { l: 'Move, and ask the city where you can park', r: 'You find a better corner, with shade.', fx: { days: -1, lead: 1, card: 'food' } },
     { l: 'Finish the rush first', r: 'The ticket costs more than lunch made.', fx: { cash: -320, card: 'food' } }] },
-  { id: 'logo', w: 3, need: has(['web']), who: ['alien', 'Zorb'], t: '“Make the logo bigger.” This is revision eleven.', o: [
-    { l: 'Point to the contract: three rounds included', r: 'Zorb pays $240 for more rounds and picks version two.', fx: { cash: 240, days: -1, card: 'scope' } },
+  { id: 'logo', w: 3, need: has(['web']), who: ['male-a', 'Andre'], t: '“Make the logo bigger.” This is revision eleven.', o: [
+    { l: 'Point to the contract: three rounds included', r: 'Andre pays $240 for more rounds and picks version two.', fx: { cash: 240, days: -1, card: 'scope' } },
     { l: 'Make it bigger', r: 'Now it’s too big.', fx: { days: -2, card: 'scope' } }] },
   { id: 'exposure', w: 3, need: has(['web']), who: ['male-d', 'A “visionary” founder'], t: '“We can’t pay, but think of the exposure.”', o: [
     { l: 'My rent doesn’t take exposure', r: 'He finds a budget. Funny how that works.', fx: { cash: 380, days: -1, card: 'deposit' } },
@@ -245,6 +261,7 @@ export const GOALS = [
   { id: 'gl', t: 'Get insured', d: 'One accident can end a new company. See the insurance office.', at: 'insure', ok: s => s.flags.gl },
   { id: 'permit', t: 'Get your permit', d: 'Your trade needs one. It’s at the State Office.', at: 'state', ok: s => s.reqs.every(r => s.flags[r]), skip: s => !s.reqs.length },
   { id: 'profile', t: 'Get found', d: 'Set up a free business profile at the ad shop so people can find you.', at: 'ads', ok: s => s.flags.profile },
+  { id: 'visit', t: 'See a job before you price it', d: 'Open a call and go look. You have three evenings a week for this.', at: null, ok: s => s.cards.includes('visit') || s.done > 1 },
   { id: 'job1', t: 'Finish your first job', d: 'Tap a house with a phone over it, send a quote, then do the work.', at: null, ok: s => s.done >= 1 },
   { id: 'jar', t: 'Start a tax jar', d: 'Have the bank set aside part of every payment before the tax bill comes.', at: 'bank', ok: s => s.taxRate > 0 },
   { id: 'five', t: 'Finish five jobs', d: 'Good work brings reviews, and reviews bring bigger jobs.', at: null, ok: s => s.done >= 5 },

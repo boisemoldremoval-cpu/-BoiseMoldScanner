@@ -97,7 +97,7 @@ export function play(T, host, { easy = false, lv = 0, n = 1, of = 1 } = {}) {
     }
     // Fill each customer's request
     function order() {
-      const N = 5; limit = (easy ? 25 : 21) + lv; let k = 0, right = 0, want = [], miss = false; const top = el(arena, 'want'), pad = el(arena, 'pad'), faces = mix(['female-a', 'male-b', 'female-e', 'robot', 'male-a', 'alien', 'female-d', 'knight']);
+      const N = 5; limit = (easy ? 25 : 21) + lv; let k = 0, right = 0, want = [], miss = false; const top = el(arena, 'want'), pad = el(arena, 'pad'), faces = mix(['female-a', 'male-b', 'female-e', 'worker', 'male-a', 'female-b', 'female-d', 'male-e']);
       const next = () => { miss = false; want = mix(T.items).slice(0, 2 + (k + lv > 1)).map(i => ({ i, ok: false })); top.innerHTML = `<img class="who" src="${url(`assets/face/${faces[k]}.webp`)}" alt=""><div class="bub">${want.map(w => `<span>${pic(w.i)}</span>`).join('')}</div>`; };
       T.items.forEach(i => { const x = btn(pad, '', pic(i), i); x.onpointerdown = () => { if (done || k >= N) return; const j = want.findIndex(w => w.i === i && !w.ok); if (j < 0) { if (want.every(w => w.ok)) return; miss = true; sfx('bad'); x.className = 'no'; setTimeout(() => x.className = '', 250); return; } want[j].ok = true; top.querySelectorAll('.bub span')[j].className = 'ok'; sfx('pop'); if (want.every(w => w.ok)) { right += miss ? .55 : 1; k++; sfx('coin'); if (k >= N) end(right / N); else setTimeout(next, 260); } }; });
       next(); score = () => right / N;
