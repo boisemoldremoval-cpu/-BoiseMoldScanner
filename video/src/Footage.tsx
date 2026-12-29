@@ -124,13 +124,13 @@ const useHand = (frame: number) => {
 };
 
 const Scene: React.FC<FootageProps & { assets: Assets }> = ({
+  view,
   assets,
   beam,
   switchOn,
   cleaned,
 }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
   const camera = useThree((s) => s.camera);
   const hand = useHand(frame);
 
@@ -219,7 +219,8 @@ const Scene: React.FC<FootageProps & { assets: Assets }> = ({
             extrapolateRight: "clamp",
           },
         );
-  const push = interpolate(frame, [0, durationInFrames], [0, 0.085]);
+  // Same slow creep in every shot, however long it runs
+  const push = frame * 0.00045;
 
   useLayoutEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
@@ -232,7 +233,8 @@ const Scene: React.FC<FootageProps & { assets: Assets }> = ({
     cam.updateMatrixWorld();
     uniforms.aim.value.copy(aim);
     uniforms.lamp.value.set(hand.x + 0.05, hand.y - 0.05, -push);
-    uniforms.power.value = power;
+    // Wet ground soaks up light, so that shot is exposed brighter
+    uniforms.power.value = view === "water" ? power * 2.1 : power;
     uniforms.grain.value = (frame * 37.7) % 991;
   });
 
