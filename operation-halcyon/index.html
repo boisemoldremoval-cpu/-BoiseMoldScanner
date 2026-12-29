@@ -173,6 +173,8 @@ body.touch #sub{bottom:auto!important;top:42%!important}
       <button class="tb" id="tWpn" style="right:46px;bottom:196px;width:64px;height:56px;border-radius:28px">GUN</button>
       <button class="tb" id="tCrouch" style="right:140px;bottom:4px;width:58px;height:58px">DUCK</button>
       <button class="tb" id="tMelee" style="right:228px;bottom:30px;width:56px;height:56px">KNIFE</button>
+      <button class="tb" id="tNade" style="right:228px;bottom:100px;width:56px;height:56px;border-color:rgba(160,220,120,.55)">NADE<br><span id="tNadeN" style="font-size:10px;opacity:.8"></span></button>
+      <button class="tb" id="tInspect" style="right:124px;bottom:228px;width:54px;height:38px;border-radius:19px;font-size:9px!important">INSPECT</button>
     </div>
     <button class="tb" id="tPause" style="right:calc(16px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));width:46px;height:46px">II</button>
   </div>
@@ -2421,7 +2423,7 @@ function aimDir() {
 }
 function playerFire() {
   const p = G.player; const id = p.weapon, w = WEAPONS[id];
-  if (p.fireCD > 0 || p.reload > 0 || p.switchT > 0 || (p.sprintK || 0) > .45 || (p.meleeT || 0) > 0) return;
+  if (p.fireCD > 0 || p.reload > 0 || p.switchT > 0 || (p.sprintK || 0) > .45 || (p.meleeT || 0) > 0 || (p.cookT != null && !WEAPONS[p.weapon].thrown)) return;
   p.fireCD = w.rate;
   if (w.melee) {
     p.punchT = .25; sfx('punch');
@@ -2433,10 +2435,7 @@ function playerFire() {
   }
   if (w.thrown) {
     if (p.ammo.grenade <= 0) { cycleWeapon(-1); return; }
-    p.ammo.grenade--; p.punchT = .35; sfx('throw');
-    const d = aimDir(); const o = camera.position.clone().addScaledVector(d, .5);
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 0), lam(0x3d5a2a)); m.position.copy(o); scene.add(m);
-    G.grenades.push({ m, v: d.clone().multiplyScalar(13).add(new V3(0, 3.2, 0)), fuse: 2.4, src: 'player' });
+    p.ammo.grenade--; p.punchT = .35; launchNade(NADE_FUSE, 1);
     if (p.ammo.grenade <= 0) setTimeout(() => G.player && G.player.weapon === 'grenade' && cycleWeapon(-1), 600);
     return;
   }
@@ -2543,6 +2542,23 @@ function toggleCrouch() {   // crouch while sprinting starts a slide
   const p = G.player; if (!p) return;
   if (modernOn() && !p.crouch && p.sprintK > .6 && p.speedNow > 5) { p.slideT = .72; const f = playerForward(); p.slideDir = new V3(p.lastVx || f.x, 0, p.lastVz || f.z).normalize(); sfx('step'); }
   p.crouch = !p.crouch;
+}
+const NADE_FUSE = 2.4;
+function launchNade(fuse, power) {   // the player's grenade leaves the hand: thrown along the aim, or dropped at the feet if the fuse ran out
+  const d = aimDir(), o = camera.position.clone().addScaledVector(d, .5);
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 0), lam(0x3d5a2a)); m.position.copy(o); scene.add(m);
+  G.grenades.push({ m, v: d.clone().multiplyScalar(13 * power).add(new V3(0, 3.2 * power, 0)), fuse, src: 'player' }); if (power > .1) sfx('throw');
+}
+// quick grenade: hold to pull the pin and cook it (the fuse runs while you hold), let go to throw; the gun stays in hand
+function nadeDown() {
+  const p = G.player; if (!p || p.dead || G.state !== 'play' || p.cookT != null || !p.has.grenade || p.ammo.grenade <= 0 || p.switchT > 0 || (p.nadeCD || 0) > 0) return;
+  if (WEAPONS[p.weapon].thrown) { playerFire(); return; }
+  p.cookT = 0; p.reload = 0; p.inspectT = 0; p.aim = false; p.sprintK = 0; p.cookTick = 1; sfx('click', null, .7);
+}
+function nadeUp(forced) {
+  const p = G.player; if (!p || p.cookT == null) return;
+  const left = NADE_FUSE - p.cookT; p.cookT = null; p.nadeCD = .6; p.ammo.grenade--; p.punchT = .35; p.nadeArmT = .35;
+  launchNade(Math.max(.05, left), forced ? .05 : 1);
 }
 function quickMelee() {     // gun strike, any weapon
   const p = G.player; if (!p || p.dead || G.state !== 'play' || (p.meleeCD || 0) > 0 || p.switchT > 0) return;
@@ -3206,11 +3222,12 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyC' || e.code === 'ControlLeft') toggleCrouch();
     if (e.code === 'KeyV') quickMelee();
     if (e.code === 'KeyI') inspectWeapon();
+    if (e.code === 'KeyG' && !e.repeat) nadeDown();
     if (e.code === 'KeyF') { G.player.aim = !G.player.aim; if (G.player.aim) aimAssistSnap(); }
     if (e.code === 'KeyP' || e.code === 'Tab') { e.preventDefault(); pauseGame(); }
   } else if (G.state === 'paused' && (e.code === 'KeyP' || e.code === 'Tab')) { e.preventDefault(); resumeGame(); }
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyG') nadeUp(); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 $('#app').addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
@@ -3305,6 +3322,8 @@ function setupTouch() {
   btn('#tFire', () => { touch.fire = true; if (G.state === 'play') playerFire(); }, () => { touch.fire = false; fid = null; });
   btn('#tAim', () => { if (G.player) { G.player.aim = !G.player.aim; if (G.player.aim) aimAssistSnap(); } });
   btn('#tMelee', () => G.state === 'play' && quickMelee());
+  btn('#tNade', () => nadeDown(), () => nadeUp());
+  btn('#tInspect', () => G.state === 'play' && inspectWeapon());
   btn('#tUse', () => G.state === 'play' && useAction());
   btn('#tReload', () => G.state === 'play' && startReload());
   btn('#tWpn', () => G.state === 'play' && cycleWeapon(1));
@@ -3795,6 +3814,7 @@ function updateVM3(dt) {
   if (sk > .01 && !ud.fists) { const ph2 = ph * 1.0; x += sk * (.02 + Math.cos(ph2) * .018); y += sk * (-.055 - Math.abs(Math.sin(ph2)) * .02); z += sk * .03; rx -= sk * .45; ry += sk * (ud.throwable ? .2 : .75); rz += sk * (.35 + Math.cos(ph2) * .05); }
   else if (sk > .01) { y += Math.abs(Math.sin(ph)) * .03 * sk; rx += Math.sin(ph) * .1 * sk; }
   if (p.slideT > 0) { rz += .25; y -= .02; }
+  { const ck = p.cookT != null ? Math.min(1, p.cookT / .2) : (p.nadeArmT || 0) / .35; if (ck > 0) { y -= ck * .09; x += ck * .05; rz -= ck * .35; rx -= ck * .25; } }
   if ((p.meleeT || 0) > 0 && !ud.fists) { const k = 1 - p.meleeT / .38, l = k < .3 ? -k / .3 * .4 : Math.sin(Math.min(1, (k - .3) / .5) * Math.PI); z -= Math.max(0, l) * .14; x -= Math.max(0, l) * .07; y += Math.max(0, l) * .02 - Math.min(0, l) * .03; rz += l * .7; ry += l * .35; }
   if (ud.fists && p.punchT > 0) { const k = 1 - p.punchT / .25, sw = k < .3 ? -k / .3 * .3 : Math.sin((k - .3) / .7 * Math.PI); ud.punch.position.copy(ud.punchHome); ud.punch.position.z -= Math.max(0, sw) * .2; ud.punch.position.x -= Math.max(0, sw) * .06; ud.punch.position.y += Math.max(0, sw) * .03 + Math.min(0, sw) * .05; }
   if (ud.throwable && p.punchT > 0) { const k = 1 - p.punchT / .35; const wind = k < .4 ? k / .4 : Math.max(0, 1 - (k - .4) / .2); const fw = k < .4 ? 0 : Math.sin(Math.min(1, (k - .4) / .45) * Math.PI); y += wind * .1 - fw * .05; z += wind * .1 - fw * .25; rx -= wind * .8 - fw * .4; gun.visible = k < .55; }
@@ -4515,8 +4535,17 @@ function drawHUD() {
   { const wd = WEAPONS[p.weapon]; if (wd.mag && !(p.reload > 0)) { const n = p.mag[p.weapon], res = p.ammo[wd.ammo]; let t = null, col = '#efe8d2';
       if (n === 0 && res <= 0) { t = 'NO AMMO'; col = '#ff5a40'; } else if (n === 0) t = touchMode ? 'RELOAD' : '[R] RELOAD'; else if (n <= Math.max(1, Math.ceil(wd.mag * .25))) { t = res > 0 ? 'LOW AMMO' : 'LAST MAGAZINE'; col = '#ffc24a'; }
       if (t) { hx.save(); hx.textAlign = 'center'; hx.font = '600 15px Oswald, "Arial Narrow", sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 4; hx.fillStyle = col; const tw = hx.measureText(t).width + 18; hx.globalAlpha = .5; hx.fillStyle = '#05080a'; hx.fillRect(w / 2 - tw / 2, h / 2 + 46, tw, 22); hx.fillStyle = col; hx.globalAlpha = .7 + .3 * Math.sin(G.time * 6); hx.fillText(t, w / 2, h / 2 + 62); hx.restore(); } } }
+  if (p.cookT != null) {   // cook meter: a ring that empties as the fuse burns, red in the last second
+    const left = Math.max(0, NADE_FUSE - p.cookT), k = left / NADE_FUSE, cx = w / 2, cy = h / 2 + Math.min(w, h) * .13;
+    hx.save(); hx.lineWidth = 5; hx.strokeStyle = 'rgba(0,0,0,.45)'; hx.beginPath(); hx.arc(cx, cy, 20, 0, Math.PI * 2); hx.stroke();
+    hx.strokeStyle = left < 1 ? '#ff4a34' : '#ffd27a'; hx.beginPath(); hx.arc(cx, cy, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); hx.stroke();
+    hx.fillStyle = '#f4eedc'; hx.font = '600 13px Oswald, "Arial Narrow", sans-serif'; hx.textAlign = 'center'; hx.shadowColor = '#000'; hx.shadowBlur = 4; hx.fillText(left.toFixed(1), cx, cy + 5);
+    hx.font = '600 11px Oswald, sans-serif'; hx.fillText(touchMode ? 'RELEASE TO THROW' : 'RELEASE [G] TO THROW', cx, cy + 40); hx.restore();
+  }
+  if (touchMode) { const ti = document.getElementById('tInspect'), iv = fp3dOn() && !!(WEAPONS[p.weapon] || {}).mag; if (ti && (ti.style.display !== 'none') !== iv) ti.style.display = iv ? '' : 'none'; }
+  if (touchMode) { const tn = document.getElementById('tNade'); if (tn) { const n = p.has.grenade ? p.ammo.grenade : 0; tn.style.opacity = n > 0 ? 1 : .35; const nn = document.getElementById('tNadeN'); if (nn && nn.textContent !== String(n)) nn.textContent = n; } }
   // grenade warning: icon and an arrow toward any live grenade close by
-  for (const gr of G.grenades) { const dx = gr.m.position.x - p.pos.x, dz = gr.m.position.z - p.pos.z, dd = Math.hypot(dx, dz); if (dd > 7) continue;
+  for (const gr of G.grenades) { if (gr.src === 'player' && gr.fuse > .9) continue; const dx = gr.m.position.x - p.pos.x, dz = gr.m.position.z - p.pos.z, dd = Math.hypot(dx, dz); if (dd > 7) continue;
     const f = playerForward(), th = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z), ph = th - Math.PI / 2, R = Math.min(w, h) * .14, gx = w / 2 + Math.cos(ph) * R, gy = h / 2 + Math.sin(ph) * R, al = .78 + .22 * Math.sin(G.time * 14);
     hx.save(); hx.globalAlpha = al; hx.fillStyle = 'rgba(0,0,0,.5)'; hx.beginPath(); hx.arc(gx, gy, 17, 0, Math.PI * 2); hx.fill();
     hx.fillStyle = '#ffb030'; hx.beginPath(); hx.ellipse(gx, gy + 2, 7, 8.5, 0, 0, Math.PI * 2); hx.fill(); hx.fillRect(gx - 3, gy - 10, 6, 4); hx.fillRect(gx + 2, gy - 9, 6, 2);
@@ -4740,7 +4769,8 @@ function updatePlayer(dt) {
   // sprint: hold Shift, or push the touch stick fully forward; firing or aiming drops out of it
   const wantSprint = M && mf > .55 && !p.aim && !p.crouch && !mouseDown && !touch.fire && (p.meleeT || 0) <= 0 && (keys.ShiftLeft || keys.ShiftRight || (touch.mz > .88 && Math.abs(touch.mx) < .45));
   p.sprintK = lerp(p.sprintK || 0, wantSprint ? 1 : 0, Math.min(1, dt * (wantSprint ? 6 : 12)));
-  p.meleeT = Math.max(0, (p.meleeT || 0) - dt); p.meleeCD = Math.max(0, (p.meleeCD || 0) - dt);
+  p.meleeT = Math.max(0, (p.meleeT || 0) - dt); p.meleeCD = Math.max(0, (p.meleeCD || 0) - dt); p.nadeCD = Math.max(0, (p.nadeCD || 0) - dt); p.nadeArmT = Math.max(0, (p.nadeArmT || 0) - dt);
+  if (p.cookT != null) { if (p.dead) p.cookT = null; else { p.cookT += dt; if (p.cookT >= p.cookTick) { p.cookTick++; sfx('beep', null, .35); } if (p.cookT >= NADE_FUSE - .05) nadeUp(true); } }
   { const t = G.time, A = M && p.aim ? (p.crouch ? .0028 : .0055) * (1 + Math.min(1, p.speedNow / 3)) : 0; p.swX = lerp(p.swX || 0, Math.sin(t * .9) * A + Math.sin(t * 2.3) * A * .3, Math.min(1, dt * 4)); p.swY = lerp(p.swY || 0, Math.sin(t * 1.8) * A * .7 + Math.cos(t * .7) * A * .25, Math.min(1, dt * 4)); }
   if (p.slideT > 0) { p.slideT -= dt; p.crouch = true; }
   const crouch = p.crouch && !(p.slideT > 0);
@@ -4936,7 +4966,7 @@ function respawnAtCheckpoint() {
   $('#deathCard').hidden = true;
   Object.assign(p, { dead: false, deathT: 0, health: c.health, armor: c.armor, ammo: { ...c.ammo }, mag: { ...c.mag }, has: { ...c.has }, keycard: c.keycard, yaw: c.yaw, pitch: c.pitch,
     reload: 0, hurt: 0, flash: 0, aim: false, sprintK: 0, inspectT: 0, punchT: 0, meleeT: 0, slideT: 0, crouch: false, recoil: 0, kick: 0, vm3: null });
-  p.pos.copy(c.pos); p.weapon = null; switchWeapon(c.weapon); AU.hurt(1, false);
+  p.pos.copy(c.pos); p.weapon = null; switchWeapon(c.weapon); AU.hurt(1, false); p.cookT = null;
   // the guards that were hunting you lose you; reinforcements already in the base stay where they are
   G.alarm.on = false; G.alarm.t = 0; $('#alarm').hidden = true;
   for (const g of G.grenades) scene.remove(g.m); G.grenades = []; G.nadeCD = 8;
@@ -5134,6 +5164,7 @@ function controlsScreen(back) {
       <kbd>Shift</kbd><span>Sprint (Modern rules; walk quietly in Classic). Press C while sprinting to slide.</span>
       <kbd>V</kbd><span>Melee strike with any weapon</span>
       <kbd>I</kbd><span>Inspect your weapon</span>
+      <kbd>G</kbd><span>Quick grenade: hold to cook, release to throw</span>
       <kbd>Esc / P / Tab</kbd><span>Wristwatch pause menu: objectives, inventory, options (including Retro / Enhanced graphics)</span>
     </div>
     <p style="margin-top:16px">Field notes: headshots kill instantly, and a shot to the hat knocks it off. Guards hear unsuppressed gunfire from far away. Red barrels explode, and dead guards drop their weapons.</p>
@@ -5211,7 +5242,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
