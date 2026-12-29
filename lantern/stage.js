@@ -155,7 +155,7 @@ if (this.ik ??= this.legs.length === 2 && this.legs.every(l => l.shin.position.y
     this.softStep(dt, t); this.skirtStep(dt); this.armStep(dt);
     if (this.quad) for (const [i, l] of this.quad.entries()) l.rotation.x = Math.sin(this.gait + (i % 3 ? Math.PI : 0)) * .5 * W;
     if (this.head) { const n = this.vis ? (this.talk || 0) * 5 + Math.sin(t * .0031 + this.ph) * 1.6 : 0, yaw = this.vis ? Math.sin(t * .0017 + this.ph) * 4 : 0; this.head.rotation.set((n + this.pitch * .5 + (this.headX || 0) + (this.hbX || 0) + W * cw * cw * 2.2 * G_[5]) * D, ((this.headY || 0) + (this.hbY || 0)) * D + yaw * D + (this.twist || 0) * .42 * D + W * sw * .09, (P[9] + this.lag * .45 + br * .7 + (this.hbZ || 0)) * D - (this.leanK || 0) * .06 * (1 - W)); this.head.scale.y = lerp(this.head.scale.y, this.vis === 1 ? 1.035 : this.vis === 4 ? .985 : 1, 1 - Math.exp(-dt / 45)); }
-    this.glide(dt); this.clearArms(dt);
+    this.glide(dt); this.clearArms(dt); this.palms(dt);
     for (const j of this.jigs || []) j.rotation.set(this.pitch * .8 * D, 0, this.lag * 1.1 * D);
     if (this.tm && (this.tm -= dt) <= 0) { this.tm = 0; this.mood = ""; }
     this.faceUpdate(dt); this.extra?.(this, dt, t); this.face?.m3?.step(this); this.root.scale.setScalar(this.k); if (this.speed > .02) this.pv += this.speed * .00025 * Math.min(dt, 40) * (this.walk > .9 ? 0 : 1);

@@ -33,10 +33,11 @@ const skateOf = (c, w = "#ffd23e") => (g, S_ = 1) => { g.add(loft([[.08, .1, .11
 
 // ---------- hands: a wedge palm, four curling fingers and a proper thumb
 const digit = (i, m) => { m.userData.finger = i; return m; };
-function handOf(g, c, s = 1, cls = "sat", S_ = 1) { const h = grp([0, -.045 * s, 0]); h.scale.setScalar(s); h.rotation.set(0, -S_ * .5, S_ * .06);
-  h.add(loft([[.075, .03, .026], [.03, .04, .034], [-.02, .064, .043, -S_ * .004, .004, 2.6], [-.07, .077, .038, 0, .004, 2.8], [-.1, .073, .031, 0, .006, 2.6], [-.118, .05, .018, 0, .008]], c, null, null, cls, 18), ball(1, c, [-S_ * .047, -.03, .024], [.03, .046, .028], cls));
-  [[-.056, .068], [-.019, .084], [.019, .08], [.055, .06]].forEach(([x, l], i) => { const X = x * S_, q = .012 + i * .008; h.add(digit(i, vine([[X, -.085, .004], [X * 1.12, -.1 - l * .45, .008], [X * 1.18, -.1 - l * .85, .022 + q], [X * 1.14, -.1 - l * 1.08, .04 + q * 1.4]], [.0235, .0228, .0205, .017], c, cls, 14, 12))); });
-  h.add(digit(4, vine([[-S_ * .04, -.005, .018], [-S_ * .083, -.035, .038], [-S_ * .1, -.075, .05], [-S_ * .092, -.112, .058]], [.028, .027, .023, .018], c, cls, 8, 8))); if (cls === "sat") knuckles(h, c, S_); g.add(h); return h; }
+function handOf(g, c, s = 1, cls = "sat", S_ = 1) { const h = grp([0, -.045 * s, 0]); h.scale.setScalar(s); h.rotation.set(0, -S_ * 1.3, 0); S_ = -S_; /* palm forward, thumb outward: a left hand on a left arm */
+  h.add(loft([[.075, .03, .026], [.03, .04, .034], [-.02, .064, .043, -S_ * .004, .004, 2.6], [-.07, .077, .038, 0, .004, 2.8], [-.1, .073, .031, 0, .006, 2.6], [-.118, .05, .018, 0, .008]], c, null, null, cls, 18), ball(1, c, [-S_ * .036, -.04, .014], [.036, .058, .031], cls));
+  const tip_ = (p, r) => { const g = new THREE.SphereGeometry(r, 14, 10); return mk(g, c, p, null, null, cls); };
+  [[-.056, .068], [-.019, .084], [.019, .08], [.055, .06]].forEach(([x, l], i) => { const X = x * S_, q = .012 + i * .008; h.add(digit(i, vine([[X, -.085, .004], [X * 1.12, -.1 - l * .45, .008], [X * 1.18, -.1 - l * .85, .022 + q], [X * 1.14, -.1 - l * 1.08, .04 + q * 1.4]], [.0235, .0228, .0212, .0185], c, cls, 16, 14)), digit(i, tip_([X * 1.14, -.1 - l * 1.08, .04 + q * 1.4], .0188))); });
+  h.add(digit(4, vine([[-S_ * .04, -.005, .018], [-S_ * .083, -.035, .038], [-S_ * .1, -.075, .05], [-S_ * .092, -.112, .058]], [.03, .028, .0245, .02], c, cls, 14, 14)), digit(4, tip_([-S_ * .092, -.112, .058], .0203))); if (cls === "sat") knuckles(h, c, S_); g.add(h); return h; }
 
 // ---------- arms and legs
 function armParts(o, S_) { const r = o.r, u = o.u, f = o.f, bare = o.bare, d = o.delt || 1;
@@ -53,8 +54,8 @@ function press(m, f) { // reworks a limb's skin or sleeve: f(height, angle) give
   const g = m.geometry, P_ = g.attributes.position, n = P_.count, pt = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const x = P_.getX(i), y = P_.getY(i), z = P_.getZ(i), [d, k, w] = f(y, Math.atan2(z, x)); P_.setX(i, x * (1 + d)); P_.setZ(i, z * (1 + d)); const l = 1 - k; pt.set([l, l * (1 - k * .18 - w), l * (1 - k * .1 - w * .8)], i * 3); } g.computeVertexNormals(); g.userData.paint = pt; return m; }
 const folds = (y, a, at, w, fr, ph = 0) => { const k = gs1(y, at, w), s = .5 + .5 * Math.sin(y * fr + Math.sin(a + ph) * 2.2 + Math.sin(a * 2 + ph) * .9); return [-.045 * k * s, .15 * k * s]; }; // cloth bunching up around a joint
 const sleeve = (m, joints) => as(3, press(m, (y, a) => { let d = 0, k = 0; for (const [at, w, fr, ph] of joints) { const [p, q] = folds(y, a, at, w, fr, ph); d += p; k += q; } return [d, Math.min(.4, k), 0]; }));
-const nails = (h, c, S_) => { for (const [x, l, i] of [[-.056, .068, 0], [-.019, .084, 1], [.019, .08, 2], [.055, .06, 3]]) { const X = x * S_, q = .012 + i * .008; h.add(digit(i, ball(1, c, [X * 1.16, -.098 - l * 1.0, .018 + q * 1.1], [.0118, .0165, .0078], "sat", [.5, 0, 0]))); } h.add(digit(4, ball(1, c, [-S_ * .103, -.103, .062], [.0115, .0165, .0122], "sat"))); };
-const knuckles = (h, c, S_) => { for (const x of [-.056, -.019, .019, .055]) h.add(ball(1, c, [x * S_, -.088, -.012], [.0215, .027, .0185], "sat")); };
+const nails = (h, c, S_) => { S_ = -S_; for (const [x, l, i] of [[-.056, .068, 0], [-.019, .084, 1], [.019, .08, 2], [.055, .06, 3]]) { const X = x * S_, q = .012 + i * .008; h.add(digit(i, ball(1, c, [X * 1.16, -.098 - l * 1.0, .018 + q * 1.1], [.0118, .0165, .0078], "sat", [.5, 0, 0]))); } h.add(digit(4, ball(1, c, [-S_ * .103, -.103, .062], [.0115, .0165, .0122], "sat"))); };
+const knuckles = (h, c, S_) => { for (const x of [-.056, -.019, .019, .055]) h.add(ball(1, c, [x * S_, -.086, -.004], [.0238, .034, .0205], "sat")); };
 const cuffOf = (r, f, c) => loft([[-f + .085, r * .98, r * .94], [-f + .075, r * 1.1, r * 1.06], [-f + .02, r * 1.2, r * 1.15], [-f + .005, r * 1.17, r * 1.12], [-f + .002, r * .8, r * .8]], c, null, null, "sat", 18);
 function legParts(o, S_) { const r = o.r, t = o.t, q = o.q, bare = o.bare, k = o.calf || 1;
   const up = loftK(4, [[r * .7, r * .6, r * .7], [0, r * 1.18, r * 1.26, S_ * r * .06], [-t * .4, r * 1.1, r * 1.2, S_ * r * .05, r * .06], [-t * .82, r * .9, r * .95, 0, r * .03], [-t, r * .86, r * .92, 0, r * .05], [-t - r * .4, r * .6, r * .62]], o.c, null, null, o.cls, 24),
