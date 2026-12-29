@@ -101,4 +101,18 @@ const VERSE = {
   always: ["Matthew 28:20", "And surely I am with you always, to the very end of the age.", "Behold, I am with you always, even to the end of the age."]
 };
 const V = k => VERSE[k][BIBLE === "NIV" ? 1 : 2], refOf = k => `${VERSE[k][0]} ${BIBLE}`;
-const REFS = new Map(Object.keys(VERSE).map(k => [V(k), refOf(k)])); // so any spoken line knows where it comes from
+// The pages of the Bible that opens for a "Look it up!" question. NIV words only; the names are the names in bible.js.
+const LOOK = BIBLE !== "NIV" ? {} : {
+  gabriel: [["Luke 1:26", "In the sixth month of Elizabeth’s pregnancy, God sent the angel Gabriel to Nazareth, a town in Galilee,"]],
+  andrew: [["Matthew 4:18", "As Jesus was walking beside the Sea of Galilee, he saw two brothers, Simon called Peter and his brother Andrew. They were casting a net into the lake, for they were fishermen."]],
+  barley: [["John 6:9", "“Here is a boy with five small barley loaves and two small fish, but how far will they go among so many?”"]],
+  timaeus: [["Mark 10:46", "Then they came to Jericho. As Jesus and his disciples, together with a large crowd, were leaving the city, a blind man, Bartimaeus (which means “son of Timaeus”), was sitting by the roadside begging."]],
+  john: [["Luke 22:8", "Jesus sent Peter and John, saying, “Go and make preparations for us to eat the Passover.”"]],
+  simeon: [["Luke 2:25", "Now there was a man in Jerusalem called Simeon, who was righteous and devout. He was waiting for the consolation of Israel, and the Holy Spirit was on him."]],
+  simon: [["John 1:42", "And he brought him to Jesus. Jesus looked at him and said, “You are Simon son of John. You will be called Cephas” (which, when translated, is Peter)."]],
+  lock: [["Luke 2:42", "When he was twelve years old, they went up to the festival, according to the custom."], ["Luke 4:2", "where for forty days he was tempted by the devil. He ate nothing during those days, and at the end of them he was hungry."]],
+  pods: [["Luke 15:16", "He longed to fill his stomach with the pods that the pigs were eating, but no one gave him anything."]],
+  golgotha: [["John 19:17", "Carrying his own cross, he went out to the place of the Skull (which in Aramaic is called Golgotha)."]],
+  fish: [["John 21:11", "So Simon Peter climbed back into the boat and dragged the net ashore. It was full of large fish, 153, but even with so many the net was not torn."]]
+};
+const REFS = new Map([...Object.keys(VERSE).map(k => [V(k), refOf(k)]), ...Object.values(LOOK).flat().map(([r, t]) => [t, `${r} NIV`])]); // so any spoken line knows where it comes from
