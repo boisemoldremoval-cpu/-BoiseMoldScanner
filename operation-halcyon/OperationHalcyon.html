@@ -8538,7 +8538,7 @@ function buildLevel(m) {
       case 'X': { const ring = new THREE.Mesh(new THREE.RingGeometry(.7, 1.1, 20), new THREE.MeshBasicMaterial({ color: 0xe3b23c, transparent: true, opacity: .55, side: THREE.DoubleSide, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(wx, .03, wz); scene.add(ring); G.exitRing = ring; break; }
     }
   }
-  dressLevel(m); batchBuild();
+  furnishLevel(m); dressLevel(m); batchBuild();
 }
 // set dressing: real props along the walls, chosen per mission, the same every run, solid to walk into and to bullets
 const DRESS = {   // [model, weight, mode, height in metres (default: the model's own real size)]
@@ -8736,6 +8736,69 @@ function outdoorArch(list, th, H) {
   if (pud.length) { const pm = withEnv(new THREE.MeshStandardMaterial({ color: 0x15171a, alphaMap: T.puddle, transparent: true, roughness: .1, metalness: .1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, opacity: .6 }));
     if (HQ) pm.envMapIntensity = .55; const im = inst(new THREE.PlaneGeometry(1, 1), pm, pud, false); if (im) im.renderOrder = 1; }
 }
+// ---------- room furniture: lab bench islands, server racks, control consoles in the open middles of indoor rooms ----------
+let FURN_TEX = null;
+function furnTextures() {
+  if (FURN_TEX) return FURN_TEX;
+  const cv = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; };
+  const leds = cv(64, 256, (g, w, h) => { g.fillStyle = '#060708'; g.fillRect(0, 0, w, h);
+    for (let y = 6; y < h - 4; y += 9) { g.fillStyle = '#16181b'; g.fillRect(3, y - 3, w - 6, 7); for (let x = 8; x < w - 6; x += 7) if (Math.random() < .55) { g.fillStyle = Math.random() < .75 ? '#38ff6a' : Math.random() < .6 ? '#ffb02e' : '#3aa0ff'; g.fillRect(x, y, 2, 2); } } });
+  const screen = cv(256, 160, (g, w, h) => { g.fillStyle = '#04100a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1a5c34'; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    g.strokeStyle = '#4dff8a'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x < w; x += 4) { const y = h * .55 + Math.sin(x * .07) * 22 + (Math.random() - .5) * 10; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.fillStyle = '#7dffaa'; g.font = '12px monospace'; for (let i = 0; i < 4; i++) g.fillText(['UPLINK 07  OK', 'TRK 2291.4', 'PWR 98%  NOM', 'HALCYON  ARM'][i], 8, 16 + i * 14); });
+  return FURN_TEX = { leds, screen };
+}
+function furnishLevel(m) {
+  const th = THEMES[m.theme]; if (th.outdoor || !artOn()) return;
+  let seed = 3301 + G.W * 17 + G.Hh * 5; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const ok = (x, z) => { const c = cellAt(x, z); return c && walkable(c) && !c.door && '.Gg'.includes(c.ch); };
+  const picked = [];
+  for (let z = 2; z < G.Hh - 2; z++) for (let x = 2; x < G.W - 2; x++) {
+    const c = cellAt(x, z); if (!c || c.ch !== '.' || !walkable(c)) continue;
+    let all = true; for (let dz = -1; dz <= 1 && all; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && !ok(x + dx, z + dz)) { all = false; break; }
+    if (!all || picked.some(([px, pz]) => Math.abs(px - x) <= 1 && Math.abs(pz - z) <= 1)) continue;   // keep aisles between pieces
+    if (rnd() < .45) picked.push([x, z]);
+  }
+  const T = furnTextures();
+  const M = {
+    top: lam(0xdfe4df, null, { rough: .3 }), cab: lam(0x7e8f96, null, { rough: .45, metal: .35 }), kick: lam(0x2a2e30, null, { rough: .7 }), post: lam(0x9aa2a6, null, { rough: .35, metal: .7 }),
+    glassA: lam(0xc98a2e, null, { rough: .15 }), glassB: lam(0x5f8fb8, null, { rough: .15 }), glassC: lam(0xd8e0dc, null, { rough: .1 }),
+    rack: lam(0x1b1d20, null, { rough: .45, metal: .5 }), leds: new THREE.MeshBasicMaterial({ map: T.leds }), con: lam(0x3a3f44, null, { rough: .5, metal: .4 }), panel: lam(0x262a2e, null, { rough: .55, metal: .3 }),
+    screen: new THREE.MeshBasicMaterial({ map: T.screen }), btnR: basic(0xd03020), btnG: basic(0x30c050), btnY: basic(0xe0b020),
+  };
+  const box = (grp, w, h, d, mat, x, y, z, rx) => { const o = new THREE.Mesh(boxGeo(w, h, d), mat); o.position.set(x, y, z); if (rx) o.rotation.x = rx; grp.add(o); return o; };
+  const PG = {}, pgeo = (w, h) => PG[w + ',' + h] || (PG[w + ',' + h] = new THREE.PlaneGeometry(w, h));
+  const BOT = [[.032, .12], [.045, .2], [.055, .16], [.028, .22]].map(([r, h]) => [new THREE.CylinderGeometry(r, r, h, 8), h]);
+  const plane = (grp, w, h, mat, x, y, z) => { const o = new THREE.Mesh(pgeo(w, h), mat); o.position.set(x, y, z); grp.add(o); return o; };
+  const build = {
+    bench(g) {   // two benches back to back: epoxy top, cabinets, a reagent shelf down the spine with bottles
+      box(g, 2.4, .04, 1.5, M.top, 0, .92, 0); box(g, 2.3, .8, .66, M.cab, 0, .48, .38); box(g, 2.3, .8, .66, M.cab, 0, .48, -.38); box(g, 2.3, .08, 1.36, M.kick, 0, .04, 0);
+      for (const sx of [-1.1, 0, 1.1]) box(g, .035, .58, .035, M.post, sx, 1.23, 0); box(g, 2.3, .025, .3, M.post, 0, 1.5, 0); box(g, 2.3, .02, .3, M.post, 0, 1.2, 0);
+      for (let i = 0; i < 12; i++) { const gm = [M.glassA, M.glassB, M.glassC][i % 3], [bg, hh] = BOT[Math.floor(rnd() * BOT.length)], onShelf = i < 7;
+        const b = new THREE.Mesh(bg, gm); b.position.set(-1.05 + rnd() * 2.1, (onShelf ? (i % 2 ? 1.51 : 1.21) : .94) + hh / 2, onShelf ? (rnd() - .5) * .18 : (rnd() < .5 ? -1 : 1) * (.35 + rnd() * .3)); g.add(b); }
+      return { w: 2.4, d: 1.5, h: .95 };
+    },
+    racks(g) {   // a row of three server racks with lit fronts and backs
+      for (const x of [-.62, 0, .62]) { box(g, .6, 2.0, 1.0, M.rack, x, 1.0, 0); plane(g, .5, 1.86, M.leds, x, 1.0, .502); const bk = plane(g, .5, 1.86, M.leds, x, 1.0, -.502); bk.rotation.y = Math.PI; }
+      box(g, 1.9, .06, 1.02, M.panel, 0, 2.03, 0);
+      return { w: 1.88, d: 1.0, h: 2.06 };
+    },
+    console(g) {   // operator console: sloped control deck, three screens on a riser, buttons
+      box(g, 2.4, .78, .8, M.con, 0, .39, 0); box(g, 2.4, .05, .58, M.panel, 0, .86, .12, -.42); box(g, 2.4, .52, .1, M.con, 0, 1.08, -.34);
+      for (const x of [-.78, 0, .78]) plane(g, .66, .42, M.screen, x, 1.1, -.285);
+      for (let i = 0; i < 18; i++) { const o = box(g, .05, .02, .05, [M.btnR, M.btnG, M.btnY][i % 3], -1.05 + (i % 9) * .26, .9 - Math.floor(i / 9) * .1, .12 + Math.floor(i / 9) * .2, -.42); }
+      return { w: 2.4, d: .8, h: 1.1 };
+    },
+  };
+  for (const [x, z] of picked) {
+    const kind = m.theme === 'lab' ? (rnd() < .78 ? 'bench' : 'racks') : (rnd() < .5 ? 'racks' : 'console');
+    const g = new THREE.Group(), dim = build[kind](g), rot = rnd() < .5, [cx, cz] = center(x, z);
+    g.position.set(cx, 0, cz); g.rotation.y = (rot ? Math.PI / 2 : 0) + (rnd() < .5 ? Math.PI : 0);
+    const hw = (rot ? dim.d : dim.w) / 2, hd = (rot ? dim.w : dim.d) / 2;
+    cellAt(x, z).furn = { x0: cx - hw, x1: cx + hw, z0: cz - hd, z1: cz + hd, h: dim.h };
+    batchAdd(g, false, 'desk');
+  }
+}
 // static props are drawn instanced: one draw per model part per 12 m block, blocks out of view are skipped
 const PB = new Map(), PCH = 18;
 const PROP_MAT = { milcrate: 'wood', wcrate: 'wood', cardboard: 'card', pcrate: 'plastic', barrier: 'stone', jerrycan: 'metal', generator: 'metal', powerbox: 'metal', desk: 'metal', toolchest: 'metal', shelves: 'metal', shelves2: 'metal', utilbox: 'metal', ammobox: 'metal', fluor: 'metal' };
@@ -8778,7 +8841,7 @@ function dressLevel(m) {
     return pm;
   };
   for (let z = 1; z < G.Hh - 1; z++) for (let x = 1; x < G.W - 1; x++) {
-    const c = cellAt(x, z); if (!c || c.ch !== '.' || c.solidObj) continue;
+    const c = cellAt(x, z); if (!c || c.ch !== '.' || c.solidObj || c.furn) continue;
     const walls = D4.filter(([dx, dz]) => { const n = cellAt(x + dx, z + dz); return n && n.wall; });
     if (!walls.length || walls.length > 2) continue;
     if (D4.some(([dx, dz]) => { const n = cellAt(x + dx, z + dz); return n && (n.door || n.exit || 'PDKXT'.includes(n.ch)); })) continue;   // keep doorways and objectives clear
@@ -9379,7 +9442,7 @@ function placeActor(a) {
 // =====================================================================
 //  Collision, rays, line of sight
 // =====================================================================
-function walkable(c) { return c && !c.wall && !c.crate && !c.solidObj && !(c.door && c.door.locked); }
+function walkable(c) { return c && !c.wall && !c.crate && !c.solidObj && !c.furn && !(c.door && c.door.locked); }
 function nadeSolid(cx, cz, y) {   // grenades sail over crates (and land on them); walls and shut doors stop them at any height
   const c = cellAt(cx, cz); if (!c) return true;
   return c.wall || ((c.crate || c.solidObj) && y < CRATE_H) || (c.door && c.door.open < .85);
@@ -9391,6 +9454,9 @@ function solidCell(cx, cz) {
 function collide(pos, r, isPlayer) {
   const x0 = Math.floor((pos.x - r) / S), x1 = Math.floor((pos.x + r) / S), z0 = Math.floor((pos.z - r) / S), z1 = Math.floor((pos.z + r) / S);
   for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) {
+    const fc = cellAt(cx, cz); if (fc && fc.furn) { const B = fc.furn, qx = clamp(pos.x, B.x0, B.x1), qz = clamp(pos.z, B.z0, B.z1), dx = pos.x - qx, dz = pos.z - qz, d2 = dx * dx + dz * dz;
+      if (d2 < r * r) { if (d2 > 1e-8) { const d = Math.sqrt(d2); pos.x += dx / d * (r - d); pos.z += dz / d * (r - d); } else { const ex = Math.min(pos.x - B.x0, B.x1 - pos.x), ez = Math.min(pos.z - B.z0, B.z1 - pos.z); if (ex < ez) pos.x = pos.x - B.x0 < B.x1 - pos.x ? B.x0 - r : B.x1 + r; else pos.z = pos.z - B.z0 < B.z1 - pos.z ? B.z0 - r : B.z1 + r; } }
+      continue; }
     if (!solidCell(cx, cz)) continue;
     const bx0 = cx * S, bz0 = cz * S, qx = clamp(pos.x, bx0, bx0 + S), qz = clamp(pos.z, bz0, bz0 + S);
     const dx = pos.x - qx, dz = pos.z - qz, d2 = dx * dx + dz * dz;
@@ -9408,6 +9474,7 @@ function moveCircle(pos, dx, dz, r, isPlayer) { pos.x += dx; collide(pos, r, isP
 function blocker(cx, cz) {
   const c = cellAt(cx, cz); if (!c || c.wall) return { lo: -99, hi: 999, c };
   if (c.crate) return { lo: -99, hi: CRATE_H, c };
+  if (c.furn) return { box: c.furn, c };
   if (c.door && c.door.open < .97) { const b = c.door.open * G.H * .97; return { lo: b, hi: b + G.H + 9, c, door: c.door }; }
   return null;
 }
@@ -9423,9 +9490,13 @@ function castRay(o, d, maxT) {
   let tEnter = 0, nx = 0, nz = 0;
   for (let it = 0; it < 300; it++) {
     const tExit = Math.min(tmx, tmz);
+    { const c0 = it === 0 ? cellAt(cx, cz) : null; const bb = c0 && c0.furn ? { box: c0.furn } : null;   // furniture: an exact box inside its cell
+      const b = bb || (it > 0 ? blocker(cx, cz) : null);
+      if (b && b.box) { const hb = rayBox(o, d, b.box, tEnter, tExit); if (hb) return hb.t > maxT ? null : hb; }
+    }
     if (it > 0) {
       const b = blocker(cx, cz);
-      if (b) {
+      if (b && !b.box) {
         const y0 = o.y + d.y * tEnter;
         if (y0 >= b.lo && y0 <= b.hi) return tEnter > maxT ? null : { t: tEnter, n: new V3(nx, 0, nz), door: b.door };
         if (d.y !== 0) for (const yb of [b.lo, b.hi]) { const tc = (yb - o.y) / d.y; if (tc > tEnter && tc < tExit && yb > 0 && yb < 900) return tc > maxT ? null : { t: tc, n: new V3(0, yb === b.hi ? 1 : -1, 0), door: b.door }; }
@@ -9437,6 +9508,16 @@ function castRay(o, d, maxT) {
     if (tmx < tmz) { cx += sx; tmx += tdx; nx = -sx; nz = 0; } else { cz += sz; tmz += tdz; nz = -sz; nx = 0; }
   }
   return null;
+}
+function rayBox(o, d, B, tA, tB) {   // slab test against [x0,x1] x [0,h] x [z0,z1], within the cell's stretch of the ray
+  let t0 = tA, t1 = tB, n = null;
+  for (const [oo, dd, lo, hi, ax] of [[o.x, d.x, B.x0, B.x1, 0], [o.y, d.y, -1, B.h, 1], [o.z, d.z, B.z0, B.z1, 2]]) {
+    if (Math.abs(dd) < 1e-9) { if (oo < lo || oo > hi) return null; continue; }
+    let a = (lo - oo) / dd, b = (hi - oo) / dd, sg = -1; if (a > b) { const t = a; a = b; b = t; sg = 1; }
+    if (a > t0) { t0 = a; n = ax === 0 ? new V3(sg, 0, 0) : ax === 1 ? new V3(0, sg, 0) : new V3(0, 0, sg); }
+    if (b < t1) t1 = b; if (t0 > t1) return null;
+  }
+  return n ? { t: t0, n } : null;
 }
 const _o = new V3(), _d = new V3();
 function hasLOS(ax, ay, az, bx, by, bz) {
@@ -9952,8 +10033,10 @@ function coverPoints() {
   if (G.coverGrid === G.grid) return G.coverPts; G.coverGrid = G.grid; const pts = G.coverPts = [];
   for (let z = 1; z < G.Hh - 1; z++) for (let x = 1; x < G.W - 1; x++) {
     const c = cellAt(x, z); if (!walkable(c)) continue; const [cx, cz] = center(x, z);
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = cellAt(x + dx, z + dz); if (!n || !(n.wall || n.crate)) continue;
-      pts.push({ x: cx + dx * (S / 2 - .55), z: cz + dz * (S / 2 - .55), nx: dx, nz: dz, low: !!n.crate && !n.wall, claim: null }); }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = cellAt(x + dx, z + dz); if (!n || !(n.wall || n.crate || n.furn)) continue;
+      let px = cx + dx * (S / 2 - .55), pz = cz + dz * (S / 2 - .55);
+      if (n.furn) { const B = n.furn; if (dx) px = (dx > 0 ? B.x0 : B.x1) - dx * .5; else pz = (dz > 0 ? B.z0 : B.z1) - dz * .5; }   // tuck in against the furniture itself
+      pts.push({ x: px, z: pz, nx: dx, nz: dz, low: n.furn ? n.furn.h < 1.5 : !!n.crate && !n.wall, claim: null }); }
   }
   return pts;
 }
@@ -12031,6 +12114,10 @@ function updateMisc(dt) {
     g.fuse -= dt; g.v.y -= 18 * dt; const np = g.m.position.clone().addScaledVector(g.v, dt);
     if (nadeSolid(Math.floor(np.x / S), Math.floor(g.m.position.z / S), np.y - .1)) { g.v.x *= -.4; np.x = g.m.position.x; sfx('bounce', np); }
     if (nadeSolid(Math.floor(np.x / S), Math.floor(np.z / S), np.y - .1)) { g.v.z *= -.4; np.z = g.m.position.z; sfx('bounce', np); }
+    { const c = cellAt(Math.floor(np.x / S), Math.floor(np.z / S)), B = c && c.furn;   // furniture: bounce off the sides, settle on top
+      if (B && np.x > B.x0 - .1 && np.x < B.x1 + .1 && np.z > B.z0 - .1 && np.z < B.z1 + .1) {
+        if (g.m.position.y >= B.h + .1 && np.y < B.h + .13) { np.y = B.h + .13; g.v.y *= -.35; g.v.x *= .6; g.v.z *= .6; }
+        else if (np.y < B.h) { const was = g.m.position; if (was.x <= B.x0 - .1 || was.x >= B.x1 + .1) { g.v.x *= -.4; np.x = was.x; } if (was.z <= B.z0 - .1 || was.z >= B.z1 + .1) { g.v.z *= -.4; np.z = was.z; } sfx('bounce', np); } } }
     { const c = cellAt(Math.floor(np.x / S), Math.floor(np.z / S)); if (c && (c.crate || c.solidObj) && np.y < CRATE_H + .13 && g.m.position.y >= CRATE_H + .1) { np.y = CRATE_H + .13; if (g.v.y < -1.5) sfx('bounce', np); g.v.y *= -.35; g.v.x *= .6; g.v.z *= .6; } }   // landed on top of a crate
     if (np.y < .13) { np.y = .13; if (g.v.y < -1.5) sfx('bounce', np); g.v.y *= -.35; g.v.x *= .6; g.v.z *= .6; }
     if (!G.theme.outdoor && np.y > G.H - .15) { np.y = G.H - .15; g.v.y = -Math.abs(g.v.y) * .4; }
@@ -12446,7 +12533,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
