@@ -2394,7 +2394,7 @@ function hitActor(a, zone, dmg, dir, point, src) {
     { const rx = Math.cos(a.heading), rz = -Math.sin(a.heading); a.flinchSide = point ? (((point.x - a.pos.x) * rx + (point.z - a.pos.z) * rz) > 0 ? 1 : -1) : (Math.random() < .5 ? -1 : 1); }
     if (low) { a.limpT = 6; a.limpSide = a.flinchSide; }
     sfx('hurt', a.pos);
-    if (a.hostile) { alertActor(a, G.player.pos); a.aimT = Math.min(a.aimT, .1); }
+    if (a.hostile) { alertActor(a, G.player.pos); a.aimT = Math.min(a.aimT, .1); if (a.cover && a.cover.phase === 'peek') { a.cover.phase = 'hide'; a.cover.t = 0; a.cover.hold = rand(1, 2); } else if (!a.cover) a.coverCD = Math.min(a.coverCD || 0, .1); }
     else civilianScare(a);
     if (a.kind === 'boss' && !a.taunted && a.hp < 7 * DIFFS[G.diff].hp) { a.taunted = true; say('Varga', 'You are too late, Rook. HALCYON flies at dawn!'); }
   }
@@ -2406,6 +2406,7 @@ function knockHat(a, dir) {
   sfx('punch', a.pos, .5);
 }
 function killActor(a, zone, dir, src) {
+  if (a.cover) dropCover(a);
   a.dead = true; a.deathT = 0; a.flash && (a.flash.visible = false);
   if (a.gunMesh) holdLongGun(a, a.parts, 0);   // the gun goes back to the hand it falls with
   a.deathType = zone === 'blast' ? 'blast' : zone === 'head' ? pick(['back', 'spin', 'back']) : pick(['crumple', 'forward', 'spin', 'back', 'crumple']);
@@ -2488,12 +2489,76 @@ function updateActor(a, dt) {
   placeActor(a);
   if (a.rig.mc) rbAnimate(a, dt);
 }
-function turnTo(a, target, dt, rate) { const d = angDiff(a.heading, target); a.heading += clamp(d, -rate * dt, rate * dt); }
+function turnTo(a, target, dt, rate) {   // eased: the turn speed builds up and settles instead of snapping on and off
+  const d = angDiff(a.heading, target), want = clamp(d * 6, -rate, rate);
+  a.turnV = lerp(a.turnV || 0, want, Math.min(1, dt * 10)); const st = a.turnV * dt;
+  a.heading += Math.abs(st) > Math.abs(d) ? d : st;
+}
 function canSeePlayer(a, range, fov) {
   const p = G.player; if (p.dead) return false;
   const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z, d = Math.hypot(dx, dz); if (d > range) return false;
   if (fov < Math.PI && Math.abs(angDiff(a.heading, Math.atan2(dx, dz))) > fov) return false;
   return hasLOS(a.pos.x, 1.75, a.pos.z, p.pos.x, p.eye, p.pos.z);
+}
+// ---------- cover: spots beside crates and walls that the grid's sight lines (and bullets) can't pass ----------
+function coverPoints() {
+  if (G.coverGrid === G.grid) return G.coverPts; G.coverGrid = G.grid; const pts = G.coverPts = [];
+  for (let z = 1; z < G.Hh - 1; z++) for (let x = 1; x < G.W - 1; x++) {
+    const c = cellAt(x, z); if (!walkable(c)) continue; const [cx, cz] = center(x, z);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = cellAt(x + dx, z + dz); if (!n || !(n.wall || n.crate)) continue;
+      pts.push({ x: cx + dx * (S / 2 - .55), z: cz + dz * (S / 2 - .55), nx: dx, nz: dz, low: !!n.crate && !n.wall, claim: null }); }
+  }
+  return pts;
+}
+function coverHidden(pt, p) { return !hasLOS(pt.x, pt.low ? 1.0 : 1.55, pt.z, p.pos.x, p.eye, p.pos.z); }
+function pickCover(a) {
+  const p = G.player, pts = coverPoints(); let best = null, bs = Infinity;
+  for (const pt of pts) {
+    if (pt.claim && pt.claim !== a && !pt.claim.dead) continue;
+    const dg = Math.hypot(pt.x - a.pos.x, pt.z - a.pos.z); if (dg > 10) continue;
+    const dp = Math.hypot(pt.x - p.pos.x, pt.z - p.pos.z); if (dp < 4.5 || dp > 30) continue;
+    const sc = dg + Math.abs(dp - 11) * .35 + (pt.low ? 0 : .6); if (sc >= bs) continue;
+    if (!coverHidden(pt, p)) continue;
+    let peek = null;   // a low crate: stand up over it; a wall: step out past its edge
+    if (pt.low) { if (hasLOS(pt.x, 1.6, pt.z, p.pos.x, p.eye, p.pos.z)) peek = { x: pt.x, z: pt.z, up: true }; }
+    else for (const sd of [1, -1]) { const tx = -pt.nz * sd, tz = pt.nx * sd, px = pt.x + tx * 1.05, pz = pt.z + tz * 1.05;
+      if (walkable(cellAt(...cellOf({ x: px, z: pz }))) && hasLOS(px, 1.55, pz, p.pos.x, p.eye, p.pos.z)) { peek = { x: px, z: pz, up: false }; break; } }
+    if (!peek) continue;
+    best = { pt, peek }; bs = sc;
+  }
+  return best;
+}
+function dropCover(a, cd) { if (a.cover) { if (a.cover.pt.claim === a) a.cover.pt.claim = null; a.cover = null; } a.crouching = false; a.coverCD = cd != null ? cd : rand(2, 4); }
+function updateCover(a, dt, D, dist) {
+  const c = a.cover, p = G.player; c.t += dt; a.lastKnown.set(p.pos.x, 0, p.pos.z);
+  const face = () => turnTo(a, Math.atan2(p.pos.x - a.pos.x, p.pos.z - a.pos.z), dt, 6);
+  if (dist < 3.5 || c.t > 40) { dropCover(a, 3); return 0; }   // the player is on top of them: fight it out
+  c.unseen = a.sees ? 0 : (c.unseen || 0) + dt; if (c.unseen > 7 && c.phase !== 'move') { dropCover(a, 8); return 0; }   // lost them: go hunting
+  if (c.phase === 'move') {
+    a.pose = 'run'; a.crouching = false;
+    const d = Math.hypot(c.pt.x - a.pos.x, c.pt.z - a.pos.z);
+    if (d < .3 || c.t > 7) { if (c.t > 7) { dropCover(a); return 0; } c.phase = 'hide'; c.t = 0; c.hold = rand(.9, 2.1); return 0; }
+    const spd = d < 2.5 ? (() => { const st = Math.min(d, a.run * dt); moveCircle(a.pos, (c.pt.x - a.pos.x) / d * st, (c.pt.z - a.pos.z) / d * st, .35, false); a.moveHeading = Math.atan2(c.pt.x - a.pos.x, c.pt.z - a.pos.z); return a.run; })() : followPath(a, c.pt.x, c.pt.z, a.run, dt);
+    if (spd) turnTo(a, a.moveHeading, dt, 9);
+    return spd;
+  }
+  if (c.phase === 'hide') {
+    a.pose = 'idle'; a.crouching = true; face(); a.aimT = Math.max(0, a.aimT - dt);
+    if (!c.pt.low) { const d = Math.hypot(c.pt.x - a.pos.x, c.pt.z - a.pos.z); if (d > .1) moveCircle(a.pos, (c.pt.x - a.pos.x) / d * Math.min(d, 3 * dt), (c.pt.z - a.pos.z) / d * Math.min(d, 3 * dt), .35, false); }
+    if (!coverHidden(c.pt, p)) { dropCover(a, .5); return 0; }   // flanked: this spot no longer hides them
+    if (c.t > c.hold) {
+      c.cycles = (c.cycles || 0) + 1;
+      if (c.cycles > 3 && Math.random() < .45) { dropCover(a, .2); return 0; }   // time to move up
+      c.phase = 'peek'; c.t = 0; c.hold = rand(1.2, 2.4); a.aimT = Math.max(a.aimT, D.react * .5);
+    }
+    return 0;
+  }
+  // peek: up over the crate, or out past the wall's edge, and shoot
+  a.crouching = false; a.pose = 'aim'; face(); let spd = 0;
+  if (!c.peek.up) { const d = Math.hypot(c.peek.x - a.pos.x, c.peek.z - a.pos.z); if (d > .08) { const st = Math.min(d, 3.2 * dt); moveCircle(a.pos, (c.peek.x - a.pos.x) / d * st, (c.peek.z - a.pos.z) / d * st, .35, false); spd = 1.6; } }
+  if (a.sees) { a.aimT += dt; if (a.aimT > D.react) { a.fireCD -= dt; if (a.fireCD <= 0) guardFire(a, dist); } }
+  if (c.t > c.hold || a.flinch > 0) { c.phase = 'hide'; c.t = 0; c.hold = rand(.8, 1.9); }
+  return spd;
 }
 function updateHostile(a, dt) {
   const D = DIFFS[G.diff], p = G.player;
@@ -2516,6 +2581,10 @@ function updateHostile(a, dt) {
     } else { a.lookT -= dt; if (a.lookT <= 0) { a.lookT = rand(2.5, 5); a.lookTarget = a.baseHeading + rand(-.9, .9); } if (a.lookTarget != null) turnTo(a, a.lookTarget, dt, 1.5); }
     return spd;
   }
+  if (a.cover) { if (a.sees) a.lostT = 0; return updateCover(a, dt, D, dist); }
+  a.coverCD = (a.coverCD ?? rand(.3, 1.5)) - dt; a.crouching = false;
+  if (a.useCover == null) a.useCover = a.kind === 'boss' || Math.random() < .75;   // most take cover, some always push
+  if (a.useCover && a.coverCD <= 0 && dist > 5 && (a.sees || a.lostT < 3)) { a.coverCD = .7; const cv = pickCover(a); if (cv) { a.cover = { pt: cv.pt, peek: cv.peek, phase: 'move', t: 0 }; cv.pt.claim = a; return updateCover(a, dt, D, dist); } }
   if (a.sees) {
     a.lastKnown.set(p.pos.x, 0, p.pos.z); a.lostT = 0; a.aimT += dt; a.pose = 'aim';
     turnTo(a, Math.atan2(dx, dz), dt, 7);
@@ -2647,6 +2716,13 @@ function animate(a, dt) {
     if (P.shinL) { P.shinL.rotation.x = lerp(P.shinL.rotation.x, 1.9 * c, k); P.shinR.rotation.x = lerp(P.shinR.rotation.x, 1.7 * c, k); }
     a.gaitBob = -.37 * c; P.upper.rotation.x = .55 * c; P.head.rotation.x = .3 * c;
   } else a.cowerK = 0;
+  // behind cover: knees down, back straight, gun held ready; rises smoothly to peek
+  a.crouchK = lerp(a.crouchK || 0, a.crouching ? 1 : 0, Math.min(1, dt * 7));
+  if (a.crouchK > .01 && a.pose !== 'cower') { const c = a.crouchK;
+    P.legL.rotation.x = lerp(P.legL.rotation.x, -1.05, c); P.legR.rotation.x = lerp(P.legR.rotation.x, -.05, c);   // front foot planted, back knee down
+    if (P.shinL) { P.shinL.rotation.x = lerp(P.shinL.rotation.x, 1.95, c); P.shinR.rotation.x = lerp(P.shinR.rotation.x, 1.6, c); }
+    a.gaitBob = lerp(a.gaitBob || 0, -.45, c); P.upper.rotation.x += .18 * c; P.head.rotation.x -= .1 * c; }
+  a.crouchDrop = -.45 * (a.pose === 'cower' ? 0 : a.crouchK);
 }
 // ---------- ragdoll deaths: verlet particles on the joints, distance constraints, floor and walls ----------
 // The hit rig is posed from the particles each frame; skinned soldiers follow the hit rig.
@@ -3916,6 +3992,12 @@ function rbAnimate(a, dt) {
     for (const m of mc.map) if (m.part !== P.upper && m.part !== P.head && /Arm|Forearm/.test(B[m.k].name)) { mcGQ(m.part, g, _q2).multiply(m.rest).multiply(mc.restW[m.k]); mcSetW(mc, m.k, _q2); }
     if ((a.ikOn && a.ikHG || a.ikOne) && a.gunMesh && mc.full < .01) handFix(a, mc, !a.ikOn);
   }
+  if (a.crouchK > .01 && mc.full < .5) {   // kneeling behind cover: the legs take the hit rig's pose, the hips drop with them
+    const ck = a.crouchK, lg = mc.legMap || (mc.legMap = mc.map.filter(m => /Thigh|Calf|Foot/.test(B[m.k].name)).sort((x, y) => x.k - y.k));
+    B[0].position.y += a.crouchDrop || 0;
+    for (const m of lg) { const was = _qc.copy(B[m.k].quaternion); mcGQ(m.part, g, _q2).multiply(m.rest).multiply(mc.restW[m.k]); mcSetW(mc, m.k, _q2);
+      const t = B[m.k].quaternion; if (t.dot(was) < 0) t.set(-t.x, -t.y, -t.z, -t.w); t.copy(was.slerp(t, ck)); }
+  }
   if (mc.full > .002) {   // deaths / cowering: every mapped joint follows the hit rig, the rest of the body holds its rest shape
     const live = mc.live, lp = mc.lp.copy(B[0].position); B.forEach((b, k) => live[k].copy(b.quaternion));
     for (let k = 0; k < NB; k++) B[k].quaternion.copy(mc.bind[k]); B[0].position.copy(mc.bindP);
@@ -3924,6 +4006,7 @@ function rbAnimate(a, dt) {
     if (mc.full < .998) { for (let k = 0; k < NB; k++) { const t = B[k].quaternion; if (t.dot(live[k]) < 0) t.set(-t.x, -t.y, -t.z, -t.w); B[k].quaternion.copy(live[k].slerp(t, mc.full)); } B[0].position.copy(lp.lerp(B[0].position, mc.full)); }
   }
 }
+const _qc = new THREE.Quaternion();
 function humanize(rig, st, v, MP, bodyMeshes) {
   if (rbOn() && save.opts.people !== 'mh') return rbSoldier(rig, st, v, MP, bodyMeshes);
   const vn = humVariant(st, v), VA = ART.human.variants[vn], J = VA.joints, P = rig.parts, g = rig.group;
@@ -4572,7 +4655,7 @@ function respawnAtCheckpoint() {
   p.pos.copy(c.pos); p.weapon = null; switchWeapon(c.weapon);
   // the guards that were hunting you lose you; reinforcements already in the base stay where they are
   G.alarm.on = false; G.alarm.t = 0; $('#alarm').hidden = true;
-  for (const a of G.actors) if (!a.dead && a.hostile && a.state === 'alert') { a.state = 'idle'; a.lostT = 0; a.aimT = 0; if (a.pos.distanceTo(c.pos) < 7) { a.aimT = -2; } }
+  for (const a of G.actors) if (!a.dead && a.hostile && a.state === 'alert') { dropCover(a, 2); a.state = 'idle'; a.lostT = 0; a.aimT = 0; if (a.pos.distanceTo(c.pos) < 7) { a.aimT = -2; } }
   camera.rotation.set(p.pitch, p.yaw, 0); MUS.play(G.mission.track);
   G.state = 'play'; last = performance.now(); addMsg('Back at the checkpoint');
   if (!touchMode) { if (dragLook) $('#engage').hidden = true; else requestLock(); }
@@ -4841,7 +4924,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
