@@ -1,7 +1,10 @@
 // Puts the story on the 3D stage: builds each place, keeps people and things in step with the
 // game state, and handles the camera, critters, gestures, walking cycles and what is under the pointer.
 "use strict";
-const tiles = {}, heroA = {}, SHOWN = new THREE.Group(); let gone = null, hereNow = "", doors3 = [], doorsKey = "", quality = LITE ? -1 : 2; // 2 is best; it steps down by itself on slow computers, and -1 has no shadows
+const tiles = {}, heroA = {}, SHOWN = new THREE.Group(); let gone = null, hereNow = "", doors3 = [], doorsKey = "", quality = LITE ? -1 : 2; // 2 is best. On a slow phone it steps down by itself: first the finest pixels, then the contact shadows, then the real shadows. It climbs back when things run well
+const tried_ = {}; // how often each level turned out to be too much
+const sharp = (w, h) => LITE ? .5 : Math.min(devicePixelRatio || 1, [.75, 1, 1.5, 2, 2.6][quality + 2], Math.sqrt(4.2e6 / Math.max(1, w * h))); // a phone packs three dots into every point, so anything near 1 looks soft
+function setQuality(q) { const was = quality; quality = q; sun.castShadow = q >= 0; const m = q > 0 ? 2048 : 1024; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); sun.shadow.map?.dispose(); sun.shadow.map = null; } gl.shadowMap.needsUpdate = true; if (was !== q) resize(); }
 scene.add(SHOWN);
 const U = 1 / 100, ELEV = s => ({ "road.zac": S.f.up ? [2.2, -.62] : null, "hills.woolly": S.f.fed ? null : [.5, -.55], "sea.peter": [.3, .2], "sea.jesus": S.f.sc_sleep ? [.62, .35] : [.3, .2], "lake.goose": S.f.goose ? null : [.3, .15], "gate.jesus": [0, .1], "hills.angel": [.45, -.5] })[s];
 const WIDE = { biscuit: 1.9, woolly: 1.4, goose: 1.1 }, SIDE = { goose: 1, biscuit: 1, woolly: 1 };
@@ -87,12 +90,13 @@ function pat(p) { const c = CHAT[p.k]; sfx("pet_" + p.k); p.hop = 1; p.chat = 70
 
 // ---------- camera
 const DIST = 2.42 / Math.tan(lens.fov / 2 * D);
-function resize() { layout(); const [VW_, VH_] = VP(); if (!$("title").hidden && gl) { gl.setSize(VW_, VH_, false); lens.aspect = VW_ / VH_; lens.updateProjectionMatrix(); } const b = $("stagewrap").getBoundingClientRect(); size.h = b.height; size.w = Math.min(b.width, b.height * 2.6); size.fit = clamp(560 / (size.w / size.h * 480), 1, 1.42); size.k = size.h / 480 / size.fit; size.vw = size.w / size.k; $("stage").style.width = size.w + "px"; if (gl && $("title").hidden) { gl.setPixelRatio(Math.min(devicePixelRatio || 1, [.5, .75, 1, 1.75][quality + 1])); gl.setSize(size.w, size.h, false); lens.aspect = size.w / size.h; lens.updateProjectionMatrix(); } cam.x = aim(); }
+function resize() { layout(); const [VW_, VH_] = VP(); if (!$("title").hidden && gl) { gl.setPixelRatio(sharp(VW_, VH_)); gl.setSize(VW_, VH_, false); lens.aspect = VW_ / VH_; lens.updateProjectionMatrix(); } const b = $("stagewrap").getBoundingClientRect(); size.h = b.height; size.w = Math.min(b.width, b.height * 2.6); size.fit = clamp(560 / (size.w / size.h * 480), 1, 1.42); size.k = size.h / 480 / size.fit; size.vw = size.w / size.k; $("stage").style.width = size.w + "px"; if (gl && $("title").hidden) { gl.setPixelRatio(sharp(size.w, size.h)); gl.setSize(size.w, size.h, false); lens.aspect = size.w / size.h; lens.updateProjectionMatrix(); } cam.x = aim(); }
+const closer = () => size.h && size.h <= 520 && !view && !shot ? 1.16 : 1; // on a phone the camera stands nearer, so faces are easy to see
 function aim() {
   const b = view ? base(view) : 0; if (shot) { const L = VW * STRIP[era()].length; const hw = size.vw / 2 / shot.k; return clamp(shot.x / U, b + hw, Math.max(b + hw, (view ? b + VW : L) - hw)) - size.vw / 2; } const me = view ? b + (FOCUS[view] || (cast.length ? 640 : 760)) : wx(S.hero) + (pointer && !busy && !walkTok ? clamp((pointer[0] / size.w - .5) * 2.6, -1, 1) ** 3 * size.vw * .42 : 0);
-  const x = talking ? place(talking)[0] * .6 + me * .4 : me; const at = clamp(x - size.vw / 2, b, Math.max(b, (view ? b + VW : VW * STRIP[era()].length) - size.vw)); if (view || talking || !cam.pan) return at; const to = clamp(at + cam.pan, 0, VW * STRIP[era()].length - size.vw); cam.pan = to - at; return to; }
+  const x = talking ? place(talking)[0] * .6 + me * .4 : me; const m = size.vw / 2 * (1 - 1 / closer()), at = clamp(x - size.vw / 2, b - m, Math.max(b - m, (view ? b + VW : VW * STRIP[era()].length) - size.vw + m)); if (view || talking || !cam.pan) return at; const to = clamp(at + cam.pan, -m, VW * STRIP[era()].length - size.vw + m); cam.pan = to - at; return to; }
 function camera(dt = 16) {
-  const e = snap ? 1 : 1 - Math.exp(-dt / 190); cam.x += (aim() - cam.x) * e; const want = shot ? shot.k : talking && !still ? 1.2 : walkTok && walk.run && !still ? .96 : 1; cam.z += (want - cam.z) * e * .55; cam.shake *= Math.exp(-dt / 170); snap = false;
+  const e = snap ? 1 : 1 - Math.exp(-dt / 190); cam.x += (aim() - cam.x) * e; const want = shot ? shot.k : (talking && !still ? closer() > 1 ? 1.12 : 1.2 : walkTok && walk.run && !still ? .96 : 1) * closer(); cam.z += (want - cam.z) * e * .55; cam.shake *= Math.exp(-dt / 170); snap = false;
   const q = still ? 0 : cam.shake * .11, sh = () => (Math.random() - .5) * q, X = (cam.x + size.vw / 2) * U, sway = still ? 0 : Math.sin(clock_ * .00023) * .05, z = cam.z - 1; cam.y = lerp(cam.y || 0, shot ? (shot.y - (1.98 - z * 1.1)) * .8 : 0, e * .7); const cy_ = cam.y;
   lens.position.set(X + sh() + sway, 2.42 - z * .9 + cy_ + sh(), 1 + DIST * size.fit / cam.z); lens.lookAt(X + sway * .4, 1.98 - z * 1.1 + cy_, 0); if (view === "sea" && !still) lens.rotateZ(Math.sin(clock_ * .0019) * (S.f.sc_storm ? .045 : .01)); lens.updateMatrixWorld();
   for (const r of STRIP[era()]) { const n = near(r), t = tiles[r]; if (n && (!t || !t.on || t.stale)) { render(r); show(tile(r), true); hotspots(); } else if (!n && t?.on) show(t, false); }
@@ -110,7 +114,7 @@ function gaze(dt) { // people turn their whole body to whoever they are talking 
 }
 
 // ---------- one frame
-let fps = 60, slow = 0; const HQ = location.hash.includes("hq"), PUFF = {}; const fogs = [...Array(7)].map((_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: "#b4ea78", transparent: true, opacity: .2, depthWrite: false })); m.scale.set(7, 2.4, 1); m.position.set(0, .5, .5 + (i % 3)); m.userData.x = i * 2.6; m.renderOrder = 4; scene.add(m); return m; });
+let fps = 60, slow = 0, good = 0; const HQ = location.hash.includes("hq"), PUFF = {}; const fogs = [...Array(7)].map((_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: "#b4ea78", transparent: true, opacity: .2, depthWrite: false })); m.scale.set(7, 2.4, 1); m.position.set(0, .5, .5 + (i % 3)); m.userData.x = i * 2.6; m.renderOrder = 4; scene.add(m); return m; });
 const steamS = [...Array(12)].map((_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, transparent: true, opacity: 0, depthWrite: false })); m.userData.p = i / 12; m.renderOrder = 4; scene.add(m); return m; });
 function frame3(dt, t) {
   clock_ = t; for (const o of [...tweens]) { o.t += dt * rush; if (o.t < 0) continue; const k = Math.min(1, o.t / o.d); o.f(k); if (k >= 1) { tweens.delete(o); o.done(); } }
@@ -119,7 +123,8 @@ function frame3(dt, t) {
   steamS.forEach((m, i) => { const P_ = puffs.length && puffs[i % puffs.length]; if (!P_) { m.material.opacity = 0; return; } const [g, [x, y, z, c]] = P_, k = (t * .00032 + m.userData.p) % 1; m.material.color.set(c); m.material.opacity = Math.sin(k * Math.PI) * .34; m.position.copy(g.localToWorld(V3(x + Math.sin(k * 5 + i) * .12, y + k * 1.1, z + .1))); m.scale.setScalar(.35 + k * .75); });
   const foggy = false; fogs.forEach((m, i) => { m.visible = foggy; const X = lens.position.x; m.position.x = X + (((m.userData.x + t * .00016 * (i % 2 ? 1 : -.7) - X) % 18.2) + 18.2) % 18.2 - 9.1; m.position.y = .35 + Math.sin(t * .0004 + i) * .15; });
   for (const e in backs) backs[e].g.visible = e === era(); lighting(room(), dt, lens.position.x); particles(dt, t); sky3(t); paint();
-  fps = lerp(fps, 1000 / dt, dt < 50 ? .04 : .2); if (!HQ && playing && fps < 34 && quality > -1) { if ((slow += dt < 50 ? dt : 300) > 2200) { slow = 0; fps = 50; quality--; if (quality < 0) sun.castShadow = false; else if (!quality) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; gl.shadowMap.type = THREE.PCFShadowMap; } resize(); } } else slow = 0;
+  fps = lerp(fps, 1000 / dt, dt < 50 ? .04 : .2); if (!HQ && !LITE && playing) { // a phone saving its battery runs at a steady 30, and that is fine
+    if (fps < 26 && quality > -2) { good = 0; if ((slow += dt < 50 ? dt : 100) > 3600) { slow = 0; fps = 60; tried_[quality] = (tried_[quality] || 0) + 1; setQuality(quality - 1); } } else { slow = 0; if (quality < 2 && fps > 48 && (tried_[quality + 1] || 0) < 2) { if ((good += dt) > 15000 && !busy) { good = 0; setQuality(quality + 1); } } else good = 0; } }
 }
 let nextBolt = 0; function sky3(t) { // out on the lake: rain, waves over the side, thunder
   if (room() !== "sea" || !S.f.sc_storm || still) return; const X = lens.position.x; for (let i = 0; i < 3; i++) burst(V3(X + rand(-6, 6), rand(3, 5), rand(-2, 2)), "#a8c8e8", 1, .4); if (Math.random() < .05) burst(V3(X + rand(-4, 4), .9, 1), "#cfeaff", 10, 1);
