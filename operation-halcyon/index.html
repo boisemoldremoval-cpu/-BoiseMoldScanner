@@ -1123,6 +1123,7 @@ function buildLevel(m) {
       list.forEach(([x, z], j) => { mt.makeTranslation(x * S + S / 2, y0 + th2 / 2, z * S + S / 2); ti.setMatrixAt(j, mt); });
       ti.receiveShadow = true; scene.add(ti);
     });
+    if (!i && th.outdoor) outdoorArch(list, th, H);
   });
   buildAO(fw, fd, H, th);
   // ceiling lamps (Enhanced): fixtures that glow, plus positions for the moving point-light pool
@@ -1196,6 +1197,102 @@ function lampSplashes(th, H) {
     wl.forEach(([x, z, yaw], i) => { q.setFromEuler(new THREE.Euler(0, yaw, 0)); wi.setMatrixAt(i, mt.compose(ps.set(x, H * .55, z), q, sc.set(3.4, H * 1.1, 1))); });
     wi.frustumCulled = false; wi.renderOrder = 2; scene.add(wi); }
 }
+// ---------- outdoor architecture: buttresses, a cap along the wall tops, pipe runs, water stains, stencilled signs, puddles ----------
+function uvMetres(g, kind, a, b, c) {   // box faces (or a cylinder) mapped 1 uv = 1 metre so tiling textures keep their real scale
+  const uv = g.attributes.uv;
+  if (kind === 'box') { const F = [[c, b], [c, b], [a, c], [a, c], [a, b], [a, b]]; for (let f = 0; f < 6; f++) for (let j = 0; j < 4; j++) { const k = f * 4 + j; uv.setXY(k, uv.getX(k) * F[f][0], uv.getY(k) * F[f][1]); } }
+  else for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * a, uv.getY(k) * b);
+  uv.needsUpdate = true; return g;
+}
+let ARCH_TEX = null;
+function archTextures() {
+  if (ARCH_TEX) return ARCH_TEX;
+  const cv = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+  const wear = (g, w, h, n) => { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n; i++) { g.globalAlpha = Math.random() * .8; const r = Math.random() * 5 + 1; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, r, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+  const SIGNS = [['VD-3', '#1e1c18', 0], ['SECTOR B', '#d8a72a', 0], ['NO ENTRY', '#b8322a', 1], ['SPILLWAY \u2192', '#1e1c18', 0], ['DANGER 11 kV', '#d8a72a', 1], ['ZONE 4', '#d8a72a', 0], ['GATE 2 \u2190', '#1e1c18', 0], ['AUTHORISED ONLY', '#d9d2c0', 1]];
+  const signs = SIGNS.map(([t, col, box]) => cv(512, 160, (g, w, h) => {
+    let fs = 112; g.font = `700 ${fs}px "Arial Narrow", Oswald, Impact, sans-serif`; const tw = g.measureText(t).width; if (tw > w - 60) { fs = Math.floor(fs * (w - 60) / tw); g.font = `700 ${fs}px "Arial Narrow", Oswald, Impact, sans-serif`; }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (box) { g.fillStyle = col; g.fillRect(8, 10, w - 16, h - 20); g.fillStyle = col === '#d9d2c0' ? '#8a2a20' : '#1a1814'; g.fillText(t, w / 2, h / 2 + 4); }
+    else { g.fillStyle = col; g.fillText(t, w / 2, h / 2 + 4); g.fillStyle = 'rgba(0,0,0,0)'; for (let x = 36; x < w; x += 58) { g.clearRect(x, 0, 5, h); } }   // stencil bridges
+    wear(g, w, h, 520);
+  }));
+  const stain = cv(128, 512, (g, w, h) => { for (let i = 0; i < 26; i++) { const x = Math.random() * w, ww = 3 + Math.random() * 14, L = h * (.25 + Math.random() * .75), gr = g.createLinearGradient(0, 0, 0, L);
+    gr.addColorStop(0, 'rgba(18,16,12,.55)'); gr.addColorStop(.5, 'rgba(18,16,12,.25)'); gr.addColorStop(1, 'rgba(18,16,12,0)'); g.fillStyle = gr; g.fillRect(x, 0, ww, L); }
+    const gt = g.createLinearGradient(0, 0, 0, 60); gt.addColorStop(0, 'rgba(14,12,9,.6)'); gt.addColorStop(1, 'rgba(14,12,9,0)'); g.fillStyle = gt; g.fillRect(0, 0, w, 60); });
+  const puddle = cv(256, 256, (g, w, h) => { const nz = makeNoise(); const im = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = x / w - .5, dy = y / h - .5, r = Math.hypot(dx, dy) * 2; let n = 0, a = .5, f = 1; for (let o = 0; o < 4; o++) { n += a * nz(x / w * 4 * f, y / h * 4 * f, 4 * f); a *= .5; f *= 2; }
+      const v = clamp((n * 1.2 - r * .9) * 4 - .2, 0, 1), i = (y * w + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = v * 255; }
+    g.putImageData(im, 0, 0); });
+  return ARCH_TEX = { signs, stain, puddle };
+}
+function outdoorArch(list, th, H) {
+  if (!artOn()) return;
+  let seed = 4241 + G.W * 13 + G.Hh; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const hsh = (a, b) => { let h = (a * 374761393 + b * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h & 0xffff) / 65536; };
+  const faces = [];
+  for (const [x, z] of list) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const n = cellAt(x + dx, z + dz); if (!n || n.wall) continue;
+    faces.push({ x, z, dx, dz, door: n.ch === 'D' || n.door, fx: x * S + S / 2 + dx * S / 2, fz: z * S + S / 2 + dz * S / 2, yaw: Math.atan2(dx, dz) });
+  }
+  const Wset = pbrSet(th.pbr && th.pbr.wall, 1, 1), Mset = pbrSet(['rusty_painted_metal', .8, 0x8c918a, 1], 1, 1);
+  const cmat = Wset ? pbrMat(Wset, { macro: .6 }) : lam(0x9a968c, null, { rough: .9 });
+  const pmat = Mset ? pbrMat(Mset, { macro: .4 }) : lam(0x6f746c, null, { rough: .5, metal: .6 });
+  const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3(1, 1, 1), ps = new V3(), E = new THREE.Euler();
+  const inst = (geo, mat, arr, shadow) => { if (!arr.length) return; const im = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((m, j) => im.setMatrixAt(j, m)); im.instanceMatrix.needsUpdate = true;
+    if (HQ) { im.castShadow = !!shadow; im.receiveShadow = true; } scene.add(im); return im; };
+  const at = (x, y, z, yaw, rx, rz, sx, sy, sz) => mt.compose(ps.set(x, y, z), q.setFromEuler(E.set(rx || 0, yaw, rz || 0, 'YXZ')), sc.set(sx || 1, sy || 1, sz || 1)).clone();
+  // cap along every wall top, a little proud on all sides
+  const capG = uvMetres(new THREE.BoxGeometry(S + .3, .22, S + .3), 'box', S + .3, .22, S + .3);
+  inst(capG, cmat, list.map(([x, z]) => at(x * S + S / 2, H + .11, z * S + S / 2, 0)), true);
+  // buttresses every other face, stepped at the foot; they block movement like the wall does
+  const PW = .62, PD = .3, pilG = uvMetres(new THREE.BoxGeometry(PW, H + .2, PD), 'box', PW, H + .2, PD), footG = uvMetres(new THREE.BoxGeometry(PW + .16, .9, PD + .14), 'box', PW + .16, .9, PD + .14);
+  const pil = [], foot = [], pipes = [], flanges = [], brackets = [], stains = [], lights = [], signs = [];
+  for (const f of faces) {
+    if (f.door) continue;
+    const odd = (f.x + f.z + (f.dx ? 1 : 0)) % 2 === 0;
+    if (odd) { pil.push(at(f.fx + f.dx * (PD / 2 - .06), (H + .2) / 2, f.fz + f.dz * (PD / 2 - .06), f.yaw)); foot.push(at(f.fx + f.dx * ((PD + .14) / 2 - .06), .45, f.fz + f.dz * ((PD + .14) / 2 - .06), f.yaw));
+      G.props.push({ x: f.fx + f.dx * .12, z: f.fz + f.dz * .12, r: .34, pil: true });
+      if (rnd() < .22) lights.push(f); }
+    // pipe runs: whole stretches of a wall line carry a pipe, so they read as continuous runs
+    const line = f.dx ? f.x * 4 + (f.dx > 0 ? 1 : 2) : 1000 + f.z * 4 + (f.dz > 0 ? 1 : 2), seg = Math.floor((f.dx ? f.z : f.x) / 5);
+    if (hsh(line, seg) < .38) { const py = 2.75 + hsh(line, 77) * .5, off = PD + .1;
+      pipes.push(at(f.fx + f.dx * off, py, f.fz + f.dz * off, f.yaw, 0, Math.PI / 2));
+      flanges.push(at(f.fx + f.dx * off + (f.dz ? S / 2 : 0), py, f.fz + f.dz * off + (f.dx ? S / 2 : 0), f.yaw, 0, Math.PI / 2));
+      brackets.push(at(f.fx + f.dx * (off / 2), py, f.fz + f.dz * (off / 2), f.yaw)); }
+    if (rnd() < .55) stains.push(f);
+    if (!odd && rnd() < .3) signs.push(f);
+  }
+  inst(pilG, cmat, pil, true); inst(footG, cmat, foot, true);
+  inst(uvMetres(new THREE.CylinderGeometry(.09, .09, S, 10, 1, true), 'cyl', .57, S), pmat, pipes, true);
+  inst(new THREE.CylinderGeometry(.13, .13, .07, 12), pmat, flanges, false);
+  inst(new THREE.BoxGeometry(.08, .08, PD + .12), pmat, brackets, false);
+  // floodlights on the buttresses: a bracket arm and a lamp head with a hot lens
+  if (lights.length) {
+    const armG = new THREE.BoxGeometry(.07, .07, .55), headG = new THREE.BoxGeometry(.42, .26, .2), lensG = new THREE.PlaneGeometry(.36, .2);
+    const lensM = new THREE.MeshBasicMaterial({ color: 0xfff1cf });
+    const arms = [], heads = [], lens = [];
+    for (const f of lights) { const ox = f.fx + f.dx * (PD - .06), oz = f.fz + f.dz * (PD - .06), y = H - .35;
+      const hx = ox + f.dx * .6, hy = y - .08, hz = oz + f.dz * .6, tl = .9, nh = Math.cos(tl), nv = -Math.sin(tl);
+      arms.push(at(ox + f.dx * .27, y, oz + f.dz * .27, f.yaw)); heads.push(at(hx, hy, hz, f.yaw, tl));
+      lens.push(at(hx + f.dx * nh * .105, hy + nv * .105, hz + f.dz * nh * .105, f.yaw, tl)); }
+    inst(armG, pmat, arms, true); inst(headG, lam(0x2a2c2a, null, { rough: .45, metal: .7 }), heads, true); inst(lensG, lensM, lens, false);
+  }
+  const T = archTextures();
+  // water stains running down from under the cap
+  if (stains.length) { const sm = new THREE.MeshBasicMaterial({ map: T.stain, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, opacity: .8 });
+    inst(new THREE.PlaneGeometry(1, 1), sm, stains.map(f => at(f.fx + f.dx * .015, H - 1.2, f.fz + f.dz * .015, f.yaw, 0, 0, S * (.6 + rnd() * .4), 2.4, 1)), false); }
+  // stencilled signs on the faces between the buttresses
+  for (const f of signs) { const t = T.signs[Math.floor(rnd() * T.signs.length)];
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, .72), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.position.set(f.fx + f.dx * .02, 2.1 + rnd() * .5, f.fz + f.dz * .02); m.rotation.y = f.yaw; m.renderOrder = 1; scene.add(m); }
+  // standing water: glossy patches that pick up the sky
+  const pud = [];
+  for (let z = 1; z < G.Hh - 1; z++) for (let x = 1; x < G.W - 1; x++) { const c = cellAt(x, z); if (!c || c.wall || c.ch !== '.' || rnd() > .1) continue;
+    const [cx, cz] = center(x, z), s2 = 1.2 + rnd() * 1.8; pud.push(at(cx + (rnd() - .5) * 1.2, .008, cz + (rnd() - .5) * 1.2, rnd() * 6, -Math.PI / 2, 0, s2, s2 * (.6 + rnd() * .5), 1)); }
+  if (pud.length) { const pm = withEnv(new THREE.MeshStandardMaterial({ color: 0x15171a, alphaMap: T.puddle, transparent: true, roughness: .1, metalness: .1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, opacity: .6 }));
+    if (HQ) pm.envMapIntensity = .55; const im = inst(new THREE.PlaneGeometry(1, 1), pm, pud, false); if (im) im.renderOrder = 1; }
+}
 // static props are drawn instanced: one draw per model part per 12 m block, blocks out of view are skipped
 const PB = new Map(), PCH = 18;
 const PROP_MAT = { milcrate: 'wood', wcrate: 'wood', cardboard: 'card', pcrate: 'plastic', barrier: 'stone', jerrycan: 'metal', generator: 'metal', powerbox: 'metal', desk: 'metal', toolchest: 'metal', shelves: 'metal', shelves2: 'metal', utilbox: 'metal', ammobox: 'metal', fluor: 'metal' };
@@ -1249,6 +1346,7 @@ function dressLevel(m) {
     const sz = new THREE.Box3().setFromObject(ART.models[n]).getSize(new V3()); if (HT[n]) sz.multiplyScalar(HT[n] / sz.y);
     const depth = sz.z, slide = (rnd() - .5) * Math.max(0, S - sz.x - .5), jit = (rnd() - .5) * .16;
     const wx = cx + dx * (S / 2 - depth / 2 - (mode === 'wall' ? .0 : .08)) + lx * slide, wz = cz + dz * (S / 2 - depth / 2 - (mode === 'wall' ? .0 : .08)) + lz * slide;
+    if (G.props.some(q => q.pil && Math.hypot(q.x - wx, q.z - wz) < sz.x / 2 + .45)) continue;   // keep clear of the buttresses
     if (mode === 'wall') { place(n, wx, wz, yaw, 1.05, false); continue; }
     if (mode === 'stack') { const k = 1 + Math.floor(rnd() * 3); for (let i = 0; i < k; i++) place(n, wx + (rnd() - .5) * .06, wz + (rnd() - .5) * .06, yaw + (rnd() - .5) * .35, i * sz.y * .985, i === 0);
       if (rnd() < .5) place(n, wx + lx * (sz.x + .08), wz + lz * (sz.x + .08), yaw + (rnd() - .5) * .3, 0, true); continue; }
@@ -1906,6 +2004,17 @@ const decalGeo = new THREE.PlaneGeometry(1, 1);
 const holeMat = new THREE.MeshBasicMaterial({ map: tex('hole'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 const scorchMat = new THREE.MeshBasicMaterial({ map: tex('scorch'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 const paintMats = [0xff3366, 0x33ddff, 0xffdd22, 0x66ff44, 0xbb55ff, 0xff8822].map(c => new THREE.MeshBasicMaterial({ color: c, map: tex('splat'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+const bloodMats = [0x4a0505, 0x3a0404, 0x5a0808].map(c => new THREE.MeshBasicMaterial({ color: c, map: tex('splat'), transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+// blood: a spatter on whatever is behind the guard, drops on the floor, and a pool that spreads under a body once it lies still
+function bloodSpray(point, dir, heavy) {
+  if (cheatOn('paint') || !point || !dir) return;
+  const d = new V3(dir.x, Math.min(dir.y, .05) - .12, dir.z).normalize();
+  const wb = castRay(point, d, heavy ? 2.6 : 1.8);
+  if (wb && (heavy || Math.random() < .7)) addDecal(point.clone().addScaledVector(d, wb.t), wb.n, wb.door, rand(.32, .55) * (heavy ? 1.3 : 1), pick(bloodMats));
+  const n = heavy ? 3 : 1 + (Math.random() < .5);
+  for (let i = 0; i < n; i++) { const t = rand(.25, 1.3); addDecal(new V3(point.x + d.x * t + rand(-.15, .15), .004, point.z + d.z * t + rand(-.15, .15)), UP, null, rand(.1, .24), pick(bloodMats)); }
+}
+const UP = new V3(0, 1, 0);
 function addDecal(p, n, door, size, mat) {
   const m = new THREE.Mesh(decalGeo, mat || (cheatOn('paint') ? pick(paintMats) : holeMat));
   const s = size || (cheatOn('paint') ? .45 : .14); m.scale.set(s, s, 1);
@@ -2275,9 +2384,16 @@ function hitActor(a, zone, dmg, dir, point, src) {
   if (cheatOn('paint')) burst(point, pick([0xff3366, 0x33ddff, 0xffdd22, 0x66ff44]), 8, 3, 9, .5);
   else { burst(point, 0x8a1010, 6, 2.5, 9, .45); if (!flip(point, 'fx_blood_0', 2, .6, .4, false)) smoke(point, 1, .4, .4, 0x6a0a0a, 0, .65); }
   sfx('flesh', a.pos);
+  bloodSpray(point, dir, a.hp <= 0 && zone === 'head');
   if (a.hp <= 0) killActor(a, zone, dir, src);
   else {
-    a.flinch = .35; a.flinchSide = Math.random() < .5 ? -1 : 1; sfx('hurt', a.pos);
+    // stagger: the round shoves the guard back a step; a leg hit buckles the knee and leaves a limp
+    const low = point && point.y - a.pos.y < .95, hl = Math.hypot(dir.x, dir.z) || 1, kk = zone === 'head' ? 1.3 : zone === 'body' ? 1 : low ? .55 : .45;
+    a.knockX = dir.x / hl * 1.9 * kk * Math.min(1.6, .6 + dmg / 25); a.knockZ = dir.z / hl * 1.9 * kk * Math.min(1.6, .6 + dmg / 25);
+    a.flinch = low ? .62 : .38; a.flinchLow = !!low;
+    { const rx = Math.cos(a.heading), rz = -Math.sin(a.heading); a.flinchSide = point ? (((point.x - a.pos.x) * rx + (point.z - a.pos.z) * rz) > 0 ? 1 : -1) : (Math.random() < .5 ? -1 : 1); }
+    if (low) { a.limpT = 6; a.limpSide = a.flinchSide; }
+    sfx('hurt', a.pos);
     if (a.hostile) { alertActor(a, G.player.pos); a.aimT = Math.min(a.aimT, .1); }
     else civilianScare(a);
     if (a.kind === 'boss' && !a.taunted && a.hp < 7 * DIFFS[G.diff].hp) { a.taunted = true; say('Varga', 'You are too late, Rook. HALCYON flies at dawn!'); }
@@ -2358,13 +2474,15 @@ function followPath(a, tx, tz, speed, dt) {
 
 function updateActor(a, dt) {
   if (a.dead) { if (a.rag) ragUpdate(a, dt); else updateDeath(a, dt); if (a.rig.mc && a.deathT < (a.rag ? 4.2 : 3.3)) rbAnimate(a, dt); return; }
-  a.flinch = Math.max(0, a.flinch - dt);
+  a.flinch = Math.max(0, a.flinch - dt); a.limpT = Math.max(0, (a.limpT || 0) - dt);
+  if (a.knockX || a.knockZ) { moveCircle(a.pos, a.knockX * dt, a.knockZ * dt, .35, false); const dk = Math.exp(-dt * 7); a.knockX *= dk; a.knockZ *= dk; if (Math.abs(a.knockX) + Math.abs(a.knockZ) < .03) a.knockX = a.knockZ = 0; }
   a.firedT = (a.firedT ?? 99) + dt; a.flashT = Math.max(0, a.flashT - dt); if (a.flash) a.flash.visible = a.flashT > 0;
   let spd = 0;
   if (a.flinch > 0) spd = 0;
   else if (a.hostile) spd = updateHostile(a, dt);
   else if (a.kind === 'scientist') spd = updateCivilian(a, dt);
   else if (a.kind === 'ally') spd = updateAlly(a, dt);
+  if (a.limpT > 0) spd *= .62;
   a.speed = lerp(a.speed, spd, Math.min(1, dt * 8));
   animate(a, dt);
   placeActor(a);
@@ -2518,7 +2636,9 @@ function animate(a, dt) {
   const fv = a.flinchV;
   P.upper.rotation.x = -fv * .42 + (a.posture || 0) + (a.gaitLean || 0) - a.recoilK * .06;
   P.head.rotation.x = -fv * .25;
-  if (fv > .01 && P.shinL) { P.shinL.rotation.x += fv * .25; P.shinR.rotation.x += fv * .2; P.legL.rotation.x -= fv * .12; P.legR.rotation.x -= fv * .1; a.gaitBob = (a.gaitBob || 0) - fv * .03; }
+  if (fv > .01 && P.shinL) { const lw = a.flinchLow ? 2.6 : 1, L = a.limpSide < 0 ? 1.6 : 1, Rr = a.limpSide > 0 ? 1.6 : 1;   // leg hit: that knee folds hard, the body drops onto it
+    P.shinL.rotation.x += fv * .25 * lw * (a.flinchLow ? L : 1); P.shinR.rotation.x += fv * .2 * lw * (a.flinchLow ? Rr : 1); P.legL.rotation.x -= fv * .12 * lw; P.legR.rotation.x -= fv * .1 * lw; a.gaitBob = (a.gaitBob || 0) - fv * .03 * lw * lw; }
+  if (a.limpT > 0 && a.speed > .3) { const ph = Math.sin(a.walkPhase || 0), k2 = Math.min(1, a.limpT / 2); a.gaitBob = (a.gaitBob || 0) - Math.max(0, ph * a.limpSide) * .045 * k2; }
   P.upper.rotation.y = (a.gaitTwist || 0) * .7 * (a.pose === 'aim' ? .25 : 1);   // shoulders counter-rotate with the stride
   P.upper.rotation.z = fv * (a.flinchSide || 1) * .22;
   if (a.pose === 'cower') {   // crouched low, head down, feet kept under the hips
@@ -2600,6 +2720,10 @@ function ragUpdate(a, dt) {
   if (!R.done) { R.acc += Math.min(dt, .05); const h = 1 / 120; while (R.acc >= h) { ragStep(R, h); R.acc -= h; }
     let ke = 0; for (let i = 0; i < R.pos.length; i++) ke += R.pos[i].distanceToSquared(R.prev[i]);
     R.rest = ke < 2e-7 ? R.rest + dt : 0; if (R.rest > .4 || a.deathT > 4) R.done = true; }
+  if (R.done && !a.pool && !cheatOn('paint') && R.pos[0].y < .6) {   // pool spreads from under the chest
+    const c = R.pos[3] ? R.pos[0].clone().lerp(R.pos[3], .85) : R.pos[0]; a.pool = new THREE.Mesh(decalGeo, bloodMats[1]); a.pool.position.set(c.x, .02, c.z); a.pool.renderOrder = 1; a.pool.rotation.set(-Math.PI / 2, 0, rand(0, 6));
+    a.pool.scale.set(.05, .05, 1); a.poolMax = rand(1.6, 2.2); scene.add(a.pool); G.decals.push(a.pool); }
+  if (a.pool && a.pool.scale.x < a.poolMax) { const k = Math.min(a.poolMax, a.pool.scale.x + dt * .16); a.pool.scale.set(k, k * rand(.97, 1.03), 1); }
   ragPose(a, R);
 }
 function ragPose(a, R) {
@@ -3675,8 +3799,10 @@ function rbMat(id, part, MP) {
   if (camo) {   // recolour the grey-green digital pattern into this side's palette; skin, tan boots and saturated items stay
     const cs = MP.cols.map(c => new THREE.Color(c)).sort((a, b) => a.getHSL({}).l - b.getHSL({}).l);
     const pal = [cs[0], cs[1], cs[3], cs[4]].map(c => c.clone().convertSRGBToLinear());
-    m.onBeforeCompile = sh => { sh.uniforms.rbPal = { value: pal };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rbPal[4];')
+    const boot = new THREE.Color(MP.boots).multiplyScalar(.6).convertSRGBToLinear();
+    m.onBeforeCompile = sh => { sh.uniforms.rbPal = { value: pal }; sh.uniforms.rbBoot = { value: boot };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBY;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vBY = position.y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rbPal[4]; uniform vec3 rbBoot; varying float vBY;')
         .replace('#include <map_fragment>', `#ifdef USE_MAP
   vec4 texelColor = mapTexelToLinear(texture2D(map, vUv));
   { vec3 t = texelColor.rgb; float L = dot(t, vec3(.2126, .7152, .0722)), mx = max(t.r, max(t.g, t.b)), mn = min(t.r, min(t.g, t.b));
@@ -3684,8 +3810,9 @@ function rbMat(id, part, MP) {
     vec3 c = x < .34 ? mix(rbPal[0], rbPal[1], x / .34) : x < .67 ? mix(rbPal[1], rbPal[2], (x - .34) / .33) : mix(rbPal[2], rbPal[3], (x - .67) / .33);
     float cl = max(dot(c, vec3(.2126, .7152, .0722)), 1e-4);
     vec3 o = c / cl * mix(L, cl, .55);
-    vec3 keep = mix(vec3(L), t, .8) * 1.12;   // skin, tan boots: pulled back from the film grade's warmth like the faces
-    texelColor.rgb = mix(keep, o, 1. - smoothstep(.16, .3, sat)); }
+    vec3 keep = mix(vec3(L), t, .8) * 1.12;   // skin and saturated items: pulled back from the film grade's warmth like the faces
+    texelColor.rgb = mix(keep, o, 1. - smoothstep(.16, .3, sat));
+    texelColor.rgb = mix(texelColor.rgb, rbBoot * (.5 + L * 1.8), 1. - smoothstep(.2, .26, vBY)); }   // the source's tan boots read as bare feet: dark leather
   diffuseColor *= texelColor;
 #endif`); };
     m.customProgramCacheKey = () => 'rbcamo';

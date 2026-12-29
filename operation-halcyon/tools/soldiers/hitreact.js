@@ -1,0 +1,24 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright'); const path=require('path'),fs=require('fs');
+(async()=>{const html=fs.readFileSync(process.argv[2],'utf8'),out=process.argv[3],gfx=process.argv[4]||'enhanced',only=process.argv[5];
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const page=await b.newPage({viewport:{width:800,height:450}});const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const T=path.join(__dirname,'package');await page.route('**/*',r=>{const u=r.request().url();const ex=u.indexOf('/examples/js/');if(ex>=0)return r.fulfill({path:path.join(T,u.slice(ex))});if(u.includes('three.min.js'))return r.fulfill({path:path.join(T,'build/three.min.js')});
+ if(u.startsWith('http://test/assets/')){const fp=path.join(__dirname,'..','halcyon',u.slice(12));return fs.existsSync(fp)?r.fulfill({path:fp}):r.fulfill({status:404,body:''});}
+ if(u.startsWith('http://test/'))return r.fulfill({body:'<!doctype html><html><head><meta charset="utf-8"><style>[hidden]{display:none!important}</style></head><body>'+html+'</body></html>',contentType:'text/html'});return r.abort();});
+await page.goto('http://test/');await page.evaluate(g=>{__halcyon.save.opts.gfx=g;__halcyon.save.opts.pixel=false;},gfx);await page.waitForTimeout(2500);
+await page.evaluate(()=>__halcyon.startMission(0,0));await page.waitForTimeout(7000);
+await page.evaluate(()=>{for(const s of ['#introCard','#engage'])document.querySelector(s).hidden=true;document.querySelector('#msgs').innerHTML='';const G=__halcyon.G;G.state='play';const p=G.player;
+ p.pos.set(12*3+1.5,0,4*3+2.5);p.yaw=0;p.pitch=0;G.actors.forEach(a=>{a.group.visible=false});G.actors=[];['rattler','ks7','krait','grenade'].forEach(w=>{p.has[w]=true});p.ammo.grenade=3;});
+await page.evaluate(()=>{const H=__halcyon,G=H.G,p=G.player;p.pos.set(12*3+1.5,0,4*3+2.5);p.yaw=0;p.pitch=-.12;
+ window.__D=[0,1,2].map(i=>{const a=H.spawnActor('guard',p.pos.x-2.2+i*2.2,4.8,{heading:Math.PI,gun:'pistol'});a.state='idle';a.noAI=true;a.hp=999;return a;});});
+await page.waitForTimeout(2500);
+const before=await page.evaluate(()=>JSON.stringify(window.__D.map(a=>[+a.pos.x.toFixed(2),+a.pos.z.toFixed(2)])));
+await page.evaluate(()=>{const H=__halcyon,V=H.G.player.pos.constructor,[a,b,c]=window.__D,d=new V(0,-.03,-1);
+ H.hitActor(a,'limb',10,d,new V(a.pos.x+.12,.55,a.pos.z+.1),'player');
+ H.hitActor(b,'body',10,d,new V(b.pos.x,1.3,b.pos.z+.1),'player');
+ c.hp=5;H.hitActor(c,'head',30,d,new V(c.pos.x,1.65,c.pos.z+.1),'player');});
+await page.waitForTimeout(150);await page.screenshot({path:`${out}-a.png`});
+await page.waitForTimeout(500);
+console.log('before',before,'after',await page.evaluate(()=>JSON.stringify(window.__D.map(a=>[+a.pos.x.toFixed(2),+a.pos.z.toFixed(2),+(a.limpT||0).toFixed(1),a.dead]))),'decals',await page.evaluate(()=>__halcyon.G.decals.length));
+for(let i=0;i<60&&!(await page.evaluate(()=>{const c=window.__D[2];return c.pool&&c.pool.scale.x>1.5;}));i++)await page.waitForTimeout(500);await page.evaluate(()=>{const p=__halcyon.G.player;p.health=1;p.pos.z=7.6;p.pos.x=38.6;p.pitch=-.75;});await page.waitForTimeout(800);await page.screenshot({path:`${out}-b.png`});
+console.log('pool',await page.evaluate(()=>{const c=window.__D[2];return JSON.stringify({rag:!!c.rag,done:c.rag&&c.rag.done,y:c.rag&&c.rag.pos[0].y,dt:c.deathT,pool:c.pool?c.pool.scale.x:0,pp:c.pool&&c.pool.position.toArray(),par:c.pool&&!!c.pool.parent,vis:c.pool&&c.pool.visible,gp:c.group.position.toArray(),inActors:__halcyon.G.actors.includes(c)});}));
+console.log('errors',errs.slice(0,5));await b.close();})();
