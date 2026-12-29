@@ -5,30 +5,33 @@ const ease = k => k * k * (3 - 2 * k), towards = (a, b, dt, tau) => a + (b - a) 
 // One step of this length, in room units, for the speed someone is moving at. Everything else follows from it.
 const stepOf = A => { const v = Math.max(.08, A.speed || .2) * 10; return v / (A.skate ? 1.5 + v * .06 : 3.5 + v * .24); }, stride = A => Math.PI / stepOf(A);
 
+const slack = (r, m) => { const k = m - .05; return r < k ? r : k + (m - k) * (1 - Math.exp(-(r - k) / (m - k))); }; // a knee straightens softly; it never locks
 Actor.prototype.legStep = function (dt, t) {
   const G = this.legs[0], T = -G.shin.position.y, Q = -G.foot.position.y, L = T + Q, W = this.W_ || 0, k = this.k || 1;
   this.duck = towards(this.duck || 0, this.duckTo || 0, dt, 85);
-  const S = this.S_ = towards(this.S_ || stepOf(this), stepOf(this), dt, 60) / k, E = Math.min(L * 1.02, S * 1.16), duty = E / (2 * S), fl = Math.max(0, .5 - duty) * 2, C = this.gait / 6.28318, foot = [];
+  const S = this.S_ = towards(this.S_ || stepOf(this), stepOf(this), dt, 60) / k, E = Math.min(L * .86, S * 1.16), duty = E / (2 * S), fl = Math.max(0, .5 - duty) * 2, C = this.gait / 6.28318, foot = [];
   let need = 0; const shuffle = clamp(Math.abs(this.rv) * 6 - .25, 0, 1) * (1 - W);
   for (let i = 0; i < 2; i++) {
     const p = (((C + i / 2) % 1) + 1) % 1; let z, y = 0, a = 0, out = 0;
     if (this.skate) { // one leg carries, the other pushes out and swings back under
       if (p < .5) z = lerp(.16, -.06, p * 2) * L; else if (p < .82) { const u = ease((p - .5) / .32); z = lerp(-.06, -.62, u) * L; out = u * .5; a = u * 16; y = u * .03 * L; } else { const u = ease((p - .82) / .18); z = lerp(-.62, .16, u) * L; out = .5 * (1 - u); y = Math.sin(u * Math.PI) * .24 * L; a = 16 * (1 - u); }
     } else if (p < duty) { const u = p / duty; z = E / 2 - E * u; a = u < .16 ? -14 * (1 - u / .16) : u > .62 ? 34 * ease((u - .62) / .38) : 0; y = Math.max(0, a) / 34 * .075 * L; if (p < duty) need = Math.max(need, L - Math.sqrt(Math.max(.2, L * L - z * z)) - y * .8); }
-    else { const u = (p - duty) / (1 - duty), m = -E / duty * (1 - duty) * .55, u2 = u * u, u3 = u2 * u; z = (2 * u3 - 3 * u2 + 1) * -E / 2 + (u3 - 2 * u2 + u) * m + (-2 * u3 + 3 * u2) * E / 2 + (u3 - u2) * m; y = Math.sin(Math.PI * u ** .8) * (.13 + fl * .5) * L + .075 * L * (1 - u); a = lerp(40, -14, ease(Math.min(1, u * 1.25))); }
-    foot.push([z, y, a, out]);
+    else { const u = (p - duty) / (1 - duty), m = -E / duty * (1 - duty) * .55, u2 = u * u, u3 = u2 * u; z = (2 * u3 - 3 * u2 + 1) * -E / 2 + (u3 - 2 * u2 + u) * m + (-2 * u3 + 3 * u2) * E / 2 + (u3 - u2) * m; y = Math.sin(Math.PI * u ** .8) * (.13 + fl * .5) * (this.fit?.long ? .3 : 1) * L + .075 * L * (1 - u); a = lerp(40, -14, ease(Math.min(1, u * 1.25))); }
+    foot.push([z, y, a * (this.fit?.long ? .5 : 1), out]);
   }
   const beat = Math.cos(2 * (this.gait - duty * Math.PI)); // lowest as a foot takes the weight, highest between steps
-  const want = W * (this.skate ? -.13 * L + .02 * L * beat : -need - .02 * L + fl * L * .2 * (1 - beat) / 2 - fl * .05 * L) - this.duck * .44 * L - .008 * L; this.hipY = towards(this.hipY || 0, want, dt, 26);
+  const want = W * (this.skate ? -.13 * L + .02 * L * beat : -need - .02 * L + fl * L * .2 * (1 - beat) / 2 - fl * .05 * L) - this.duck * .44 * L - .008 * L; this.hipQ = towards(this.hipQ || 0, want, dt, 26); { let top = 9; for (const [z, y] of foot) top = Math.min(top, Math.sqrt(Math.max(.2, .95 * L * L - z * z)) - L + y); const o = (this.hipQ - top) / (.03 * L); this.hipY = this.skate ? this.hipQ : lerp(this.hipQ, this.hipQ - .03 * L * (o > 20 ? o : Math.log(1 + Math.exp(o))), W); } // the hips never ride higher than the planted leg can reach, so feet stay where they are put
   const sway = (this.skate ? .1 : .035) * Math.sin(this.gait) * W * (this.style || 1); this.body.position.set(sway, this.hipY, 0);
   const lk = this.leanK || 0, idle = this.stance ? 1 - W : 0, hipX = lk * .05 * idle * (1 - this.duck); this.body.position.x += hipX; this.bod.rotation.z += lk * .045 * idle;
   if (this.skate) { this.body.rotation.z += -Math.sin(this.gait) * .07 * W; this.bod.rotation.x += .17 * W; }
   this.bod.rotation.x += this.duck * .42; if (fl) this.bod.rotation.x += fl * .1 * W;
+  { const q = this.low || 0; if (q > .002) { this.hipY -= q * (Q + .07 - (this.fit?.legR || .06)); this.body.position.y = this.hipY; } } this.hipDrop = 0;
   for (const [i, l] of this.legs.entries()) {
-    const [fz, fy, fa, out] = foot[i], S_ = i ? -1 : 1, free = Math.max(0, S_ * lk) * idle, z = fz * W + free * .07 * L + this.duck * (i ? .1 : -.12) * L, y = fy * W + shuffle * Math.max(0, Math.sin(t * .021 + i * Math.PI)) * .13 * L, h = Math.max(.12 * L, L + this.hipY - y), d = clamp(Math.hypot(z, h), .3 * L, L * .9995);
+    const [fz, fy, fa, out] = foot[i], S_ = i ? -1 : 1, free = Math.max(0, S_ * lk) * idle, z = fz * W + free * .07 * L + this.duck * (i ? .1 : -.12) * L, y = fy * W + shuffle * Math.max(0, Math.sin(t * .0145 + i * Math.PI)) ** 2 * .1 * L, h = Math.max(.12 * L, L + this.hipY - y), rr = clamp(Math.hypot(z, h) / L, .3, 2), d = L * lerp(Math.min(rr, .9995), slack(rr, .991), Math.min(1, W * 1.5));
     const knee = Math.PI - Math.acos(clamp((T * T + Q * Q - d * d) / (2 * T * Q), -1, 1)), hip = Math.atan2(z, h) + Math.acos(clamp((T * T + d * d - Q * Q) / (2 * T * d), -1, 1));
     l.leg.rotation.x = -hip; l.shin.rotation.x = knee; l.foot.rotation.x = hip - knee + (fa * W) * D + (this.tap && !i ? Math.max(0, Math.sin(t * .012)) * -.35 : 0);
-    l.leg.rotation.z = S_ * (.035 * idle + out * W * .8 + this.duck * .2) - (out ? 0 : (sway + hipX) / L);
+    if (this.low > .002) { const q = this.low; l.leg.rotation.x = lerp(l.leg.rotation.x, -.06 - (i ? .1 : 0), q); l.shin.rotation.x = lerp(l.shin.rotation.x, 1.6 + (i ? .1 : 0), q); l.foot.rotation.x = lerp(l.foot.rotation.x, 1.15, q); } // down on both knees, shins along the floor
+    l.leg.rotation.z = S_ * (.035 * idle + out * W * .8 + this.duck * .2) - (out ? 0 : (sway + hipX) / L) - (this.fit?.long ? S_ * .075 * W : 0);
   }
 };
 // ---------- hands
@@ -41,16 +44,24 @@ Actor.prototype.armStep = function (dt) {
     this.bod.updateWorldMatrix(true, false); const v = this.bod.worldToLocal(g.p.clone()).sub(a.arm.position), v0 = v.length(), d = clamp(v0, Math.abs(u - f) + .06, (u + f) * .985), k = Math.PI - Math.acos(clamp((u * u + f * f - d * d) / (2 * u * f), -1, 1));
     DOWN.set(0, -u - f * Math.cos(k), f * Math.sin(k)).normalize(); AIMQ.setFromUnitVectors(DOWN, v.normalize()); if (g.sw) AIMQ.premultiply(upQ.setFromAxisAngle(v, (i ? -1 : 1) * g.sw)); if (this.give) { const st = 1 + (clamp(v0 / ((u + f) * .985), 1, this.give) - 1) * g.w; a.arm.scale.y = st; a.hand.scale.y = 1 / st; } a.arm.quaternion.slerp(AIMQ, g.w); a.fore.rotation.x = lerp(a.fore.rotation.x, -k, g.w); a.fore.rotation.z *= 1 - g.w; a.hand.rotation.x = lerp(a.hand.rotation.x, -.25, g.w); }
 };
-// The last word on both arms. Hands on the hips really rest on the hips, whatever shape the person is, and no hand, wrist or finger ever sinks into a tummy.
-const ea = new THREE.Vector3(), pa = new THREE.Vector3(), fa_ = new THREE.Vector3(), ta = new THREE.Vector3(), na = new THREE.Vector3(), qa = upQ.clone(), qb = upQ.clone(), qc = upQ.clone();
+// The last word on both arms. Hands on the hips really rest on the hips, whatever shape the person is, and hands go round a tummy, a head, a bun or a hat, never through it.
+// It is worked out as a small extra turn of each joint, and that turn is itself eased in and out, so an arm can never snap from one side of somebody to the other.
+const ea = new THREE.Vector3(), pa = new THREE.Vector3(), fa_ = new THREE.Vector3(), ta = new THREE.Vector3(), na = new THREE.Vector3(), da = new THREE.Vector3(), qa = upQ.clone(), qb = upQ.clone(), qc = upQ.clone(), NOQ = new Quat();
+const LUMPS = { poppy: f => [1, -1].map(s => [s * f.w * 1.36, f.cy + f.h * .42, 0, .2, .2, .2]), zac: f => [[0, f.cy + f.h * .62, 0, f.w * 1.2, f.h * .75, f.d * 1.2]], keeper: f => [[0, f.cy + f.h * .6, 0, f.w * 1.05, f.h * .6, f.d * 1.05]], nia: f => [[0, f.cy + f.h * 1.1, -.02, .17, .17, .17]] };
+Actor.prototype.solid = function () { // the head and whatever is on it, as a few smooth eggs
+  const f = this.fit; if (!f) return this.eggs = []; return this.eggs = [[0, f.cy, 0, f.w, f.h, f.d], ...(LUMPS[this.who]?.(f) || [])]; };
 Actor.prototype.clearArms = function (dt) {
-  if (!this.round || this.asleep) return; const on = this.poseName === "hips" && !(this.W_ > .3); this.hipK = towards(this.hipK || 0, on ? 1 : 0, dt, 110);
-  for (const [i, a] of this.arms.entries()) { const S0 = a.arm.position, s = Math.sign(S0.x) || 1, [u, f] = palm(a), g = this.grabs?.[i]?.w || 0; ea.set(0, -u, 0).applyQuaternion(a.arm.quaternion); qa.copy(a.arm.quaternion).multiply(a.fore.quaternion); fa_.set(0, -f, 0).applyQuaternion(qa); pa.copy(ea).add(fa_); ta.copy(pa).add(S0);
-    const hk = this.hipK * (1 - g); let moved = 0; if (hk > .002) { const y = Math.max(this.hipAt ?? .12, S0.y - (u + f) * .8); na.set(s * (this.round(s, y, 0) + .035), y, .035); if (hk < .999) { na.x = lerp(ta.x, na.x, hk); na.y = lerp(ta.y, na.y, hk); na.z = lerp(ta.z, na.z, hk) ; } ta.copy(na); na.set(s * .82, -.25, -.5).multiplyScalar(u); ea.lerp(na, hk); moved = 1; }
-    const push = (x, y, z, r) => { const w = Math.hypot(x, z) || .001, o = this.round(x, y, z); return o ? Math.max(0, o + r - w) : 0; }, dir = fa_.normalize();
-    for (let k = 0; k < 2; k++) { let d = push(ta.x, ta.y, ta.z, .045); const tx = ta.x + dir.x * .1, ty = ta.y + dir.y * .1, tz = ta.z + dir.z * .1; if (hk < .5) d = Math.max(d, push(tx, ty, tz, .02)); d = Math.max(d, push(ta.x - dir.x * .13, ta.y - dir.y * .13, ta.z - dir.z * .13, .05)); if (d < .001) break; const w = Math.hypot(ta.x, ta.z) || 1; ta.x += ta.x / w * d; ta.z += ta.z / w * d; moved = 1; }
-    if (!moved) continue; ta.sub(S0); const L = clamp(ta.length(), Math.abs(u - f) + .05, (u + f) * .995); ta.normalize(); const c = clamp((u * u + L * L - f * f) / (2 * u * L), -1, 1); na.copy(ea).addScaledVector(ta, -ea.dot(ta)); if (na.lengthSq() < 1e-6) na.set(s, 0, -.6).addScaledVector(ta, -(s * ta.x - .6 * ta.z)); na.normalize().multiplyScalar(u * Math.sqrt(1 - c * c)).addScaledVector(ta, u * c); ta.multiplyScalar(L).sub(na).normalize(); // the elbow keeps its side, and the hand reaches its place
-    ea.set(0, -1, 0).applyQuaternion(a.arm.quaternion); qb.setFromUnitVectors(ea, na.normalize()); pa.set(0, -1, 0).applyQuaternion(qa); qc.setFromUnitVectors(pa, ta); qa.premultiply(qc); a.arm.quaternion.premultiply(qb); a.fore.quaternion.copy(a.arm.quaternion).invert().multiply(qa); }
+  if (!this.round || this.asleep) return; const on = this.poseName === "hips" && !(this.W_ > .3); this.hipK = towards(this.hipK || 0, on ? 1 : 0, dt, 110); const E = this.eggs || this.solid(), H = this.head, ease1 = 1 - Math.exp(-dt / 42);
+  for (const [i, a] of this.arms.entries()) { const S0 = a.arm.position, s = Math.sign(S0.x) || 1, [u, f] = palm(a), g = this.grabs?.[i]?.w || 0; ea.set(0, -u, 0).applyQuaternion(a.arm.quaternion); qa.copy(a.arm.quaternion).multiply(a.fore.quaternion); fa_.set(0, -f, 0).applyQuaternion(qa); ta.copy(ea).add(fa_).add(S0); const dir = fa_.normalize();
+    const hk = this.hipK * (1 - g); let moved = 0; if (hk > .002) { const y = Math.max(this.hipAt ?? .12, S0.y - (u + f) * .8); na.set(s * (this.round(s, y, 0) + .035), y, .035); ta.lerp(na, hk); na.set(s * .82, -.25, -.5).multiplyScalar(u); ea.lerp(na, hk); moved = 1; }
+    for (let k = 0; k < 6; k++) { da.set(0, 0, 0); // how far each part of the hand is inside the clothes, or inside the head
+      for (const [q, r] of [[0, .045], [hk < .5 ? .1 : 0, .02], [-.13, .05]]) { const x = ta.x + dir.x * q, y = ta.y + dir.y * q, z = ta.z + dir.z * q, o = this.round(x, y, z); if (o) { const fx = x, fz = z + (hk > .5 ? 0 : .1), w = Math.hypot(fx, fz) || 1, d = Math.max(0, o + r - Math.hypot(x, z)); if (d * d > da.lengthSq()) da.set(fx / w * d, 0, fz / w * d); }
+        if (H && g < .5 && q >= 0) for (const e of E) { const m = H.scale, rx = e[3] * m.x + r, ry = e[4] * m.y + r, rz = e[5] * m.z + r, ux = (x - e[0] * m.x) / rx, uy = (y - H.position.y - e[1] * m.y) / ry, uz = (z - e[2] * m.z) / rz + .12, n = Math.hypot(ux, uy, uz); if (n < 1) { const d = (1 - n) * (1 - g * 2) / (n || 1), X = ux * rx * d, Y = uy * ry * d, Z = uz * rz * d; if (X * X + Y * Y + Z * Z > da.lengthSq()) da.set(X, Y, Z); } } }
+      if (da.lengthSq() < 1e-6) break; ta.add(da); moved = 1; const far = na.copy(ta).sub(S0).length(), R = (u + f) * .97; if (far > R) { ta.sub(S0).multiplyScalar(R / far); ta.y += (far - R) * 1.4; ta.add(S0); } }
+    const c1 = a.c1 ||= new Quat(), c2 = a.c2 ||= new Quat(), k1 = a.k1 ||= new Quat(), k2 = a.k2 ||= new Quat(); qb.copy(NOQ); qc.copy(NOQ);
+    if (moved) { ta.sub(S0); const L = clamp(ta.length(), Math.abs(u - f) + .05, (u + f) * .995); ta.normalize(); const c = clamp((u * u + L * L - f * f) / (2 * u * L), -1, 1); na.copy(ea).addScaledVector(ta, -ea.dot(ta)); if (na.lengthSq() < 1e-6) na.set(s, 0, -.6).addScaledVector(ta, -(s * ta.x - .6 * ta.z)); na.normalize().multiplyScalar(u * Math.sqrt(1 - c * c)).addScaledVector(ta, u * c); ta.multiplyScalar(L).sub(na).normalize(); // the elbow keeps its side, and the hand reaches its place
+      ea.set(0, -1, 0).applyQuaternion(a.arm.quaternion); qb.setFromUnitVectors(ea, na.normalize()); pa.set(0, -1, 0).applyQuaternion(qa); qc.setFromUnitVectors(pa, ta); }
+    c1.slerp(qb, ease1); k1.slerp(c1, ease1); c2.slerp(qc, ease1); k2.slerp(c2, ease1); if (Math.abs(k1.w) > .99999 && Math.abs(k2.w) > .99999) continue; qa.premultiply(k2); a.arm.quaternion.premultiply(k1); a.fore.quaternion.copy(a.arm.quaternion).invert().multiply(qa); }
 };
 const HELD = .5; function holdItem(A, i, k = HELD) { if (!A?.grip) return; if (A.card) { A.grip.remove(A.card); free(A.card); A.card = null; } if (i) { A.card = grp(null, itemModel(i)); A.card.scale.setScalar(k / A.k); A.grip.add(A.card); } }
 // A point in front of someone, measured from the way they face: sideways, height, forward
