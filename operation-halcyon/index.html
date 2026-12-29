@@ -3380,7 +3380,7 @@ if (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window) setupTo
 //  3D first-person weapons: Quaternius "Ultimate Gun Pack" models (CC0) held in modelled hands
 // =====================================================================
 const GUNCOL = { Black: [0x161719, .2, .5], Metal: [0x34363a, .85, .5], LightMetal: [0x55595e, .9, .46], DarkMetal: [0x222325, .8, .4], Grey: [0x2e3134, .6, .48], Wood: [0x262624, 0, .72], DarkWood: [0x1e1e1d, 0, .75] };
-const GUNCOL_OVR = { krait: { LightMetal: [0x8a8f95, .85, .42], Metal: [0x50545a, .85, .4], Black: [0x1a1b1d, .1, .62] }, rattler: { Black: [0x26282b, .1, .66], Grey: [0x3a3d41, .3, .58], Metal: [0x2c2e31, .85, .42], DarkMetal: [0x1c1d1f, .8, .36] } };
+const GUNCOL_OVR = { krait: { LightMetal: [0x32353a, .6, .45], Metal: [0x24262a, .65, .45], Black: [0x1a1b1d, .1, .62] }, rattler: { Black: [0x26282b, .1, .66], Grey: [0x3a3d41, .3, .58], Metal: [0x2c2e31, .85, .42], DarkMetal: [0x1c1d1f, .8, .36] } };
 const FP_SKIN = 0x8d6352, FP_GLOVE = 0x2f2c28, FP_KNUCKLE = 0x1d1c1a, FP_CUFF = 0x26241f;
 const fpCamo = () => { const t = camoTex('camo_player', MILP.player.cols); return HQ ? addDetail(new THREE.MeshStandardMaterial({ map: t, roughness: .95, metalness: 0, side: THREE.DoubleSide }), 'fabric') : new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }); };
 const fp3dOn = () => !!(ART.guns && save.opts.fpStyle !== 'art');
@@ -3824,11 +3824,13 @@ function updateVM3(dt) {
   if (p.reload > 0 && p.reloadDur) {
     const t = 1 - p.reload / p.reloadDur, ease = k => k * k * (3 - 2 * k), seg = (a, b) => clamp((t - a) / (b - a), 0, 1);
     const tilt = ease(seg(0, .18)) * (1 - ease(seg(.82, 1)));
-    rz -= tilt * .5; rx += tilt * .12; y += tilt * (ud.rbPistol || !GRIPS[ud.id] ? .0 : .045); x -= tilt * .03;   // long guns come up and roll so the magazine well is in view
+    const hg = ud.id === 'pk9' || ud.id === 'krait';   // handguns come up and tip back so the butt of the grip shows; long guns roll the magazine well into view
+    if (hg) { rz -= tilt * .35; rx += tilt * .42; y += tilt * .06; x -= tilt * .045; z += tilt * .03; }
+    else { rz -= tilt * .5; rx += tilt * .12; y += tilt * (ud.rbPistol || !GRIPS[ud.id] ? .0 : .045); x -= tilt * .03; }
     if (mag) {
       const drop = seg(.16, .34), back = seg(.42, .66), seat = seg(.66, .74);
-      if (t > .16 && t < .42) { mag.position.y -= drop * drop * .5; if (drop >= 1) mag.visible = false; }
-      else if (t >= .42) { mag.position.y -= (1 - ease(back)) * .32 + (1 - seat) * .03; }
+      if (t > .16 && t < .42) { mag.position.y -= drop * drop * (hg ? .35 : .5); if (hg) mag.rotation.x += drop * .5; if (drop >= 1) mag.visible = false; }
+      else if (t >= .42) { mag.position.y -= (1 - ease(back)) * (hg ? .13 : .32) + (1 - seat) * .03; }
       if (lh && ud.lhHome) { const down = ease(seg(.14, .3)) * (1 - ease(seg(.44, .66))); lh.position.y -= down * .3; lh.position.z += down * .06; if (t > .42 && t < .74) { lh.position.x = lerp(lh.position.x, mag.position.x - .03, .7); lh.position.y = Math.min(lh.position.y, mag.position.y - .02); } }
     }
     const cyc = seg(.8, .92); const pull = Math.sin(cyc * Math.PI);
