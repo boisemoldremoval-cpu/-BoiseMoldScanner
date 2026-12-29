@@ -1,0 +1,12 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright');const path=require('path'),fs=require('fs');
+(async()=>{const dir=process.argv[2],gfx=process.argv[3]||'enhanced';const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const ctx=await b.newContext({viewport:{width:960,height:540},serviceWorkers:'block'});const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const bytes={};let tot=0;
+const T=path.join(__dirname,'package');await page.route('**/*',r=>{const U=r.request().url();const ex=U.indexOf('/examples/js/');if(ex>=0||U.includes('three.min.js')){const f=ex>=0?path.join(T,U.slice(ex)):path.join(T,'build/three.min.js');const body=fs.readFileSync(f);bytes['cdn'+(ex>=0?U.slice(ex):'/three.min.js')]=body.length;tot+=body.length;return r.fulfill({body,contentType:'application/javascript'});}if(!U.startsWith('http://game/'))return r.abort();const u=new URL(U);let p=decodeURIComponent(u.pathname);if(p==='/')p='/index.html';const f=path.join(dir,p);if(!fs.existsSync(f))return r.fulfill({status:404,body:''});const body=fs.readFileSync(f);bytes[p]=body.length;tot+=body.length;
+ const ct=p.endsWith('.html')?'text/html':p.endsWith('.json')||p.endsWith('.gltf')?'application/json':p.endsWith('.webp')?'image/webp':p.endsWith('.mp3')?'audio/mpeg':'application/octet-stream';r.fulfill({body,contentType:ct});});
+await page.addInitScript(g=>{try{localStorage.setItem('op-halcyon-v1',JSON.stringify({opts:{gfx:g}}));}catch(e){}},gfx);
+const cdp=await ctx.newCDPSession(page);await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:60,downloadThroughput:9e6/8,uploadThroughput:2e6/8});
+const t0=Date.now();await page.goto('http://game/',{waitUntil:'domcontentloaded'});const tDom=Date.now()-t0;
+let tMenu=null,tArt=null;for(let i=0;i<900;i++){const s=await page.evaluate(()=>({menu:!!document.querySelector('#menu')&&!document.querySelector('#menu').hidden,art:!!(window.__halcyon&&__halcyon.ART&&__halcyon.ART.ready)})).catch(()=>({}));if(s.menu&&tMenu==null)tMenu=Date.now()-t0;if(s.art){tArt=Date.now()-t0;break;}await page.waitForTimeout(200);}
+const big=Object.entries(bytes).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>k+' '+(v/1e6).toFixed(2));
+console.log(JSON.stringify({gfx,tDom,tMenu,tArtReady:tArt,MB:+(tot/1e6).toFixed(1),files:Object.keys(bytes).length,big}));console.log('errors',JSON.stringify(errs));await b.close();})();

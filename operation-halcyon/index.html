@@ -998,20 +998,41 @@ function flattenModel(root) {   // bake node transforms and merge parts that sha
   return out;
 }
 const PROP_MODELS = ['milcrate', 'generator', 'powerbox', 'jerrycan', 'desk', 'pcrate', 'cardboard', 'toolchest', 'barrier', 'fluor', 'shelves', 'shelves2', 'utilbox', 'wcrate', 'ammobox'];   // Poly Haven (CC0), simplified
+// Retro never uses normal/roughness maps, HDR lighting or the MakeHuman bodies, so those (about a fifth of the download) only load once Enhanced is in use
+try { performance.setResourceTimingBufferSize(2000); } catch (e) {}   // the browser keeps 250 entries by default; the offline hand-off reads this list
+const HQ_ONLY = n => /_(n|r|orm|ao)$/.test(n) || /^human_/.test(n);
+const wantHQ = () => save.opts.gfx === 'enhanced';
+const artImgP = n => new Promise(res => { const im = new Image(); im.onload = () => { ART.img[n] = im; res(); }; im.onerror = () => res(); im.src = (window.__ART && __ART[n]) || ('assets/' + n + '.webp'); });
+function loadArtHQ() {
+  if (ART.hqLoading) return ART.hqLoading;
+  ART.hqLoading = Promise.all(ASSET_LIST.filter(n => HQ_ONLY(n) && !ART.img[n]).map(artImgP).concat(['dam', 'lab', 'bunker'].map(t => new Promise(res => {   // Poly Haven HDRI lighting per mission (Enhanced reflections)
+    if (!THREE.RGBELoader || ART.env[t]) return res();
+    const url = (window.__ART && __ART['env_' + t]) || ('assets/env_' + t + '.hdr');
+    try { new THREE.RGBELoader().setDataType(THREE.UnsignedByteType).load(url, tx => { ART.env[t] = tx; res(); }, undefined, () => res()); } catch (e) { res(); }
+  }))).concat([new Promise(res => {   // realistic soldiers (MakeHuman CC0 body)
+    if (ART.human) return res();
+    const url = (window.__ART && __ART.model_human) || 'assets/model_human.json';
+    fetch(url).then(r => r.json()).then(j => { ART.human = j; res(); }, () => res());
+  })])).then(() => { ART.hqLoaded = true; setTimeout(cacheForOffline, 500); Object.keys(ART.tex).forEach(k => { if (ART.tex[k] == null) delete ART.tex[k]; }); });
+  return ART.hqLoading;
+}
+const artReady = () => ART.ready && (!wantHQ() || ART.hqLoaded);
+function cacheForOffline() {   // hand the offline cache the files this visit actually loaded (assets aren't downloaded twice on a first visit)
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  const urls = [...new Set(performance.getEntriesByType('resource').map(e => e.name.split('#')[0]).filter(u => /\/assets\/|three/.test(u)))];
+  navigator.serviceWorker.ready.then(r => r.active && r.active.postMessage({ type: 'cache', urls })).catch(() => {});
+}
+function ensureArt() { return loadArt().then(() => wantHQ() ? loadArtHQ() : null); }
 function loadArt() {
   if (ART.loading) return ART.loading;
-  ART.loading = Promise.all(ASSET_LIST.map(n => new Promise(res => {
-    const im = new Image(); im.onload = () => { ART.img[n] = im; res(); }; im.onerror = () => res(); im.src = 'assets/' + n + '.webp';
-  })).concat(['dam', 'lab', 'bunker'].map(t => new Promise(res => {   // Poly Haven HDRI lighting per mission (Enhanced reflections)
+  const hq = wantHQ();
+  ART.loading = Promise.all(ASSET_LIST.filter(n => hq || !HQ_ONLY(n)).map(artImgP).concat(hq ? [loadArtHQ()] : []).concat([].map(t => new Promise(res => {
     if (!THREE.RGBELoader) return res();
     const url = (window.__ART && __ART['env_' + t]) || ('assets/env_' + t + '.hdr');
     try { new THREE.RGBELoader().setDataType(THREE.UnsignedByteType).load(url, tx => { ART.env[t] = tx; res(); }, undefined, () => res()); } catch (e) { res(); }
   }))).concat([new Promise(res => {   // first-person gun models (Quaternius Ultimate Gun Pack, CC0)
     const url = (window.__ART && __ART.model_guns) || 'assets/model_guns.json';
     fetch(url).then(r => r.json()).then(j => { ART.guns = j; res(); }, () => res());
-  }), new Promise(res => {   // realistic soldiers (MakeHuman CC0 body)
-    const url = (window.__ART && __ART.model_human) || 'assets/model_human.json';
-    fetch(url).then(r => r.json()).then(j => { ART.human = j; res(); }, () => res());
   }), new Promise(res => {   // scanned-quality soldiers (Microsoft Rocketbox, MIT)
     const url = (window.__ART && __ART.model_soldiers) || 'assets/model_soldiers.json';
     fetch(url).then(r => r.json()).then(j => { ART.soldiers = j; res(); }, () => res());
@@ -4986,10 +5007,10 @@ function introCamera() {
 // =====================================================================
 function startMission(mi, diff) {
   AU.init();
-  if (artOn() && !ART.ready) {
+  if (artOn() && !artReady()) {
     menuRefresh = null; $('#watch').hidden = true;
     showMenu(`<div class="eyebrow">Stand by</div><h2>Developing field photographs</h2><p>Loading the mission artwork.</p><p class="ltip"><b>Field note:</b> ${esc(pick(DEATH_TIPS))}</p><div class="lbar"><i></i></div>`, 'Loading');
-    loadArt().then(() => startMission(mi, diff)); return;
+    ensureArt().then(() => startMission(mi, diff)); return;
   }
   prepMission(mi, diff);
   $('#menu').hidden = true; $('#watch').hidden = true; $('#alarm').hidden = true; $('#sub').hidden = true; $('#msgs').innerHTML = ''; G.menuBg = false; fadeFrom(.9);
@@ -5019,7 +5040,7 @@ function prepMission(mi, diff) {   // builds a mission's world and player; used 
 // ---------- live menu backdrop: the mission's world behind the dossier, seen through slow camera moves ----------
 function menuBackdrop() {
   if (G.state !== 'menu' || !artOn() || save.opts.menuBg === false) return;
-  if (!ART.ready) { loadArt().then(() => menuBackdrop()); return; }
+  if (!artReady()) { ensureArt().then(() => menuBackdrop()); return; }
   if (!(G.grid.length && G.mission)) {
     const mi = clamp(Math.min(save.unlocked, MISSIONS.length) - 1, 0, MISSIONS.length - 1);
     try { prepMission(mi, 0); } catch (e) { console.warn('backdrop', e); return; }
@@ -5367,8 +5388,8 @@ titleScreen();
 requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { get scene() { return scene; }, playerFire, VML, givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); setTimeout(cacheForOffline, 500); });
+window.__halcyon = { get save() { return save; }, ART, get scene() { return scene; }, playerFire, VML, givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 

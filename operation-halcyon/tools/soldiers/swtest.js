@@ -1,0 +1,12 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright');const path=require('path'),fs=require('fs');
+(async()=>{const T=path.join(__dirname,'package');const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const ctx=await b.newContext({viewport:{width:800,height:450}});const errs=[];
+await ctx.route(/cdn\.jsdelivr|cdnjs/,r=>{const U=r.request().url();const ex=U.indexOf('/examples/js/');const f=ex>=0?path.join(T,U.slice(ex)):path.join(T,'build/three.min.js');r.fulfill({body:fs.readFileSync(f),contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}});});
+const page=await ctx.newPage();page.on('pageerror',e=>errs.push(e.message));
+await page.addInitScript(g=>{if(!localStorage.getItem('op-halcyon-v1'))localStorage.setItem('op-halcyon-v1',JSON.stringify({opts:{gfx:g}}));},process.argv[2]||'retro');
+await page.goto('http://localhost:8765/');await page.waitForTimeout(20000);
+const a=await page.evaluate(async()=>{const k=await caches.keys();let n=0;for(const c of k){n+=(await (await caches.open(c)).keys()).length;}return {sw:!!navigator.serviceWorker.controller,caches:k,entries:n,img:Object.keys(__halcyon.ART.img).length};});
+await ctx.setOffline(true);await page.reload();await page.waitForTimeout(15000);
+const c=await page.evaluate(()=>({img:Object.keys(__halcyon.ART.img).length,ready:__halcyon.ART.ready,sw:!!navigator.serviceWorker.controller}));
+await page.evaluate(()=>{__halcyon.startMission(0,0);});await page.waitForTimeout(6000);const st=await page.evaluate(()=>__halcyon.G.state);
+console.log(JSON.stringify({online:a,offline:c,missionState:st}));console.log('errors',JSON.stringify(errs));await b.close();})();
