@@ -638,6 +638,7 @@ const GGUN = {
   ks7: { rate: .12, burst: 3, pause: .95, dmg: .85, sound: 'rifle', drop: ['ks7', 'rifle', 15] },
   krait: { rate: .85, burst: 1, dmg: 2.2, sound: 'magnum', drop: ['krait', 'magnum', 6] },
 };
+const GUARD_MAG = { pistol: 8, rattler: 30, ks7: 30, krait: 6 };
 const DIFFS = [
   { name: 'Agent', desc: 'Guards are slow on the trigger and miss often. Fewer objectives.', dmg: .045, acc: .3, react: .8, fireMul: 1.45, hp: 1 },
   { name: 'Special Agent', desc: 'Sharper guards and extra objectives. Less room for error.', dmg: .075, acc: .42, react: .55, fireMul: 1.1, hp: 1.25 },
@@ -2613,7 +2614,7 @@ function hitActor(a, zone, dmg, dir, point, src) {
     a.flinch = low ? .62 : .38; a.flinchLow = !!low;
     { const rx = Math.cos(a.heading), rz = -Math.sin(a.heading); a.flinchSide = point ? (((point.x - a.pos.x) * rx + (point.z - a.pos.z) * rz) > 0 ? 1 : -1) : (Math.random() < .5 ? -1 : 1); }
     if (low) { a.limpT = 6; a.limpSide = a.flinchSide; }
-    sfx('hurt', a.pos);
+    if (!voiceFx('pain', a)) sfx('hurt', a.pos);
     if (a.hostile) { alertActor(a, G.player.pos); a.aimT = Math.min(a.aimT, .1); if (a.cover && a.cover.phase === 'peek') { a.cover.phase = 'hide'; a.cover.t = 0; a.cover.hold = rand(1, 2); } else if (!a.cover) a.coverCD = Math.min(a.coverCD || 0, .1); }
     else civilianScare(a);
     if (a.kind === 'boss' && !a.taunted && a.hp < 7 * DIFFS[G.diff].hp) { a.taunted = true; say('Varga', 'You are too late, Rook. HALCYON flies at dawn!'); }
@@ -2633,7 +2634,7 @@ function killActor(a, zone, dir, src) {
   a.blastV = new V3(dir.x, 0, dir.z).normalize().multiplyScalar(zone === 'blast' ? 5 : 0);
   a.deathSpin = (Math.random() < .5 ? -1 : 1) * rand(3, 6);
   try { a.rag = ragInit(a, dir, zone); } catch (e) { a.rag = null; }
-  sfx(a.kind === 'scientist' ? 'scream' : 'die', a.pos);
+  if (a.kind === 'scientist' || !voiceFx('die', a)) sfx(a.kind === 'scientist' ? 'scream' : 'die', a.pos);
   if (zone === 'head' && a.hat && !a.hatOff) knockHat(a, dir);
   if (src === 'player' && a.hostile) { G.stats.kills++; G.player.killT = .45; sfx(zone === 'head' ? 'killHead' : 'kill'); }
   if (a.kind === 'scientist') { G.flags.civKilled++; if (src === 'player') G.stats.civ++; }
@@ -2756,7 +2757,7 @@ function updateCover(a, dt, D, dist) {
   const c = a.cover, p = G.player; c.t += dt; a.lastKnown.set(p.pos.x, 0, p.pos.z);
   const face = () => turnTo(a, Math.atan2(p.pos.x - a.pos.x, p.pos.z - a.pos.z), dt, 6);
   if (dist < 3.5 || c.t > 40) { dropCover(a, 3); return 0; }   // the player is on top of them: fight it out
-  c.unseen = a.sees ? 0 : (c.unseen || 0) + dt; if (c.unseen > 7 && c.phase !== 'move') { dropCover(a, 8); return 0; }   // lost them: go hunting
+  c.unseen = a.sees ? 0 : (c.unseen || 0) + dt; if (c.unseen > 7 && c.phase !== 'move') { dropCover(a, 8); bark('lost', a); return 0; }   // lost them: go hunting
   if (c.phase === 'move') {
     a.pose = 'run'; a.crouching = false;
     const d = Math.hypot(c.pt.x - a.pos.x, c.pt.z - a.pos.z);
@@ -2788,7 +2789,7 @@ function guardGrenade(a, dt, dist) {
   const p = G.player;
   if (a.throwT > 0) {   // overhand throw: wind up, release a third of the way in, follow through
     a.throwT -= dt; a.pose = 'idle'; turnTo(a, Math.atan2(a.nadeT.x - a.pos.x, a.nadeT.z - a.pos.z), dt, 8);
-    if (!a.nadeOut && a.throwT < .42) { a.nadeOut = true;
+    if (!a.nadeOut && a.throwT < .42) { a.nadeOut = true; bark('nadeOut', a);
       const tx = a.nadeT.x, tz = a.nadeT.z, d = Math.max(2, Math.hypot(tx - a.pos.x, tz - a.pos.z)), g = 18;
       let th = .87; if (!G.theme.outdoor) th = clamp(Math.atan(4 * Math.max(.4, G.H - 2.1) / d), .26, .87);   // flatter under a ceiling
       const v = Math.sqrt(d * g / Math.sin(2 * th)) * .86, hx = (tx - a.pos.x) / d, hz = (tz - a.pos.z) / d;
@@ -2832,7 +2833,7 @@ function updateHostile(a, dt) {
   if (a.cover) { if (a.sees) a.lostT = 0; return updateCover(a, dt, D, dist); }
   a.coverCD = (a.coverCD ?? rand(.3, 1.5)) - dt; a.crouching = false;
   if (a.useCover == null) a.useCover = a.kind === 'boss' || Math.random() < .75;   // most take cover, some always push
-  if (a.useCover && a.coverCD <= 0 && dist > 5 && (a.sees || a.lostT < 3)) { a.coverCD = .7; const cv = pickCover(a); if (cv) { a.cover = { pt: cv.pt, peek: cv.peek, phase: 'move', t: 0 }; cv.pt.claim = a; return updateCover(a, dt, D, dist); } }
+  if (a.useCover && a.coverCD <= 0 && dist > 5 && (a.sees || a.lostT < 3)) { a.coverCD = .7; const cv = pickCover(a); if (cv) { if (Math.random() < .35) bark(Math.random() < .6 ? 'cover' : 'flank', a); a.cover = { pt: cv.pt, peek: cv.peek, phase: 'move', t: 0 }; cv.pt.claim = a; return updateCover(a, dt, D, dist); } }
   if (a.sees) {
     a.lastKnown.set(p.pos.x, 0, p.pos.z); a.lostT = 0; a.aimT += dt; a.pose = 'aim';
     turnTo(a, Math.atan2(dx, dz), dt, 7);
@@ -2855,6 +2856,8 @@ function guardFire(a, dist) {
   const g = GGUN[a.gun], D = DIFFS[G.diff], p = G.player;
   if (a.burst <= 0) a.burst = g.burst;
   a.burst--; a.fireCD = a.burst > 0 ? g.rate : (g.pause || g.rate) * D.fireMul * rand(.7, 1.35);
+  { const mag = GUARD_MAG[a.gun] || 20; a.rounds = (a.rounds ?? Math.ceil(mag * rand(.5, 1))) - 1;   // a magazine: run dry, call it, and take a couple of seconds to change it
+    if (a.rounds <= 0) { a.rounds = mag; a.burst = 0; a.fireCD = rand(2, 2.6) * (a.kind === 'boss' ? .7 : 1); a.reloadT = a.fireCD; if (Math.random() < .7) bark('reload', a); } }
   sfx(g.sound, a.pos); a.flashT = .06; a.firedT = 0;
   { const mf = artFrames('fx_muzzle_flash_0', 3); if (mf && a.flash) { a.flash.material.map = pick(mf); a.flash.material.rotation = rand(0, 6); } }
   if (HQ && G.flashLight.intensity < .6) { G.flashLight.position.set(a.pos.x + Math.sin(a.heading) * .8, 1.6, a.pos.z + Math.cos(a.heading) * .8); G.flashLight.intensity = 1.6; G.flashLight.distance = 8; }
@@ -4492,7 +4495,7 @@ const VOICE = { list: [], last: {}, lastAny: 0 };
 const loadVoices = () => { try { VOICE.list = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { VOICE.list = []; } };
 if (window.speechSynthesis) { loadVoices(); try { speechSynthesis.onvoiceschanged = loadVoices; } catch (e) {} }
 // who: 'm' for men's voices, 'f' for women's
-function speak(text, pitch, rate, who, force) {
+function speak(text, pitch, rate, who, force, vol = 1) {
   if (save.opts.voice === false || !window.speechSynthesis || !save.opts.sfx) return;
   const now = performance.now(); if (!force && (now - (VOICE.last[text] || 0) < 6000 || now - VOICE.lastAny < 1400)) return;
   try {
@@ -4502,17 +4505,26 @@ function speak(text, pitch, rate, who, force) {
     const u = new SpeechSynthesisUtterance(text), en = VOICE.list.filter(x => /^en/i.test(x.lang));
     const fem = /female|zira|samantha|serena|victoria|karen|moira|susan|hazel|tessa|fiona/i;
     const v = who === 'f' ? (en.find(x => fem.test(x.name)) || en[0]) : (en.find(x => !fem.test(x.name) && /male|daniel|alex|fred|george|david|mark|ryan|thomas/i.test(x.name)) || en.find(x => !fem.test(x.name)) || en[0]);
-    if (v) u.voice = v; u.pitch = pitch; u.rate = rate; u.volume = Math.min(1, save.opts.sfx * 1.1);
+    if (v) u.voice = v; u.pitch = pitch; u.rate = rate; u.volume = Math.min(1, save.opts.sfx * 1.1 * vol);
     speechSynthesis.speak(u);
   } catch (e) {}
 }
 const BARKS = { alert: ['Intruder!', 'Over there!', 'Halt!', 'Contact!', 'Stop right there!'], down: ['Man down!', 'Medic!', 'He got Petrov!', 'Watch out, a sniper!'],
-  alarm: ['Alarm! All units!', 'Lock it down!'], grenade: ['Grenade!', 'Take cover!'], scientist: ['Please, don\'t shoot!', 'I just work here!', 'Help!'] };
+  alarm: ['Alarm! All units!', 'Lock it down!'], grenade: ['Grenade!', 'Grenade! Get back!', 'Take cover!'], scientist: ['Please, don\'t shoot!', 'I just work here!', 'Help!'],
+  cover: ['Moving to cover!', 'Covering!', 'Get down!', 'Find cover!'], reload: ['Reloading!', 'Changing mag!', 'Cover me, reloading!'], nadeOut: ['Frag out!', 'Grenade out!', 'Flush him out!'],
+  lost: ['Where did he go?', 'Lost him!', 'Spread out, find him!', 'Search the area!'], flank: ['Flank him!', 'Go left!', 'Push up!', 'Keep him pinned!'] };
 function bark(kind, a) {
   if (!a || G.state !== 'play') return;
   const d = Math.hypot(a.pos.x - G.player.pos.x, a.pos.z - G.player.pos.z); if (d > 26) return;
   const fem = (a.st && a.st.id === 'guard' && a.v % 4 === 3) || (a.st && a.st.id === 'trooper' && a.v % 3 === 2) || a.kind === 'ally';
-  speak(pick(BARKS[kind]), fem ? 1.05 : rand(.55, .8), 1.15, fem ? 'f' : 'm');
+  if (save.opts.barks === false && kind !== 'scientist') return;
+  speak(pick(BARKS[kind]), fem ? 1.05 : rand(.55, .8), 1.15, fem ? 'f' : 'm', false, Math.max(.18, 1 / (1 + d * .07)));   // quieter the further away he shouts from
+}
+function isFem(a) { return (a.st && a.st.id === 'guard' && a.v % 4 === 3) || (a.st && a.st.id === 'trooper' && a.v % 3 === 2) || a.kind === 'ally'; }
+function voiceFx(kind, a) {   // recorded pain grunts and death cries (CC0), placed in the world; the synth stands in until they load
+  const A = AU; if (!A.ctx || !A.buf['v_' + kind]) return false;
+  const d = Math.hypot(a.pos.x - G.player.pos.x, a.pos.z - G.player.pos.z), v = 1 / (1 + d * .09); if (v < .04) return true;
+  return A.sample('v_' + kind, A.ctx.currentTime, (kind === 'die' ? .95 : .8) * v, { lp: d > 4 ? 16000 / (1 + d * .1) : 0, rev: Math.min(1.2, .3 + d * .03), jit: .05, rate: isFem(a) ? 1.22 : rand(.92, 1.04) });
 }
 const VOICE_OF = { Kessler: [1.08, 1.02, 'f'], Varga: [.45, .88, 'm'] };
 function say(who, text, dur) {
@@ -4841,6 +4853,9 @@ function updateMisc(dt) {
   for (const h of G.hats) { if (h.life > 6) continue; h.life += dt; if (h.m.position.y > .08 || h.v.y > 0) { h.v.y -= 12 * dt; h.m.position.addScaledVector(h.v, dt); h.m.rotation.x += h.spin * dt; h.m.rotation.z += h.spin * .5 * dt; if (h.m.position.y < .08) { h.m.position.y = .08; h.v.set(0, 0, 0); h.m.rotation.x = 0; h.m.rotation.z = Math.PI * (Math.random() < .5 ? 0 : 1); } } }
   // grenades
   for (const g of G.grenades) {
+    if (g.src === 'player' && !g.warned && g.fuse < 1.6) { g.warned = true;   // a guard who sees your grenade land shouts it
+      const gp = g.m.position, w = G.actors.filter(b => b.hostile && !b.dead && b.pos.distanceTo(gp) < 9 && hasLOS(b.pos.x, 1.5, b.pos.z, gp.x, gp.y + .2, gp.z)).sort((x, y) => x.pos.distanceTo(gp) - y.pos.distanceTo(gp))[0];
+      if (w) bark('grenade', w); }
     g.fuse -= dt; g.v.y -= 18 * dt; const np = g.m.position.clone().addScaledVector(g.v, dt);
     if (nadeSolid(Math.floor(np.x / S), Math.floor(g.m.position.z / S), np.y - .1)) { g.v.x *= -.4; np.x = g.m.position.x; sfx('bounce', np); }
     if (nadeSolid(Math.floor(np.x / S), Math.floor(np.z / S), np.y - .1)) { g.v.z *= -.4; np.z = g.m.position.z; sfx('bounce', np); }
@@ -5206,6 +5221,7 @@ function renderWatch() {
   if (watchTab === 'opt') body = `
     <div class="row"><label for="oMus">Music</label><input id="oMus" type="range" min="0" max="1" step=".05" value="${save.opts.music}"></div>
     <div class="row"><label for="oVoice">Voices</label><input id="oVoice" type="checkbox" ${save.opts.voice !== false ? 'checked' : ''}></div>
+    <div class="row"><label for="oBarks">Guard callouts</label><input id="oBarks" type="checkbox" ${save.opts.barks !== false ? 'checked' : ''}></div>
     <div class="row"><label for="oSfx">Effects</label><input id="oSfx" type="range" min="0" max="1" step=".05" value="${save.opts.sfx}"></div>
     <div class="row"><label for="oSens">Look speed</label><input id="oSens" type="range" min=".3" max="2.5" step=".05" value="${save.opts.sens}"></div>
     <div class="row"><label for="oAuto">Auto-aim</label><input id="oAuto" type="checkbox" ${save.opts.autoaim ? 'checked' : ''}></div>
@@ -5237,6 +5253,7 @@ function renderWatch() {
   const bind = (id, fn) => { const el = $('#' + id); if (el) el.oninput = el.onchange = () => { fn(el); persist(); }; };
   bind('oMus', el => { save.opts.music = +el.value; AU.vol(); AU.mus && (AU.mus.gain.value = save.opts.music * .15); });
   bind('oSfx', el => { save.opts.sfx = +el.value; AU.vol(); });
+  bind('oBarks', el => { save.opts.barks = el.checked; });
   bind('oVoice', el => { save.opts.voice = el.checked; if (!el.checked) try { speechSynthesis.cancel(); } catch (e) {} });
   bind('oSens', el => save.opts.sens = +el.value);
   bind('oAuto', el => save.opts.autoaim = el.checked);
@@ -5265,7 +5282,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
