@@ -1,4 +1,4 @@
-import { Audio, Video } from "@remotion/media";
+import { Audio } from "@remotion/media";
 import { loadFont } from "@remotion/fonts";
 import {
   AbsoluteFill,
@@ -10,6 +10,7 @@ import {
   staticFile,
   useCurrentFrame,
 } from "remotion";
+import { Footage } from "./Footage";
 
 for (const weight of ["600", "700"]) {
   loadFont({
@@ -132,11 +133,7 @@ const After: React.FC<{ photo: string }> = ({ photo }) => {
         {photo ? (
           <Photo src={photo} />
         ) : (
-          <Video
-            name="Clean crawl space"
-            src={staticFile("crawlspace-after.mp4")}
-            muted
-          />
+          <Footage view="wide" beam={[[0, 0, 0.35]]} switchOn={-1} cleaned />
         )}
         {photo ? <Shade /> : null}
         <Headline
@@ -248,11 +245,48 @@ export const MoldAd: React.FC<MoldAdProps> = ({
   <AbsoluteFill
     style={{ backgroundColor: "#070605", fontFamily: "Barlow Condensed" }}
   >
-    <Sequence name="Crawl space" durationInFrames={490}>
-      <Video
-        name="Flashlight footage"
-        src={staticFile("crawlspace-before.mp4")}
-        muted
+    <Sequence name="Shot: crawl space" durationInFrames={135}>
+      <Footage
+        view="wide"
+        switchOn={8}
+        beam={[
+          [8, -0.45, 0.62],
+          [58, 0.45, 0.62],
+          [112, 0.05, 0.42],
+        ]}
+      />
+      <Shade />
+    </Sequence>
+    <Sequence name="Shot: joists" from={135} durationInFrames={60}>
+      <Footage
+        view="joist"
+        switchOn={-1}
+        beam={[
+          [0, -0.35, 0.62],
+          [50, 0.2, 0.58],
+        ]}
+      />
+      <Shade />
+    </Sequence>
+    <Sequence name="Shot: water" from={195} durationInFrames={60}>
+      <Footage
+        view="water"
+        switchOn={-1}
+        beam={[
+          [0, 0.35, 0.4],
+          [45, -0.05, 0.12],
+        ]}
+      />
+      <Shade />
+    </Sequence>
+    <Sequence name="Shot: post" from={255} durationInFrames={60}>
+      <Footage
+        view="post"
+        switchOn={-1}
+        beam={[
+          [0, -0.2, 0.68],
+          [48, 0.12, 0.25],
+        ]}
       />
       <Shade />
     </Sequence>
@@ -285,11 +319,11 @@ export const MoldAd: React.FC<MoldAdProps> = ({
 
     <Sequence name="Before" from={315} durationInFrames={175}>
       {beforePhoto ? (
-        <>
-          <Photo src={beforePhoto} />
-          <Shade />
-        </>
-      ) : null}
+        <Photo src={beforePhoto} />
+      ) : (
+        <Footage view="wide" switchOn={-1} beam={[[0, 0, 0.42]]} />
+      )}
+      <Shade />
       <Headline name="We find it" top={1300}>
         <Line at={4}>We</Line>
         <Line at={8}>find it.</Line>

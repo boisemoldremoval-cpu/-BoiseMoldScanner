@@ -8,7 +8,7 @@ The phone number is a placeholder. Edit `defaultProps` in `src/Root.tsx`:
 
 - `phone`: your number
 - `logo`: a file in `public/`, such as `logo.png`. Empty shows the business name as text.
-- `beforePhoto`, `afterPhoto`: files in `public/`. Empty uses the 3D crawl space.
+- `beforePhoto`, `afterPhoto`: files in `public/`. Empty uses the computer-generated crawl space.
 
 ## Commands
 
@@ -18,13 +18,13 @@ npm run dev                                   # preview and edit
 npx remotion render MoldAd out/mold-ad.mp4    # export
 ```
 
-Only needed if you change the 3D scene or the sound:
+## How the crawl space footage works
 
-```bash
-npx remotion render CrawlSpaceBefore public/crawlspace-before.mp4 --crf=15
-npx remotion render CrawlSpaceAfter public/crawlspace-after.mp4 --crf=15 --frames=315-464
-python3 scripts/make-soundtrack.py
-```
+`public/shots/` holds path-traced pictures of a 3D crawl space, each with a depth map. `src/Footage.tsx` films them with a handheld camera and a moving flashlight.
+
+To change the scene itself, edit `scripts/crawlspace_scene.py`. It needs `pip install bpy` and these Poly Haven textures (`diff`, `nor_gl`, and `rough` where used) named like `wood_floor_worn_diff.jpg` in one folder: `wood_floor_worn`, `raw_plank_wall`, `brown_mud_03` (plus `disp`), and `concrete_block_wall`. Usage is at the top of the script.
+
+`python3 scripts/make-soundtrack.py` rebuilds the sound.
 
 ## Credits
 
