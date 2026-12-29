@@ -10,6 +10,7 @@ A 3D browser game that teaches people how to start a company. Pick one of six ca
 | `states.js` | LLC fees, contractor rules, wages and payroll tax for 50 states and DC. Made by `tools/states.py` |
 | `sim.js` | The rules: calls, quotes, bills, taxes, reputation, events. No drawing |
 | `town.js` | The 3D town, characters, driving and camera |
+| `build.js` | Builds the houses, shops, trees and vehicles |
 | `ui.js`, `style.css` | Screens and game flow |
 | `mini.js` | The engine: 13 kinds of mini-game |
 | `work.js` | What each job involves: 85 tasks across six careers, and which jobs use them |
@@ -42,4 +43,4 @@ State figures come from these open datasets, adapted under [CC BY 4.0](https://c
 - Workers' comp prices are a game estimate, scaled by each state's index.
 - Some lessons (mold, food trucks, weed spraying, liens) still use Idaho as the example. They were looked up in December 2026 through search results, not on the source pages themselves.
 
-**Credits:** models, food and object pictures, and sound effects by [Kenney](https://kenney.nl) (CC0). [three.js](https://threejs.org) (MIT, see `vendor/THREE-LICENSE`). Fonts: Lilita One and Nunito, from Google Fonts.
+**Credits:** people and most of their movements are from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, © 2020 Microsoft, see `assets/people/LICENSE.txt`), using the GLB conversions by [codepawl](https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb), made smaller for phones. Brick, roof, road, grass and leaf textures are from [Poly Haven](https://polyhaven.com) (CC0). Houses, shops, trees and vehicles are built in code by `build.js`. Food and object pictures and sound effects are by [Kenney](https://kenney.nl) (CC0). [three.js](https://threejs.org) (MIT, see `vendor/THREE-LICENSE`). Fonts: Lilita One and Nunito, from Google Fonts.
