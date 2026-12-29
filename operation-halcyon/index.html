@@ -1428,9 +1428,11 @@ function furnishLevel(m) {
   const th = THEMES[m.theme]; if (th.outdoor || !artOn()) return;
   let seed = 3301 + G.W * 17 + G.Hh * 5; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const ok = (x, z) => { const c = cellAt(x, z); return c && walkable(c) && !c.door && '.Gg'.includes(c.ch); };
-  const picked = [];
+  const picked = [], keep = [];   // keep the start and every objective, pickup or exit clear: no furniture within a few cells
+  for (let z = 0; z < G.Hh; z++) for (let x = 0; x < G.W; x++) { const ch = cellAt(x, z).ch; if (!'.#=cGgHJDK '.includes(ch)) keep.push([x, z, ch === 'P' ? 3 : 2]); }
   for (let z = 2; z < G.Hh - 2; z++) for (let x = 2; x < G.W - 2; x++) {
     const c = cellAt(x, z); if (!c || c.ch !== '.' || !walkable(c)) continue;
+    if (keep.some(([kx, kz, r]) => Math.abs(kx - x) <= r && Math.abs(kz - z) <= r)) continue;
     let all = true; for (let dz = -1; dz <= 1 && all; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && !ok(x + dx, z + dz)) { all = false; break; }
     if (!all || picked.some(([px, pz]) => Math.abs(px - x) <= 1 && Math.abs(pz - z) <= 1)) continue;   // keep aisles between pieces
     if (rnd() < .45) picked.push([x, z]);
@@ -3608,7 +3610,7 @@ function buildVM3(id) {
     placeHand(rh, ...G2.r); placeHand(lh, ...G2.l); gun.add(rh); gun.add(lh);
     applyPose(rh, real ? 'rgrip' : 'grip', true); applyPose(lh, GRIPS[id] && !GRIPS[id].cup ? (real ? 'runder' : 'under') : (real ? 'rcup' : 'cup'));
     ud.rh = rh; ud.lh = lh; ud.lhHome = lh.position.clone(); ud.lhQ = lh.quaternion.clone();
-    ud.hip = id === 'ks7' ? [.112, -.152, -.29] : id === 'rattler' ? [.12, -.155, -.4] : [.1, -.16, -.44];
+    ud.hip = id === 'ks7' ? [.122, -.172, -.3] : id === 'rattler' ? [.12, -.155, -.4] : [.1, -.16, -.44];
     ud.hipYaw = id === 'ks7' ? .07 : id === 'rattler' ? .05 : .03;   // the muzzle turned in toward the reticle, the stock out of frame
     ud.adsZ = id === 'ks7' ? -.2 : id === 'rattler' ? -.4 : -.5;   // handguns at the end of extended arms
   } else if (id === 'fists') {
@@ -4339,6 +4341,27 @@ const SPRITES = {
   fists: { hipH: .72, idle: 'wpn_fists_fp_idle', thrown: 'wpn_fists_fp_punch', reload: [], full: true, centre: true },
   ks7: { size: 1, hipH: 0.7, aimScale: 1.085, aim: 'wpn_ks7_fp_aim', aimMuzzle: [0.435, 0.126], idle: 'wpn_ks7_fp_idle', fire: 'wpn_ks7_fp_fire', reload: ['wpn_ks7_fp_reload_01', 'wpn_ks7_fp_reload_02'], muzzle: [.09, .12], flash: 1, full: true },
 };
+const GUN_ICONS = {};
+function gunIcon(id) {   // a side-on silhouette of the real 3D gun, drawn once: light grey with a soft edge shade, like a modern loadout icon
+  if (id in GUN_ICONS) return GUN_ICONS[id]; GUN_ICONS[id] = null;
+  if (!fp3dOn() || !['pk9', 'krait', 'rattler', 'ks7'].includes(id)) return null;
+  try {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff }), GM = gunMesh(id, () => mat), sc = new THREE.Scene(); sc.add(GM.g);
+    GM.g.rotation.y = -Math.PI / 2; GM.g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(GM.g), c = bb.getCenter(new V3()), sz = bb.getSize(new V3()), W = 512, H = 256;   // drawn at twice size, scaled down for smooth edges
+    const half = Math.max(sz.x / 2 / (W / H), sz.y / 2) * 1.08, cam = new THREE.OrthographicCamera(-half * W / H, half * W / H, half, -half, -10, 10);
+    cam.position.set(c.x, c.y, c.z + 5); cam.lookAt(c);
+    const rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), old = renderer.getRenderTarget(), oc = renderer.getClearAlpha(), ocol = renderer.getClearColor(new THREE.Color());
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
+    renderer.setRenderTarget(old); renderer.setClearColor(ocol, oc); rt.dispose();
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s0 = ((H - 1 - y) * W + x) * 4, d = (y * W + x) * 4, a = px[s0 + 3] > 8 || px[s0] > 8 ? 255 : 0;
+      const shade = 226 - Math.round(28 * y / H); im.data[d] = shade; im.data[d + 1] = shade - 4; im.data[d + 2] = shade - 16; im.data[d + 3] = a; }
+    g.putImageData(im, 0, 0);
+    const sm = document.createElement('canvas'); sm.width = W / 2; sm.height = H / 2; const g2 = sm.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(cv, 0, 0, W / 2, H / 2);
+    return GUN_ICONS[id] = sm;
+  } catch (e) { return null; }
+}
 const ICONS = { fists: 'wpn_fists_icon', pk9: 'wpn_pk9_icon', rattler: 'wpn_rattler_icon', ks7: 'wpn_ks7_icon', krait: 'wpn_krait_icon', grenade: 'wpn_grenade_icon' };
 function spriteFor(id) { if (save.opts.sprites === false || fp3dOn()) return null; const s = SPRITES[id]; return s && artImg(s.idle) ? s : null; }
 const fadeCache = new Map();
@@ -4609,7 +4632,7 @@ function drawHUD() {
       hx.textAlign = 'left'; hx.font = '600 16px Oswald, sans-serif'; hx.fillStyle = '#efe8d2'; hx.fillText('x' + p.ammo.grenade, gx + 11, gy + 6); hx.textAlign = 'right'; }
   }
   if (p.weaponNameT > 0) {   // weapon switched: icon and name centred low on screen, clear of the weapon art
-    const al = Math.min(1, p.weaponNameT), ic = artImg(ICONS[p.weapon]), cx = w / 2, cy = Math.max(110, h * .14 + 50);
+    const al = Math.min(1, p.weaponNameT), ic = gunIcon(p.weapon) || artImg(ICONS[p.weapon]), cx = w / 2, cy = Math.max(110, h * .14 + 50);
     hx.save(); hx.globalAlpha = al * .5; hx.fillStyle = '#05080a'; hx.fillRect(cx - 110, cy - 50, 220, 92); hx.globalAlpha = al;
     if (ic) hx.drawImage(ic, cx - 70, cy - 46, 140, 70);
     hx.textAlign = 'center'; hx.font = '600 17px Oswald, sans-serif'; hx.fillStyle = '#efe8d2'; hx.fillText(wdef.name.toUpperCase(), cx, cy + 36); hx.restore(); }
@@ -5242,7 +5265,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
