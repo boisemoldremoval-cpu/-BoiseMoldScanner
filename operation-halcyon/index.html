@@ -664,7 +664,7 @@ const GGUN = {
 };
 const GUARD_MAG = { pistol: 8, rattler: 30, ks7: 30, krait: 6 };
 const DIFFS = [
-  { name: 'Agent', desc: 'Guards are slow on the trigger and miss often. Fewer objectives.', dmg: .045, acc: .3, react: .8, fireMul: 1.45, hp: 1 },
+  { name: 'Agent', desc: 'Guards are slow on the trigger and miss often. Fewer objectives.', dmg: .045, acc: .34, react: .65, fireMul: 1.4, hp: 1 },
   { name: 'Special Agent', desc: 'Sharper guards and extra objectives. Less room for error.', dmg: .075, acc: .42, react: .55, fireMul: 1.1, hp: 1.25 },
   { name: 'Ghost', desc: 'Veteran guards, extra patrols, every objective. Unlocks after a Special Agent clear.', dmg: .11, acc: .55, react: .32, fireMul: .85, hp: 1.6 },
 ];
@@ -5343,7 +5343,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { VML, givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { playerFire, VML, givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 

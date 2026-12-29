@@ -14,14 +14,16 @@ window.__bot = (function(){
   for(let z=0;z<G.Hh;z++)for(let x=0;x<G.W;x++){const c=G.grid[z*G.W+x];if(c.exit)return{k:'exit',x:x*S+1.5,z:z*S+1.5,near:.3};}
   return null;}
  function face(tx,ty,tz){const p=G.player,dx=tx-p.pos.x,dz=tz-p.pos.z;p.yaw=Math.atan2(-dx,-dz);p.pitch=Math.atan2(ty-p.eye,Math.hypot(dx,dz));}
- function step(dt){const p=G.player;if(G.state!=='play')return G.state;p.health=Math.max(p.health,.6);
+ function step(dt){const p=G.player;if(G.state!=='play')return G.state;const HON=window.__botHonest;if(!HON)p.health=Math.max(p.health,.6);else{if(p.dead){window.__botDeaths=(window.__botDeaths||0)+1;H.respawnAtCheckpoint();path=null;return 'died';}window.__botDmg=window.__botDmg||0;if(window.__lastHp!=null&&p.health<window.__lastHp)window.__botDmg+=window.__lastHp-p.health;window.__lastHp=p.health;}
+  if(window.__botStealth){for(const c of G.cameras){if(c.s.dead)continue;const cp=c.pivot.position;const d=Math.hypot(cp.x-p.pos.x,cp.z-p.pos.z);if(d<28&&H.hasLOS(p.pos.x,p.eye,p.pos.z,cp.x,cp.y,cp.z)){face(cp.x,cp.y,cp.z);if(G.time-lastShot>.3){lastShot=G.time;H.damageShootable(c.s,1,cp.clone(),'player');G.stats.shots++;}return 'shoot-camera';}}}
   // fight: shoot the nearest guard who can see us or is alert within range
-  const now=G.time;const foes=G.actors.filter(a=>a.hostile&&!a.dead&&a.pos.distanceTo(p.pos)<24&&H.hasLOS(p.pos.x,p.eye,p.pos.z,a.pos.x,1.4,a.pos.z)).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos));
+  const now=G.time;const foes=G.actors.filter(a=>a.hostile&&!a.dead&&a.pos.distanceTo(p.pos)<24&&H.hasLOS(p.pos.x,p.eye,p.pos.z,a.pos.x,(a.pos.y||0)+1.4,a.pos.z)).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos));
+  if(HON&&foes.length){const a=foes[0];p.speedNow=0;if(window.__botTgt!==a){window.__botTgt=a;window.__botReact=G.time+.45;}if(G.time<window.__botReact)return 'react';const er=.035;face(a.pos.x+(Math.random()-.5)*er*8,(a.pos.y||0)+1.25+(Math.random()-.5)*.25,a.pos.z+(Math.random()-.5)*er*8);if(!(p.fireCD>0)&&!(p.reload>0)&&!(p.switchT>0))H.playerFire();return 'fight-real';}
   if(foes.length&&now-lastShot>.45){const a=foes[0];face(a.pos.x,1.4,a.pos.z);lastShot=now;H.sfx(H.G.player.weapon==='pk9'?'silenced':'rifle');H.hitActor(a,'body',3,new V(Math.sin(p.yaw)*-1,0,Math.cos(p.yaw)*-1),a.pos.clone().setY(1.3),'player');G.stats.shots++;G.stats.hits=(G.stats.hits||0)+1;return 'fight';}
   const g=goal();if(!g)return 'nogoal';const key=g.k+Math.round(g.x)+','+Math.round(g.z);if(key!==goalKey){goalKey=key;path=null;goalT=0;log.push([+G.time.toFixed(1),'goal',g.k]);}
   goalT+=dt;const d=Math.hypot(g.x-p.pos.x,g.z-p.pos.z);
   if(g.obj&&d<12&&H.hasLOS(p.pos.x,p.eye,p.pos.z,g.obj.pos.x,g.obj.pos.y,g.obj.pos.z)){face(g.obj.pos.x,g.obj.pos.y,g.obj.pos.z);if(now-lastShot>.35){lastShot=now;H.damageShootable(g.obj,1,g.obj.pos.clone(),'player');G.stats.shots++;}return 'shoot-target';}
-  if(g.act&&d<16&&H.hasLOS(p.pos.x,p.eye,p.pos.z,g.act.pos.x,1.4,g.act.pos.z)){face(g.act.pos.x,1.4,g.act.pos.z);if(now-lastShot>.4){lastShot=now;H.hitActor(g.act,'body',3,new V(0,0,1),g.act.pos.clone().setY(1.3),'player');}return 'shoot-actor';}
+  if(g.act&&d<16&&H.hasLOS(p.pos.x,p.eye,p.pos.z,g.act.pos.x,1.4,g.act.pos.z)){face(g.act.pos.x,(g.act.pos.y||0)+1.25,g.act.pos.z);if(window.__botHonest){if(!(p.fireCD>0)&&!(p.reload>0))H.playerFire();return 'shoot-actor';}if(now-lastShot>.4){lastShot=now;H.hitActor(g.act,'body',3,new V(0,0,1),g.act.pos.clone().setY(1.3),'player');}return 'shoot-actor';}
   if(g.door&&d<g.near+.9){H.tryDoor(g.door,true);return 'use-door';}
   if(d<g.near)return 'at-'+g.k;
   const [cx,cz]=cell(p.pos),[tx,tz]=cell({x:g.x,z:g.z});
