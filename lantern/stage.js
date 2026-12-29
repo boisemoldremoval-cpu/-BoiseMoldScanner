@@ -14,8 +14,8 @@ const GRAIN = `varying vec4 vFin; float fh(vec2 p) { p = fract(p * vec2(.1031, .
 float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(fh(i), fh(i + vec2(1, 0)), f.x), mix(fh(i + vec2(0, 1)), fh(i + 1.), f.x), f.y); }
 float finish(vec4 q) { float k = floor(q.w + .5); if (k < 2.) return 1.; vec3 p = q.xyz; vec2 a = vec2(p.x, p.y + p.z * 1.31), w = fwidth(a); float far = max(w.x, w.y);
 if (k == 2.) { float b = fn(vec2(a.x * 1.7, a.y * 5.)), g = fn(vec2(a.x * 2.4, a.y * 30. + b * 5.)), l = smoothstep(.62, .9, fn(vec2(a.x * 3.5 + 9., a.y * 62. + b * 9.))); return .84 + .3 * g + .06 * b - .2 * l * (1. - smoothstep(.006, .02, far)); }
-if (k == 3.) { float f = 1. - smoothstep(.0012, .0032, far); vec2 t = a * 330.; return .965 + .07 * fn(a * 6.) + .055 * f * (sin(t.x + t.y) * .6 + sin(t.y - t.x) * .4); }
-if (k == 4.) { float f = 1. - smoothstep(.0022, .0065, far); return .96 + .06 * fn(a * 7.) + .1 * f * sin(a.x * 190.); }
+if (k == 3.) { float f = 1. - smoothstep(.0012, .0032, far); vec2 t = a * 330.; return .965 + .07 * fn(a * 6.) + .02 * f * (sin(t.x + t.y) * .6 + sin(t.y - t.x) * .4); }
+if (k == 4.) { float f = 1. - smoothstep(.0022, .0065, far); return .96 + .06 * fn(a * 7.) + .035 * f * sin(a.x * 190.); }
 if (k == 5.) return .82 + .22 * fn(a * 5.) + .16 * fn(a * 23.) - .16 * smoothstep(.7, .85, fn(a * 47.));
 if (k == 6.) return .93 + .14 * fn(vec2(a.x * 3., a.y * 70.)) * (1. - smoothstep(.01, .04, far)) + .03;
 if (k == 7.) return .8 + .3 * fn(a * 7.) + .12 * fn(a * 26.);
@@ -90,7 +90,7 @@ const cardOf = (i, s = .62) => { const m = new THREE.Sprite(new THREE.SpriteMate
 
 // ---------- lights
 const hemi = new THREE.HemisphereLight("#ffffff", "#604080", .86), sun = new THREE.DirectionalLight("#fff2d8", 2.6), lampA = new THREE.PointLight("#ffd090", 0, 9, 1.6), back = new THREE.DirectionalLight("#a0b0ff", 1.1);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6.5, bottom: -5, near: 1, far: 30 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 5;
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6.5, bottom: -5, near: 1, far: 30 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 5;
 scene.add(hemi, sun, sun.target, lampA, back, back.target);
 if (gl) { // soft studio reflections, built from a few glowing cards
   const e = new THREE.Scene(), c = (col, k, p, s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k) })); m.position.set(...p); m.scale.set(...s); e.add(m); };
