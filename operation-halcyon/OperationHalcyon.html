@@ -32,6 +32,14 @@ html,body{height:100%;margin:0;background:var(--desk);color:var(--hud);overflow:
 @keyframes blink{50%{opacity:.15}}
 #deathCard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(40,0,0,.35),rgba(0,0,0,.82));font-family:var(--f-type);color:#eee;z-index:30;text-align:center;animation:dIn .5s ease-out}
 #deathCard[hidden]{display:none}
+#menu.live{background:radial-gradient(ellipse at 50% 45%,rgba(8,10,7,.12) 0%,rgba(6,8,5,.55) 70%,rgba(4,5,3,.82) 100%)}
+#menu.live .folder{box-shadow:0 24px 60px rgba(0,0,0,.75), inset 0 0 60px rgba(120,90,40,.25)}
+#menu.enter .folder{animation:fIn .38s cubic-bezier(.2,.8,.25,1)}
+@keyframes fIn{from{opacity:0;transform:translateY(14px) rotate(-.4deg)}to{opacity:1;transform:none}}
+#fader{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40}
+.ltip{margin-top:14px;padding:10px 12px;border-left:3px solid #9b2a1e;background:rgba(0,0,0,.05)}
+.lbar{height:4px;background:rgba(0,0,0,.12);margin-top:16px;overflow:hidden}.lbar i{display:block;height:100%;width:40%;background:#9b2a1e;animation:lb 1.4s ease-in-out infinite}
+@keyframes lb{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 #cpNote{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-family:var(--f-type);font-size:15px;letter-spacing:.35em;color:#e8dcb0;text-shadow:0 0 10px rgba(0,0,0,.9),1px 1px 0 #000;pointer-events:none;opacity:0;z-index:12}
 #cpNote.on{animation:cpIn 2.6s ease-out}
 @keyframes cpIn{0%{opacity:0;letter-spacing:.6em}12%{opacity:1;letter-spacing:.35em}75%{opacity:1}100%{opacity:0}}
@@ -110,6 +118,7 @@ html,body{height:100%;margin:0;background:var(--desk);color:var(--hud);overflow:
 .outro{font-style:normal;border-left:3px solid var(--stamp);padding-left:14px;margin-top:16px}
 .titlehero{display:grid;gap:10px}
 .titlehero .tag{font-size:17px;max-width:52ch}
+.titlehero .herocrop{width:100%;aspect-ratio:16/7;background-size:165% auto;background-position:100% 64%;background-repeat:no-repeat}
 .credits{font-size:13px;color:var(--ink-soft);margin-top:20px}
 
 /* ---------- wristwatch pause ---------- */
@@ -170,6 +179,7 @@ body.touch #sub{bottom:auto!important;top:42%!important}
   <div id="rotate" hidden><div><div style="font-size:46px;line-height:1">&#x21BB;</div>Turn your phone sideways to play</div></div>
   <div id="engage" hidden><div>Click to take control</div></div>
   <div id="cpNote" hidden>CHECKPOINT</div>
+  <div id="fader"></div>
   <div id="deathCard" hidden><div class="dk">KILLED IN ACTION</div><div class="dt" id="deathTip"></div><div class="db"><button class="dbtn main" id="dRetry">Retry from checkpoint <small>[R]</small></button><button class="dbtn" id="dRestart">Restart mission</button><button class="dbtn" id="dQuit">Quit</button></div></div>
   <div id="watch" hidden></div>
   <div id="menu"></div>
@@ -11926,12 +11936,14 @@ function updateLights(dt) {
 //  Main loop
 // =====================================================================
 let last = performance.now();
+let menuSkip = false;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
   trackFps(raw);
   if (G.state === 'play' || G.state === 'intro') update(dt);
   if (G.state !== 'menu') { cullProps(); render(); }
+  else if (G.menuBg && !menu.hidden) { menuSkip = !HQ && !menuSkip; if (!menuSkip) { updateMenuWorld(Math.min(.05, dt * (HQ ? 1 : 2))); cullProps(); render(); } }
   drawHUD();
 }
 function update(dt) {
@@ -12059,9 +12071,15 @@ function startMission(mi, diff) {
   AU.init();
   if (artOn() && !ART.ready) {
     menuRefresh = null; $('#watch').hidden = true;
-    showMenu('<div class="eyebrow">Stand by</div><h2>Developing field photographs</h2><p>Loading the mission artwork.</p>', 'Loading');
+    showMenu(`<div class="eyebrow">Stand by</div><h2>Developing field photographs</h2><p>Loading the mission artwork.</p><p class="ltip"><b>Field note:</b> ${esc(pick(DEATH_TIPS))}</p><div class="lbar"><i></i></div>`, 'Loading');
     loadArt().then(() => startMission(mi, diff)); return;
   }
+  prepMission(mi, diff);
+  $('#menu').hidden = true; $('#watch').hidden = true; $('#alarm').hidden = true; $('#sub').hidden = true; $('#msgs').innerHTML = ''; G.menuBg = false; fadeFrom(.9);
+  $('#introLoc').textContent = G.mission.place; $('#introName').textContent = G.mission.name; $('#introCard').hidden = false;
+  resize(); G.state = 'intro'; G.intro = 0; MUS.play(G.mission.track);
+}
+function prepMission(mi, diff) {   // builds a mission's world and player; used to start it, and for the live menu backdrop
   G.artApplied = artOn();
   scorchMat.map = artTex('fx_scorch') || tex('scorch'); scorchMat.needsUpdate = true;
   holeMat.map = artTex('fx_bullet_hole') || tex('hole'); holeMat.needsUpdate = true;
@@ -12078,10 +12096,46 @@ function startMission(mi, diff) {
   if (HQ) { markShadows(scene); if (THEMES[G.mission.theme].lamp != null) vAmb.color.setHex(THEMES[G.mission.theme].lamp); }
   setupPost();
   setViewModel(G.player.weapon);
-  $('#menu').hidden = true; $('#watch').hidden = true; $('#alarm').hidden = true; $('#sub').hidden = true; $('#msgs').innerHTML = '';
-  $('#introLoc').textContent = G.mission.place; $('#introName').textContent = G.mission.name; $('#introCard').hidden = false;
-  resize(); G.state = 'intro'; G.intro = 0; MUS.play(G.mission.track);
 }
+// ---------- live menu backdrop: the mission's world behind the dossier, seen through slow camera moves ----------
+function menuBackdrop() {
+  if (G.state !== 'menu' || !artOn() || save.opts.menuBg === false) return;
+  if (!ART.ready) { loadArt().then(() => menuBackdrop()); return; }
+  if (!(G.grid.length && G.mission)) {
+    const mi = clamp(Math.min(save.unlocked, MISSIONS.length) - 1, 0, MISSIONS.length - 1);
+    try { prepMission(mi, 0); } catch (e) { console.warn('backdrop', e); return; }
+    resize();
+  }
+  if (G.player) { G.player.pos.set(-500, 0, -500); G.player.dead = false; }   // nobody for the guards to find
+  for (const a of G.actors) if (!a.dead && a.hostile && a.state === 'alert') { if (a.cover) dropCover(a, 9); a.state = 'idle'; }
+  G.alarm.on = false; $('#alarm').hidden = true; for (const g of G.grenades) scene.remove(g.m); G.grenades = [];
+  if (!G.menuBg) { G.menuBg = true; G.mcam = null; menu.classList.add('live'); fadeFrom(1); }
+}
+function menuShot() {   // a fresh shot: an open spot looking down its longest clear sight line, drifting forward
+  const open = []; for (let z = 1; z < G.Hh - 1; z++) for (let x = 1; x < G.W - 1; x++) { const c = cellAt(x, z); if (!walkable(c)) continue; let n = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (walkable(cellAt(x + dx, z + dz))) n++; if (n >= 3) open.push([x, z]); }
+  let best = null;
+  for (let t = 0; t < 14 && open.length; t++) { const [x, z] = pick(open), [cx, cz] = center(x, z), y = G.theme.outdoor ? rand(2.4, 4.6) : rand(1.7, Math.min(2.4, G.H - .5));
+    for (let k = 0; k < 8; k++) { const yaw = k * Math.PI / 4 + rand(-.2, .2), d = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)), hit = castRay(new V3(cx, y, cz), d, 60), L = hit ? hit.t : 60;
+      if (!best || L > best.L) best = { x: cx, y, z: cz, yaw, L, d }; } }
+  if (!best) return null;
+  const run = Math.min(5, best.L * .3), side = rand(-.25, .25);
+  return { t: 0, T: rand(9, 13), x0: best.x, z0: best.z, y: best.y, yaw0: best.yaw + side, yaw1: best.yaw - side, dx: best.d.x * run, dz: best.d.z * run, pitch: G.theme.outdoor ? -.06 : -.03 };
+}
+function menuCamera(dt) {
+  let c = G.mcam; if (!c || c.t > c.T) { c = G.mcam = menuShot(); if (!c) return; if (G.mcamN = (G.mcamN || 0) + 1, G.mcamN > 1) fadeFrom(.85); }
+  c.t += dt; const k = c.t / c.T, e = k * k * (3 - 2 * k);
+  camera.position.set(c.x0 + c.dx * e, c.y + Math.sin(c.t * .4) * .04, c.z0 + c.dz * e);
+  camera.rotation.set(c.pitch, lerp(c.yaw0, c.yaw1, e), 0, 'YXZ');
+  if (c.T - c.t < .7 && !c.out) { c.out = true; fadeTo(.7); }
+}
+function updateMenuWorld(dt) {
+  menuCamera(dt); updateLights(dt); updateDoors(dt);
+  for (const a of G.actors) if (!a.dead || a.deathT < 4.5) updateActor(a, dt);
+  if (G.player) G.player.pos.set(-500, 0, -500);
+}
+// fades: a black veil over everything for cuts and mission starts
+function fadeTo(sec) { const f = $('#fader'); f.style.transition = `opacity ${sec}s ease-in`; f.style.opacity = 1; }
+function fadeFrom(sec) { const f = $('#fader'); f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = `opacity ${sec}s ease-out`; f.style.opacity = 0; }
 function beginPlay() {
   G.state = 'play'; $('#introCard').hidden = true;
   camera.rotation.set(0, G.player.yaw, 0);
@@ -12180,6 +12234,8 @@ const menu = $('#menu');
 let menuRefresh = null; // re-renders the current screen once artwork arrives
 function showMenu(html, tab) {
   menu.hidden = false; menu.innerHTML = `<div class="folder" data-tab="${esc(tab || 'Case file')}">${html}</div>`; menu.scrollTop = 0;
+  menu.classList.remove('enter'); void menu.offsetWidth; menu.classList.add('enter');
+  setTimeout(menuBackdrop, 0);
   const first = menu.querySelector('.btn,.mrow:not([disabled])'); if (first && !touchMode) first.focus({ preventScroll: true });
 }
 function on(sel, fn) { menu.querySelectorAll(sel).forEach(el => el.addEventListener('click', e => { AU.init(); sfx('select'); fn(el, e); })); }
@@ -12193,7 +12249,7 @@ function titleScreen() {
       <div class="eyebrow">Directorate of Special Operations · Eyes only</div>
       <h1>Operation<br>Halcyon</h1>
       <div><span class="stamp">Top secret</span></div>
-      ${hero ? `<img class="photo" src="${hero}" alt="Agent Rook on the Vostrava Dam at dawn">` : ''}
+      ${hero ? `<div class="photo herocrop" role="img" aria-label="Agent Rook on the Vostrava Dam at dawn" style="background-image:url('${hero}')"></div>` : ''}
       <p class="tag">Three missions behind the Kurai range. Silenced pistols, knocked-off hats, slamming blast doors and a general with a satellite. You are Agent Rook.</p>
     </div>
     <div class="btnrow">
