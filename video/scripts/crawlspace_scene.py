@@ -123,23 +123,31 @@ class Nodes:
 
 
 def mold(m, color, amount):
-    """Colonies: grey-black haze, dense dark specks, and some pale fuzz."""
+    """Patchy growth: dull grey-green film, darker staining, pale powdery fuzz."""
     p = m.pos()
-    patch = m.math("ADD", m.noise(p, 3.1, 8, 0.62), amount)
-    haze = m.ramp(patch, 0.53, 0.72)
-    d1, c1 = m.voronoi(p, 95)
-    d2, _ = m.voronoi(p, 260)
-    grow = m.ramp(patch, 0.48, 0.70)
-    jitter = m.math("MULTIPLY", m.noise(p, 40, 3), 0.6)
-    size = m.math("MULTIPLY", grow, m.math("ADD", jitter, 0.28))
-    specks = m.math("SUBTRACT", 1.0, m.ramp(m.math("DIVIDE", d1, m.math("ADD", size, 0.001)), 0.55, 1.05))
-    fine = m.math("SUBTRACT", 1.0, m.ramp(m.math("DIVIDE", d2, m.math("ADD", size, 0.001)), 0.5, 1.1))
-    dark = m.math("MAXIMUM", m.math("MULTIPLY", specks, 0.93), m.math("MULTIPLY", fine, 0.8))
-    dark = m.math("MAXIMUM", dark, m.math("MULTIPLY", haze, m.ramp(m.noise(p, 22, 8, 0.7), 0.3, 0.62, 0.5, 0.95)))
-    tone = m.mix(m.noise(p, 55, 4), (0.008, 0.009, 0.007, 1), (0.05, 0.052, 0.04, 1))
-    color = m.mix(dark, color, tone)
-    fuzz = m.math("MULTIPLY", m.ramp(patch, 0.66, 0.8), m.ramp(m.noise(p, 70, 8, 0.8), 0.52, 0.68, 0.0, 0.6))
-    return m.mix(fuzz, color, (0.36, 0.38, 0.33, 1)), dark
+    # Uneven outlines: push the lookup around with finer noise
+    warp = m.t.nodes.new("ShaderNodeVectorMath")
+    warp.operation = "ADD"
+    wn = m.t.nodes.new("ShaderNodeTexNoise")
+    wn.inputs["Scale"].default_value, wn.inputs["Detail"].default_value = 13, 8
+    m.link(p, wn.inputs["Vector"])
+    amp = m.t.nodes.new("ShaderNodeVectorMath")
+    amp.operation = "SCALE"
+    amp.inputs["Scale"].default_value = 0.09
+    m.link(wn.outputs["Color"], amp.inputs[0])
+    m.link(p, warp.inputs[0])
+    m.link(amp.outputs[0], warp.inputs[1])
+    q = warp.outputs[0]
+    patch = m.math("ADD", m.noise(q, 3.4, 10, 0.66), amount)
+    grit = m.noise(p, 170, 6, 0.75)
+    mottle = m.noise(q, 26, 9, 0.72)
+    film = m.math("MULTIPLY", m.ramp(patch, 0.52, 0.70), m.ramp(m.math("ADD", mottle, m.math("MULTIPLY", grit, 0.35)), 0.50, 0.78, 0.12, 0.92))
+    stain = m.math("MULTIPLY", m.ramp(patch, 0.60, 0.76), m.ramp(mottle, 0.42, 0.60, 0.0, 0.85))
+    color = m.mix(film, color, m.mix(mottle, (0.055, 0.058, 0.045, 1), (0.15, 0.155, 0.125, 1)))
+    color = m.mix(stain, color, (0.017, 0.018, 0.014, 1))
+    pale_zone = m.ramp(m.noise(q, 5.2, 8, 0.65), 0.52, 0.64)
+    fuzz = m.math("MULTIPLY", m.math("MULTIPLY", m.ramp(patch, 0.50, 0.62), pale_zone), m.ramp(m.math("ADD", grit, m.math("MULTIPLY", mottle, 0.5)), 0.66, 0.86, 0.0, 0.8))
+    return m.mix(fuzz, color, (0.47, 0.49, 0.43, 1)), m.math("ADD", m.math("MULTIPLY", film, 0.4), fuzz)
 
 
 def lumber(name, amount=None, wet=False, file="wood_floor_worn"):
@@ -147,12 +155,12 @@ def lumber(name, amount=None, wet=False, file="wood_floor_worn"):
     uv = m.uv()
     info = m.t.nodes.new("ShaderNodeObjectInfo")
     # Take the varnish orange out and vary each board
-    c = m.hsv(m.tex(f"{file}_diff", uv), 0.62 if file == "wood_floor_worn" else 0.8, m.ramp(info.outputs["Random"], 0, 1, 1.0, 1.5))
-    c = m.mix(0.5, c, (0.92, 1, 0.80, 1), "MULTIPLY")
+    c = m.hsv(m.tex(f"{file}_diff", uv), 0.70 if file == "wood_floor_worn" else 0.9, m.ramp(info.outputs["Random"], 0, 1, 1.0, 1.5))
+    c = m.mix(0.5, c, (0.93, 0.98, 0.86, 1), "MULTIPLY")
     p = m.pos()
     if BEFORE:
         # Years of dust and water marks
-        c = m.mix(m.ramp(m.noise(p, 2.3, 7), 0.35, 0.75, 0.15, 0.7), c, (0.17, 0.135, 0.10, 1))
+        c = m.mix(m.ramp(m.noise(p, 2.3, 7), 0.35, 0.75, 0.05, 0.5), c, (0.15, 0.105, 0.07, 1))
     height = None
     if amount is not None and BEFORE:
         c, height = mold(m, c, amount)
@@ -169,7 +177,7 @@ def lumber(name, amount=None, wet=False, file="wood_floor_worn"):
 def block():
     m = Nodes("block")
     uv = m.uv()
-    c = m.hsv(m.tex("concrete_block_wall_diff", uv), 0.3, 2.6)
+    c = m.hsv(m.tex("concrete_block_wall_diff", uv), 0.2, 6.5)
     p = m.pos()
     sep = m.t.nodes.new("ShaderNodeSeparateXYZ")
     m.link(p, sep.inputs[0])
@@ -183,7 +191,7 @@ def block():
 def dirt():
     m = Nodes("dirt")
     uv = m.uv()
-    c = m.mix(1.0, m.hsv(m.tex("brown_mud_03_diff", uv), 1.15, 1.5), (1, 0.86, 0.7, 1), "MULTIPLY")
+    c = m.mix(1.0, m.hsv(m.tex("brown_mud_03_diff", uv), 0.75, 1.9), (1, 0.89, 0.76, 1), "MULTIPLY")
     geo = m.pos()
     sep = m.t.nodes.new("ShaderNodeSeparateXYZ")
     m.link(geo, sep.inputs[0])
@@ -231,7 +239,9 @@ def water():
 def liner():
     m = Nodes("liner")
     m.bsdf.inputs["Subsurface Weight"].default_value = 0.0
-    return m.finish((0.74, 0.75, 0.74, 1), 0.36, None, 0.5)
+    m.bsdf.inputs["Transmission Weight"].default_value = 0.0
+    p = m.pos()
+    return m.finish(m.mix(m.noise(p, 1.8, 5), (0.70, 0.71, 0.70, 1), (0.80, 0.81, 0.80, 1)), m.ramp(m.noise(p, 6, 4), 0.3, 0.7, 0.28, 0.45), None, 0.5)
 
 
 # ----------------------------------------------------------------- geometry
@@ -310,8 +320,8 @@ TOP = SOFFIT + JH
 GIRDER_Y = 2.35
 WATER = 0.012
 
-moldy = lumber("joist", 0.085)
-moldy_low = lumber("girder", 0.075)
+moldy = lumber("joist", 0.115)
+moldy_low = lumber("girder", 0.10)
 damp = lumber("post", 0.09, wet=True)
 cement = block()
 
@@ -326,7 +336,7 @@ for i in range(-6, 6):
         ob = timber((0.40, 0.06, 0.018), (x, 3.55 + 0.035 * s, SOFFIT + JH / 2), moldy, "X")
         ob.rotation_euler = (0, ang, 0)
 # Plank subfloor, laid across the joists
-sub = lumber("subfloor", 0.055, file="raw_plank_wall")
+sub = lumber("subfloor", 0.08, file="raw_plank_wall")
 quad([(-HW, Y0, TOP), (-HW, Y1, TOP), (HW, Y1, TOP), (HW, Y0, TOP)], sub, [(0, 0), (0, 2.7), (2.1, 2.7), (2.1, 0)])
 # Doubled girder, posts, shims and footings
 for dy in (-0.021, 0.021):
@@ -355,15 +365,20 @@ wall((vx + vw, Y1, -0.1), (HW, Y1, -0.1))
 for z0, z1 in ((-0.1, vz - vh_), (vz + vh_, TOP)):
     quad([(vx - vw, Y1, z0), (vx + vw, Y1, z0), (vx + vw, Y1, z1), (vx - vw, Y1, z1)], cement, [(0.2, z0 * W2), (0.2 + 2 * vw * W2, z0 * W2), (0.2 + 2 * vw * W2, z1 * W2), (0.2, z1 * W2)])
 steel = plain("steel", (0.32, 0.33, 0.33), 0.5, 0.9)
-for i in range(9):
+for i in range(1, 9, 2):
     z = vz - vh_ + 0.012 + i * 0.022
     quad([(vx - vw, Y1 - 0.012, z), (vx + vw, Y1 - 0.012, z), (vx + vw, Y1 + 0.012, z + 0.013), (vx - vw, Y1 + 0.012, z + 0.013)], steel, [(0, 0)] * 4)
 
 # Drain, water lines and cable
-abs_ = plain("abs", (0.018, 0.018, 0.019), 0.42)
 copper = plain("copper", (0.55, 0.27, 0.15), 0.38, 1.0)
 romex = plain("romex", (0.62, 0.60, 0.53), 0.5)
-tube([(-1.42, Y0, 0.88), (-1.42, 2.0, 0.84), (-1.42, Y1, 0.80)], 0.045, abs_)
+pvc = plain("pvc", (0.66, 0.65, 0.60), 0.4)
+primer = plain("primer", (0.20, 0.07, 0.24), 0.5)
+tube([(-1.42, Y0, 0.88), (-1.42, 2.0, 0.84), (-1.42, Y1, 0.80)], 0.045, pvc)
+for y in (1.35, 2.9):
+    z = 0.84 - (y - 2.0) * 0.0125
+    tube([(-1.42, y - 0.06, z), (-1.42, y + 0.06, z)], 0.053, pvc)
+    tube([(-1.42, y - 0.075, z), (-1.42, y + 0.075, z)], 0.0465, primer)
 for y in (0.9, 1.9, 3.2):
     for s in (-1, 1):
         quad([(-1.42 + s * 0.047, y, 0.80), (-1.42 + s * 0.047, y + 0.02, 0.80), (-1.42 + s * 0.047, y + 0.02, SOFFIT + 0.02), (-1.42 + s * 0.047, y, SOFFIT + 0.02)], steel, [(0, 0)] * 4)
@@ -371,6 +386,41 @@ for dx in (0, 0.07):
     tube([(1.36 + dx, Y0, 0.955), (1.36 + dx, Y1, 0.955)], 0.011, copper)
 tube([(-0.55 + 0.02 * math.sin(k * 2.1), Y0 + k * 0.6, SOFFIT - 0.008 - 0.022 * (k % 2)) for k in range(6)], 0.006, romex)
 tube([(-HW, 1.45, SOFFIT - 0.01), (-1.0, 1.42, SOFFIT - 0.05), (-0.2, 1.47, SOFFIT - 0.008), (0.7, 1.44, SOFFIT - 0.045), (HW, 1.46, SOFFIT - 0.01)], 0.006, romex)
+
+# Daylit garden behind the vent, seen through wire mesh
+if layer != "depth":
+    g = Nodes("garden")
+    em = g.t.nodes.new("ShaderNodeEmission")
+    em.inputs[1].default_value = 0.35 if BEFORE else 1.2
+    leaf = g.ramp(g.noise(g.pos(), 16, 6), 0.4, 0.62)
+    g.link(g.mix(leaf, (0.10, 0.20, 0.05, 1), (0.75, 0.88, 0.80, 1)), em.inputs[0])
+    g.link(em.outputs[0], g.out.inputs[0])
+    if layer == "ambient":
+        quad([(vx - 0.6, Y1 + 0.5, vz - 0.4), (vx + 0.6, Y1 + 0.5, vz - 0.4), (vx + 0.6, Y1 + 0.5, vz + 0.4), (vx - 0.6, Y1 + 0.5, vz + 0.4)], g.mat, [(0, 0)] * 4)
+
+# Dusty cobwebs, and roots and threads hanging from the framing
+if BEFORE:
+    web = plain("web", (0.62, 0.60, 0.55), 0.9, 0, 0.1)
+    root = plain("root", (0.24, 0.17, 0.11), 0.9, 0, 0.1)
+    U = random.uniform
+    for _ in range(38):
+        i, y = random.randrange(-4, 4), U(1.35, 4.2)
+        xa, xb = 0.2 + i * 0.406, 0.2 + (i + 1) * 0.406
+        hub = Vector((U(xa, xb), y, U(SOFFIT + 0.02, TOP - 0.03)))
+        for _ in range(random.randrange(5, 12)):
+            end = Vector((random.choice((xa + 0.02, xb - 0.02)), y + U(-0.16, 0.16), U(SOFFIT, TOP - 0.01)))
+            mid = (hub + end) / 2 - Vector((0, 0, U(0.005, 0.045)))
+            tube([hub, mid, end], U(0.00012, 0.00032), web)
+    for _ in range(46):
+        x, y = 0.2 + random.randrange(-5, 6) * 0.406 + U(-0.02, 0.02), U(1.3, 4.4)
+        n = U(0.05, 0.26)
+        tube([(x, y, SOFFIT), (x + U(-0.02, 0.02), y + U(-0.02, 0.02), SOFFIT - n * 0.5), (x + U(-0.05, 0.05), y + U(-0.04, 0.04), SOFFIT - n)], U(0.0005, 0.0014), random.choice((web, root)))
+    for x in (-0.95, 0.72):
+        for _ in range(16):
+            sx, h = random.choice((-1, 1)), U(0.08, 0.3)
+            a = Vector((x + sx * 0.045, GIRDER_Y - U(-0.04, 0.045), 0.79 - h))
+            b = Vector((x + sx * U(0.1, 0.38), GIRDER_Y - U(0, 0.04), 0.79))
+            tube([a, (a + b) / 2 - Vector((0, 0, U(0.01, 0.04))), b], U(0.0002, 0.0005), web)
 
 # ------------------------------------------------------------------- ground
 def smooth_noise(x, y, f, seed):
@@ -388,23 +438,23 @@ if BEFORE:
     im.colorspace_settings.name = "Non-Color"
     dw, dh = im.size
     d = np.array(im.pixels[:], dtype=np.float32).reshape(dh, dw, 4)[:, :, 0]
-    u, v = gx / 1.9 + 0.5, gy / 1.9
+    u, v = gx / 1.9 + 0.08, gy / 1.9 + 0.3
     fx, fy = (u % 1) * dw, (v % 1) * dh
     x0, y0 = fx.astype(int) % dw, fy.astype(int) % dh
     ax, ay = fx % 1, fy % 1
     s = lambda j, i: d[j % dh, i % dw]
     disp = (s(y0, x0) * (1 - ax) + s(y0, x0 + 1) * ax) * (1 - ay) + (s(y0 + 1, x0) * (1 - ax) + s(y0 + 1, x0 + 1) * ax) * ay
-    gz = 0.045 + (disp - disp.mean()) * 0.075 + 0.025 * smooth_noise(gx, gy, 2.4, 1)
+    gz = 0.045 + (disp - disp.mean()) * 0.042 + 0.025 * smooth_noise(gx, gy, 2.4, 1)
     bowl = np.exp(-(((gx + 0.28) / 0.62) ** 2 + ((gy - 1.55) / 0.55) ** 2) ** 1.4)
     gz -= 0.075 * bowl
     ground = dirt()
 else:
     # Heavy plastic sheet: broad lumps from the soil plus sharp tension folds
-    gz = 0.03 + 0.010 * smooth_noise(gx, gy, 2.6, 1) + 0.0025 * smooth_noise(gx, gy, 9, 5)
+    gz = 0.035 + 0.030 * smooth_noise(gx, gy, 2.6, 1) + 0.010 * smooth_noise(gx, 0.45 * gy, 8, 5) + 0.003 * smooth_noise(gx, gy, 21, 8)
     r = np.random.default_rng(21)
     for _ in range(95):
         cx, cy, a = r.uniform(-HW, HW), r.uniform(Y0, Y1), r.normal(0.25, 0.75)
-        length, thick, amp = r.uniform(0.25, 1.1), r.uniform(0.006, 0.016), r.uniform(0.002, 0.008)
+        length, thick, amp = r.uniform(0.25, 1.1), r.uniform(0.014, 0.045), r.uniform(0.003, 0.010)
         along = (gx - cx) * np.cos(a) + (gy - cy) * np.sin(a)
         across = -(gx - cx) * np.sin(a) + (gy - cy) * np.cos(a) + r.uniform(-0.12, 0.12) * along**2 + 0.012 * np.sin(along * r.uniform(5, 11))
         gz += amp * np.exp(-((along / length) ** 4) - np.abs(across) / thick)

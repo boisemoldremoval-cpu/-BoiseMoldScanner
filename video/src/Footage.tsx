@@ -97,6 +97,8 @@ const fragmentShader = /* glsl */ `
     float beam = 0.9 * hot + 0.62 * cone + ring + 0.055;
     vec3 c = texture2D(flash, vUv).rgb * beam * power * 1.7;
     c += texture2D(ambient, vUv).rgb * day;
+    // Light scattering off dust in the air
+    c += vec3(0.95, 0.93, 0.85) * power * (0.012 * hot + 0.006);
     c = film(c * 1.05);
     c = pow(c, vec3(1.0 / 2.2));
     vec2 px = floor(gl_FragCoord.xy / 1.5);
