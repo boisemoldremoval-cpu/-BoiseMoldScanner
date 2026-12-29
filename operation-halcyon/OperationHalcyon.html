@@ -9370,6 +9370,10 @@ function placeActor(a) {
 //  Collision, rays, line of sight
 // =====================================================================
 function walkable(c) { return c && !c.wall && !c.crate && !c.solidObj && !(c.door && c.door.locked); }
+function nadeSolid(cx, cz, y) {   // grenades sail over crates (and land on them); walls and shut doors stop them at any height
+  const c = cellAt(cx, cz); if (!c) return true;
+  return c.wall || ((c.crate || c.solidObj) && y < CRATE_H) || (c.door && c.door.open < .85);
+}
 function solidCell(cx, cz) {
   const c = cellAt(cx, cz); if (!c) return true;
   return c.wall || c.crate || c.solidObj || (c.door && c.door.open < .85);
@@ -9993,6 +9997,30 @@ function updateCover(a, dt, D, dist) {
   if (c.t > c.hold || a.flinch > 0) { c.phase = 'hide'; c.t = 0; c.hold = rand(.8, 1.9); }
   return spd;
 }
+// ---------- guard grenades: flush a player who has gone to ground ----------
+function guardGrenade(a, dt, dist) {
+  const p = G.player;
+  if (a.throwT > 0) {   // overhand throw: wind up, release a third of the way in, follow through
+    a.throwT -= dt; a.pose = 'idle'; turnTo(a, Math.atan2(a.nadeT.x - a.pos.x, a.nadeT.z - a.pos.z), dt, 8);
+    if (!a.nadeOut && a.throwT < .42) { a.nadeOut = true;
+      const tx = a.nadeT.x, tz = a.nadeT.z, d = Math.max(2, Math.hypot(tx - a.pos.x, tz - a.pos.z)), g = 18;
+      let th = .87; if (!G.theme.outdoor) th = clamp(Math.atan(4 * Math.max(.4, G.H - 2.1) / d), .26, .87);   // flatter under a ceiling
+      const v = Math.sqrt(d * g / Math.sin(2 * th)) * .86, hx = (tx - a.pos.x) / d, hz = (tz - a.pos.z) / d;
+      const o = new V3(a.pos.x + hx * .4 - hz * .25, 1.95, a.pos.z + hz * .4 + hx * .25);
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 0), lam(0x3d4a2a)); m.position.copy(o); scene.add(m);
+      G.grenades.push({ m, v: new V3(hx * v * Math.cos(th), v * Math.sin(th), hz * v * Math.cos(th)), fuse: 3.1, src: 'guard', guard: true });
+      sfx('throw', a.pos); }
+    return true;
+  }
+  a.blindT = a.sees ? 0 : (a.blindT || 0) + dt;
+  if (a.nades == null) a.nades = a.kind === 'boss' ? 2 : Math.random() < .55 ? 1 : 0;
+  if (a.nades <= 0 || (G.nadeCD || 0) > 0 || a.blindT < 2.5 || a.blindT > 8 || dist < 6 || dist > 22 || p.dead) return false;
+  if (Math.hypot(p.pos.x - a.lastKnown.x, p.pos.z - a.lastKnown.z) > 3.5) return false;   // only where they last saw you, and you haven't moved
+  const tx = p.pos.x + rand(-1.2, 1.2), tz = p.pos.z + rand(-1.2, 1.2);
+  if (!hasLOS(a.pos.x, 2.1, a.pos.z, tx, G.theme.outdoor ? 2.6 : Math.min(2.4, G.H - .6), tz)) return false;   // over crates, not through walls
+  a.nades--; G.nadeCD = rand(10, 15); a.throwT = .75; a.nadeOut = false; a.nadeT = { x: tx, z: tz }; a.crouching = false;
+  return true;
+}
 function updateHostile(a, dt) {
   const D = DIFFS[G.diff], p = G.player;
   const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z, dist = Math.hypot(dx, dz);
@@ -10014,6 +10042,7 @@ function updateHostile(a, dt) {
     } else { a.lookT -= dt; if (a.lookT <= 0) { a.lookT = rand(2.5, 5); a.lookTarget = a.baseHeading + rand(-.9, .9); } if (a.lookTarget != null) turnTo(a, a.lookTarget, dt, 1.5); }
     return spd;
   }
+  if (guardGrenade(a, dt, dist)) return 0;
   if (a.cover) { if (a.sees) a.lostT = 0; return updateCover(a, dt, D, dist); }
   a.coverCD = (a.coverCD ?? rand(.3, 1.5)) - dt; a.crouching = false;
   if (a.useCover == null) a.useCover = a.kind === 'boss' || Math.random() < .75;   // most take cover, some always push
@@ -10121,6 +10150,7 @@ function animate(a, dt) {
     if (a.pose === 'run' && !a.longGun) rA += sw * .2;
   }
   if (a.pose === 'cower') { rA = lA = -2.45; rZ = -.45; lZ = .45; fr = fl = -1.95; }   // forearms over the head
+  if (a.throwT > 0) { const u = 1 - a.throwT / .75; lA = u < .33 ? lerp(-.3, -2.9, u / .33) : lerp(-2.9, -.9, (u - .33) / .67); lZ = .25; fl = u < .33 ? -1.6 : -.3; }   // wind up behind the head, whip forward
   P.armL.rotation.x = lerp(P.armL.rotation.x, lA, k); P.armR.rotation.x = lerp(P.armR.rotation.x, rA, k);
   P.armL.rotation.z = lerp(P.armL.rotation.z, lZ - (a.armSpread || 0), k); P.armR.rotation.z = lerp(P.armR.rotation.z, rZ + (a.armSpread || 0), k);
   if (P.shinL) {
@@ -11718,9 +11748,10 @@ function drawHUD() {
       if (t) { hx.save(); hx.textAlign = 'center'; hx.font = '600 15px Oswald, "Arial Narrow", sans-serif'; hx.shadowColor = '#000'; hx.shadowBlur = 4; hx.fillStyle = col; const tw = hx.measureText(t).width + 18; hx.globalAlpha = .5; hx.fillStyle = '#05080a'; hx.fillRect(w / 2 - tw / 2, h / 2 + 46, tw, 22); hx.fillStyle = col; hx.globalAlpha = .7 + .3 * Math.sin(G.time * 6); hx.fillText(t, w / 2, h / 2 + 62); hx.restore(); } } }
   // grenade warning: icon and an arrow toward any live grenade close by
   for (const gr of G.grenades) { const dx = gr.m.position.x - p.pos.x, dz = gr.m.position.z - p.pos.z, dd = Math.hypot(dx, dz); if (dd > 7) continue;
-    const f = playerForward(), th = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z), ph = th - Math.PI / 2, R = Math.min(w, h) * .14, gx = w / 2 + Math.cos(ph) * R, gy = h / 2 + Math.sin(ph) * R, al = .55 + .45 * Math.sin(G.time * 14);
+    const f = playerForward(), th = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z), ph = th - Math.PI / 2, R = Math.min(w, h) * .14, gx = w / 2 + Math.cos(ph) * R, gy = h / 2 + Math.sin(ph) * R, al = .78 + .22 * Math.sin(G.time * 14);
     hx.save(); hx.globalAlpha = al; hx.fillStyle = 'rgba(0,0,0,.5)'; hx.beginPath(); hx.arc(gx, gy, 17, 0, Math.PI * 2); hx.fill();
     hx.fillStyle = '#ffb030'; hx.beginPath(); hx.ellipse(gx, gy + 2, 7, 8.5, 0, 0, Math.PI * 2); hx.fill(); hx.fillRect(gx - 3, gy - 10, 6, 4); hx.fillRect(gx + 2, gy - 9, 6, 2);
+    hx.font = '700 11px Oswald, sans-serif'; hx.textAlign = 'center'; hx.fillText('GRENADE', gx, gy + 31);
     hx.beginPath(); hx.moveTo(w / 2 + Math.cos(ph) * (R + 27), h / 2 + Math.sin(ph) * (R + 27)); hx.lineTo(w / 2 + Math.cos(ph - .09) * (R + 19), h / 2 + Math.sin(ph - .09) * (R + 19)); hx.lineTo(w / 2 + Math.cos(ph + .09) * (R + 19), h / 2 + Math.sin(ph + .09) * (R + 19)); hx.fill(); hx.restore(); }
   // compass strip: heading, plus red ticks for guards who have just fired
   if (modernOn()) { const cw = Math.min(420, w * .5), cx0 = w / 2 - cw / 2, cy0 = touchMode ? 14 : 18, f = playerForward(), hd = Math.atan2(f.x, -f.z), span = Math.PI * .75;
@@ -11907,7 +11938,7 @@ function update(dt) {
   const p = G.player;
   updateLights(dt);
   if (G.state === 'intro') { G.intro += dt; introCamera(); if (G.intro > 4.2) beginPlay(); updateDoors(dt); for (const a of G.actors) updateActor(a, dt); return; }
-  G.time += dt; lockMsgT -= dt; exitMsgT -= dt;
+  G.time += dt; lockMsgT -= dt; exitMsgT -= dt; G.nadeCD = (G.nadeCD || 0) - dt;
   if (p.dead) { p.deathT += dt; if (p.deathT > 1.9 && G.state === 'play') showDeathCard(); }
   else updatePlayer(dt);
   if (!p.dead && G.state === 'play') { G.cpT = (G.cpT || 0) + dt; if (G.cpT > 75 && !G.alarm.on && p.health > .5 && !G.actors.some(a => !a.dead && a.hostile && a.state === 'alert')) saveCheckpoint(true); }
@@ -11986,8 +12017,9 @@ function updateMisc(dt) {
   // grenades
   for (const g of G.grenades) {
     g.fuse -= dt; g.v.y -= 18 * dt; const np = g.m.position.clone().addScaledVector(g.v, dt);
-    if (solidCell(Math.floor(np.x / S), Math.floor(g.m.position.z / S))) { g.v.x *= -.4; np.x = g.m.position.x; sfx('bounce', np); }
-    if (solidCell(Math.floor(np.x / S), Math.floor(np.z / S))) { g.v.z *= -.4; np.z = g.m.position.z; sfx('bounce', np); }
+    if (nadeSolid(Math.floor(np.x / S), Math.floor(g.m.position.z / S), np.y - .1)) { g.v.x *= -.4; np.x = g.m.position.x; sfx('bounce', np); }
+    if (nadeSolid(Math.floor(np.x / S), Math.floor(np.z / S), np.y - .1)) { g.v.z *= -.4; np.z = g.m.position.z; sfx('bounce', np); }
+    { const c = cellAt(Math.floor(np.x / S), Math.floor(np.z / S)); if (c && (c.crate || c.solidObj) && np.y < CRATE_H + .13 && g.m.position.y >= CRATE_H + .1) { np.y = CRATE_H + .13; if (g.v.y < -1.5) sfx('bounce', np); g.v.y *= -.35; g.v.x *= .6; g.v.z *= .6; } }   // landed on top of a crate
     if (np.y < .13) { np.y = .13; if (g.v.y < -1.5) sfx('bounce', np); g.v.y *= -.35; g.v.x *= .6; g.v.z *= .6; }
     if (!G.theme.outdoor && np.y > G.H - .15) { np.y = G.H - .15; g.v.y = -Math.abs(g.v.y) * .4; }
     g.m.position.copy(np); g.m.rotation.x += dt * 8;
@@ -12088,6 +12120,7 @@ function respawnAtCheckpoint() {
   p.pos.copy(c.pos); p.weapon = null; switchWeapon(c.weapon);
   // the guards that were hunting you lose you; reinforcements already in the base stay where they are
   G.alarm.on = false; G.alarm.t = 0; $('#alarm').hidden = true;
+  for (const g of G.grenades) scene.remove(g.m); G.grenades = []; G.nadeCD = 8;
   for (const a of G.actors) if (!a.dead && a.hostile && a.state === 'alert') { dropCover(a, 2); a.state = 'idle'; a.lostT = 0; a.aimT = 0; if (a.pos.distanceTo(c.pos) < 7) { a.aimT = -2; } }
   camera.rotation.set(p.pitch, p.yaw, 0); MUS.play(G.mission.track);
   G.state = 'play'; last = performance.now(); addMsg('Back at the checkpoint');
