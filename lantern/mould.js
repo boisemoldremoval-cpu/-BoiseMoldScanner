@@ -58,7 +58,7 @@ function yoke(A) { const R0 = A.fit?.sr, B = A.bod; if (!R0 || !A.arms[1]) retur
 const slimLegs = (legs, k, H) => { for (const l of legs) { const L = []; l.traverse(m => { if (m.isMesh) L.push(m); }); bend(l, L, (x, y, z) => { const t = clamp(-y / H, 0, 1), s = lerp(1, k, sm(.02, .3, t)) * lerp(1, 1.12 / k, sm(.8, .92, t)); return [x * s, y, z * s]; }); } };
 const flat = B => B.children.filter(m => m.isMesh && m.geometry);
 const BEAST = {
-  biscuit: A => { bend(A.bod, flat(A.bod), (x, y, z) => { const mid = 1.24, k = along([[-1.2, .98], [-.75, .9], [-.35, .8], [.1, 1.12], [.5, 1.06], [.8, .92]], x); return [x, y > 1.62 || x > .55 ? y : mid + (y - mid) * k, z * k]; }); slimLegs(A.quad, .66, 1.1); A.head.scale.set(1.12, 1.16, 1.2); for (const e of A.ears) e.scale.set(1.05, 1.22, 1.05); },
+  biscuit: A => { bend(A.bod, flat(A.bod), (x, y, z) => { const mid = 1.24, k = along([[-1.2, .98], [-.75, .98], [-.35, 1.0], [.1, 1.12], [.5, 1.06], [.8, .92]], x); return [x, y > 1.62 || x > .55 ? y : mid + (y - mid) * k, z * k]; }); slimLegs(A.quad, .66, 1.1); A.head.scale.set(1.12, 1.16, 1.2); for (const e of A.ears) e.scale.set(1.05, 1.22, 1.05); },
   goose: A => { const up = (x, y) => sm(.42, .78, y) * sm(.05, .2, x) * .2; bend(A.bod, flat(A.bod), (x, y, z) => { const n = sm(.46, .56, y) * sm(.1, .2, x), c = .27, s = 1 - n * .22; return [(x - c) * s + c, y + up(x, y), z * s]; }); A.head.position.y += .2; A.head.scale.setScalar(1.24); slimLegs(A.gl, .8, .24); },
   woolly: A => { for (const g of A.bod.children) if (g.isGroup && g !== A.head && g !== A.tail) { g.scale.set(1.02, 1.12, 1.1); g.position.y -= .03; } slimLegs(A.quad, .58, .42); A.head.scale.set(1.08, 1.2, 1.12); A.head.position.y += .05; }
 };
