@@ -4073,9 +4073,25 @@ function gunMesh(id, M, opts = {}) {
 // enemy weapons from the same models (enemy gun space has the barrel along +z)
 const EGM = {};
 function enemyGunMat(id, name) { if (name === 'Tex') return gunTexMat(id, true); const k = (HQ ? 'h' : 'l') + id + name; if (!EGM[k]) { const [c, metal, rough] = (GUNCOL_OVR[id] && GUNCOL_OVR[id][name]) || GUNCOL[name] || [0x444444, .5, .5]; EGM[k] = milMat(c, name === 'Black' || /Wood/.test(name) ? 'polymer' : 'metal', rough, null, Math.min(metal, .6)); } return EGM[k]; }
+// enemy guns: their dozen-plus parts never move, so each gun type is merged once into one mesh per material and shared by every guard carrying it
+const GUN_MERGED = {};
+function mergedGun(id, g) {
+  const key = (HQ ? 'h' : 'l') + id;
+  if (!GUN_MERGED[key]) {
+    g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), byMat = new Map();
+    g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(m);
+      if (!byMat.has(o.material)) byMat.set(o.material, []); byMat.get(o.material).push(geo); });
+    GUN_MERGED[key] = [...byMat].map(([mat, gs]) => { let n = 0; for (const q of gs) n += q.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2); let k = 0;
+      for (const q of gs) { const c = q.attributes.position.count; P.set(q.attributes.position.array, k * 3); if (q.attributes.normal) N.set(q.attributes.normal.array, k * 3); if (q.attributes.uv) U.set(q.attributes.uv.array, k * 2); k += c; q.dispose(); }
+      const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3)); m.setAttribute('uv', new THREE.BufferAttribute(U, 2)); m.computeBoundingSphere(); return [m, mat]; });
+  }
+  const out = new THREE.Group(); out.position.copy(g.position); out.quaternion.copy(g.quaternion); out.scale.copy(g.scale);
+  for (const [geo, mat] of GUN_MERGED[key]) { const mm = new THREE.Mesh(geo, mat); mm.castShadow = true; out.add(mm); }
+  return out;
+}
 function gunModel3(type) {
   const id = type === 'pistol' ? 'pk9' : type, D = ART.guns[id]; if (!D) return null;
-  const rb = id === 'pk9' && rbPistolOn(), o = new THREE.Group(), r = rb ? rbPistol(true) : gunMesh(id, n => enemyGunMat(id, n), { noSilencer: true, cache: true }); r.g.rotation.y = Math.PI; o.add(r.g);
+  const rb = id === 'pk9' && rbPistolOn(), o = new THREE.Group(), r = rb ? rbPistol(true) : gunMesh(id, n => enemyGunMat(id, n), { noSilencer: true, cache: true }); r.g.rotation.y = Math.PI; o.add(rb ? r.g : mergedGun(id, r.g));
   const mz = rb ? ART.fparms.pistol.muzzleBare : id === 'pk9' ? [0, .065, -.17] : D.muzzle; o.userData.muzzle = new V3(-mz[0], mz[1], -mz[2] + .03);
   return o;
 }
@@ -4103,6 +4119,7 @@ function humGeo(vn) {
   g.setAttribute('skinIndex', A.skinIndex); g.setAttribute('skinWeight', A.skinWeight);
   g.setAttribute('uv2', A.uv);
   for (const [s, c, m] of H.groups) g.addGroup(s, c, m);
+  packGroups(g);
   if (H.variants[vn].ao) {   // ambient occlusion baked per person: eye sockets, under the jaw, armpits, between the legs
     const ao = humDec(H.variants[vn].ao, Uint8Array), col = new Float32Array(ao.length * 3);
     for (let i = 0; i < ao.length; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = Math.pow(ao[i] / 255, 1.3);
@@ -4156,7 +4173,15 @@ function rbGeo(id) {
     g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(humDec(S.bodyIndex, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(bw, 4));
   } else { g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(humDec(S.skinIndex, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
   for (const [st, c, m] of S.groups) g.addGroup(st, c, m);
+  packGroups(g);
   return RB.geo[id] = g;
+}
+// a body split into many index ranges that reuse the same few materials: reorder so each material is one range (one draw call)
+function packGroups(g) {
+  const G0 = g.groups, mats = [...new Set(G0.map(q => q.materialIndex))]; if (mats.length === G0.length || !g.index) return;
+  const src = g.index.array, out = new src.constructor(src.length); let k = 0; g.clearGroups();
+  for (const mi of mats) { const st = k; for (const q of G0) if (q.materialIndex === mi) { out.set(src.subarray(q.start, q.start + q.count), k); k += q.count; } g.addGroup(st, k - st, mi); }
+  g.setIndex(new THREE.BufferAttribute(out.subarray(0, k), 1));
 }
 function rbMat(id, part, MP) {
   const camo = part === 'body' || part === 'helmet' || part === 'equipment', k = id + part + (camo ? MP.key : ''); if (RB.mats[k]) return RB.mats[k];
@@ -5343,7 +5368,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { playerFire, VML, givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { get scene() { return scene; }, playerFire, VML, givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
