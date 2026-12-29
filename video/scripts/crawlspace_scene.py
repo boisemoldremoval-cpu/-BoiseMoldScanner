@@ -1,5 +1,6 @@
 """Path-traced crawl space for the ad (Blender / Cycles, `pip install bpy`).
 
+python scripts/make-mold-texture.py TEXTURES   (once)
 python scripts/crawlspace_scene.py VIEW STATE LAYER OUT TEXTURES [scale] [samples]
   VIEW   wide | joist | water | post
   STATE  before | after
@@ -122,35 +123,63 @@ class Nodes:
         return self.mat
 
 
-def mold(m, color, amount):
-    """Patchy growth: dull grey-green film, darker staining, pale powdery fuzz."""
+def mold(m, color, amount, joints):
+    """Colonies from make-mold-texture.py, appearing where the wood is damp.
+
+    joints: "side" is dampest near the subfloor, "ceiling" beside each joist.
+    """
     p = m.pos()
-    # Uneven outlines: push the lookup around with finer noise
-    warp = m.t.nodes.new("ShaderNodeVectorMath")
-    warp.operation = "ADD"
-    wn = m.t.nodes.new("ShaderNodeTexNoise")
-    wn.inputs["Scale"].default_value, wn.inputs["Detail"].default_value = 13, 8
-    m.link(p, wn.inputs["Vector"])
-    amp = m.t.nodes.new("ShaderNodeVectorMath")
-    amp.operation = "SCALE"
-    amp.inputs["Scale"].default_value = 0.09
-    m.link(wn.outputs["Color"], amp.inputs[0])
-    m.link(p, warp.inputs[0])
-    m.link(amp.outputs[0], warp.inputs[1])
-    q = warp.outputs[0]
-    patch = m.math("ADD", m.noise(q, 3.4, 10, 0.66), amount)
-    grit = m.noise(p, 170, 6, 0.75)
-    mottle = m.noise(q, 26, 9, 0.72)
-    film = m.math("MULTIPLY", m.ramp(patch, 0.52, 0.70), m.ramp(m.math("ADD", mottle, m.math("MULTIPLY", grit, 0.35)), 0.50, 0.78, 0.12, 0.92))
-    stain = m.math("MULTIPLY", m.ramp(patch, 0.60, 0.76), m.ramp(mottle, 0.42, 0.60, 0.0, 0.85))
-    color = m.mix(film, color, m.mix(mottle, (0.055, 0.058, 0.045, 1), (0.15, 0.155, 0.125, 1)))
-    color = m.mix(stain, color, (0.017, 0.018, 0.014, 1))
-    pale_zone = m.ramp(m.noise(q, 5.2, 8, 0.65), 0.52, 0.64)
-    fuzz = m.math("MULTIPLY", m.math("MULTIPLY", m.ramp(patch, 0.50, 0.62), pale_zone), m.ramp(m.math("ADD", grit, m.math("MULTIPLY", mottle, 0.5)), 0.66, 0.86, 0.0, 0.8))
-    return m.mix(fuzz, color, (0.47, 0.49, 0.43, 1)), m.math("ADD", m.math("MULTIPLY", film, 0.4), fuzz)
+    info = m.t.nodes.new("ShaderNodeObjectInfo")
+
+    def vec(op, a, b):
+        n = m.t.nodes.new("ShaderNodeVectorMath")
+        n.operation = op
+        m.put(a, n.inputs[0])
+        m.put(b, n.inputs[3 if op == "SCALE" else 1])
+        return n.outputs[0]
+
+    # Project straight onto each face, shifted per board so none repeat
+    shift = m.t.nodes.new("ShaderNodeCombineXYZ")
+    for i, k in enumerate((1.0, 7.3, 3.7)):
+        m.link(m.math("MULTIPLY", info.outputs["Random"], k), shift.inputs[i])
+    # Object space, because box projection picks its plane from the object normal
+    local = m.t.nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    at = vec("ADD", vec("SCALE", local, 0.5), shift.outputs[0])
+
+    def box(file, data):
+        n = m.t.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(f"{TEX}/{file}.png", check_existing=True)
+        n.image.alpha_mode = "CHANNEL_PACKED"
+        if data:
+            n.image.colorspace_settings.name = "Non-Color"
+        n.projection, n.projection_blend = "BOX", 0.0
+        m.link(at, n.inputs[0])
+        return n
+
+    growth, birth = box("mold_color", False), box("mold_birth", True)
+    sep = m.t.nodes.new("ShaderNodeSeparateXYZ")
+    m.link(p, sep.inputs[0])
+    if joints == "ceiling":
+        gap = m.math("PINGPONG", m.math("SUBTRACT", sep.outputs[0], 0.2 - 0.406 * 10), 0.203)
+        corner = m.ramp(gap, 0.02, 0.14, 0.34, 0.0)
+    else:
+        corner = m.ramp(sep.outputs[2], SOFFIT + 0.03, TOP, 0.0, 0.40)
+    big = m.ramp(m.noise(p, 2.3, 6, 0.6), 0.40, 0.62)
+    damp = m.math("ADD", m.math("ADD", m.math("MULTIPLY", big, 0.95), corner), amount)
+    # Tan water stain with a darker rim, under and around the growth
+    rag = m.math("ADD", damp, m.math("MULTIPLY", m.math("SUBTRACT", m.noise(p, 11, 8, 0.65), 0.5), 0.5))
+    color = m.mix(m.ramp(rag, 0.38, 0.62, 0.0, 0.42), color, (0.16, 0.095, 0.042, 1))
+    rim = m.math("MULTIPLY", m.ramp(rag, 0.36, 0.42), m.ramp(rag, 0.42, 0.50, 0.40, 0.0))
+    color = m.mix(rim, color, (0.075, 0.042, 0.02, 1))
+    # Thin grey-green bloom between the colonies
+    bloom = m.math("MULTIPLY", m.ramp(damp, 0.45, 1.0, 0.0, 0.50), m.ramp(m.noise(p, 60, 8, 0.8), 0.40, 0.66))
+    color = m.mix(bloom, color, (0.075, 0.078, 0.055, 1))
+    alive = m.ramp(m.math("SUBTRACT", damp, birth.outputs[0]), -0.02, 0.05)
+    cover = m.math("MULTIPLY", growth.outputs[1], alive)
+    return m.mix(m.math("MULTIPLY", cover, 0.96), color, m.mix(1.0, growth.outputs[0], (0.72, 0.72, 0.72, 1), "MULTIPLY")), cover
 
 
-def lumber(name, amount=None, wet=False, file="wood_floor_worn"):
+def lumber(name, amount=None, wet=False, joints="side", file="wood_floor_worn"):
     m = Nodes(name)
     uv = m.uv()
     info = m.t.nodes.new("ShaderNodeObjectInfo")
@@ -163,7 +192,7 @@ def lumber(name, amount=None, wet=False, file="wood_floor_worn"):
         c = m.mix(m.ramp(m.noise(p, 2.3, 7), 0.35, 0.75, 0.05, 0.5), c, (0.15, 0.105, 0.07, 1))
     height = None
     if amount is not None and BEFORE:
-        c, height = mold(m, c, amount)
+        c, height = mold(m, c, amount, joints)
     if wet and BEFORE:
         sep = m.t.nodes.new("ShaderNodeSeparateXYZ")
         m.link(p, sep.inputs[0])
@@ -320,9 +349,9 @@ TOP = SOFFIT + JH
 GIRDER_Y = 2.35
 WATER = 0.012
 
-moldy = lumber("joist", 0.115)
-moldy_low = lumber("girder", 0.10)
-damp = lumber("post", 0.09, wet=True)
+moldy = lumber("joist", 0.10)
+moldy_low = lumber("girder", 0.17)
+damp = lumber("post", 0.55, wet=True)
 cement = block()
 
 # Joists at 16 inches on centre
@@ -336,7 +365,7 @@ for i in range(-6, 6):
         ob = timber((0.40, 0.06, 0.018), (x, 3.55 + 0.035 * s, SOFFIT + JH / 2), moldy, "X")
         ob.rotation_euler = (0, ang, 0)
 # Plank subfloor, laid across the joists
-sub = lumber("subfloor", 0.08, file="raw_plank_wall")
+sub = lumber("subfloor", 0.04, joints="ceiling", file="raw_plank_wall")
 quad([(-HW, Y0, TOP), (-HW, Y1, TOP), (HW, Y1, TOP), (HW, Y0, TOP)], sub, [(0, 0), (0, 2.7), (2.1, 2.7), (2.1, 0)])
 # Doubled girder, posts, shims and footings
 for dy in (-0.021, 0.021):
