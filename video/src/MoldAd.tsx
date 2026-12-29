@@ -68,8 +68,9 @@ const Headline: React.FC<{
   name: string;
   color?: string;
   until?: number;
+  top?: number;
   children: React.ReactNode;
-}> = ({ name, color = "#fff8ea", until = 9999, children }) => {
+}> = ({ name, color = "#fff8ea", until = 9999, top = 1130, children }) => {
   const frame = useCurrentFrame();
   return (
     <Interactive.Div
@@ -78,7 +79,7 @@ const Headline: React.FC<{
         position: "absolute",
         left: 80,
         right: 80,
-        top: 1130,
+        top,
         fontSize: 164,
         fontWeight: 700,
         lineHeight: 0.94,
@@ -138,7 +139,11 @@ const After: React.FC<{ photo: string }> = ({ photo }) => {
           />
         )}
         {photo ? <Shade /> : null}
-        <Headline name="We remove it" color={photo ? "#fff8ea" : "#17201c"}>
+        <Headline
+          name="We remove it"
+          top={1300}
+          color={photo ? "#fff8ea" : "#17201c"}
+        >
           We
           <br />
           remove it.
@@ -285,7 +290,7 @@ export const MoldAd: React.FC<MoldAdProps> = ({
           <Shade />
         </>
       ) : null}
-      <Headline name="We find it">
+      <Headline name="We find it" top={1300}>
         <Line at={4}>We</Line>
         <Line at={8}>find it.</Line>
       </Headline>
