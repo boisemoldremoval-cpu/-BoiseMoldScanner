@@ -19,7 +19,7 @@ function set(f) { S.f[f] = true; draw(); save(); }
 function give(h, i) { S.inv[h].push(i); save(); const go = () => { sfx("pick"); draw(); fly(i, h); }; if (showing) showing.p.then(go); else go(); }
 function lose(i) { lost(i); for (const h in S.inv) S.inv[h] = S.inv[h].filter(x => x !== i); held = null; draw(); save(); }
 function shake() { cam.shake = 1; }
-function gag(id) { if (S.gags[id]) return; S.gags[id] = 1; save(); toast(`Silly thing ${Object.keys(S.gags).length} of ${Object.keys(GAGS).length}: ${GAGS[id]}`); }
+function gag(id) { if (S.gags[id]) return; S.gags[id] = 1; save(); if (!fast) crowdDoes("laugh"); toast(`Silly thing ${Object.keys(S.gags).length} of ${Object.keys(GAGS).length}: ${GAGS[id]}`); }
 function toast(t) { if (fast) return; if (/^Silly/.test(t)) sfx("silly"); const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 2600); }
 
 function put(id, html) { if (cache[id] !== html) { cache[id] = html; $(id).innerHTML = html; } }
