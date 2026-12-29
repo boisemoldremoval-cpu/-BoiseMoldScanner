@@ -2687,6 +2687,7 @@ function noise(p, radius) {
 }
 
 function findPath(sx, sz, tx, tz) {
+  const W0 = G.W, H0 = G.Hh; if (!(sx >= 0 && sz >= 0 && tx >= 0 && tz >= 0 && sx < W0 && tx < W0 && sz < H0 && tz < H0)) { return null; }   // a NaN or off-map cell used to spin the route rebuild below forever
   if (sx === tx && sz === tz) return [];
   const W = G.W, N = W * G.Hh, prev = new Int32Array(N).fill(-1); const start = sz * W + sx, goal = tz * W + tx;
   const q = [start]; prev[start] = start; let qi = 0, best = start, bestD = Math.abs(sx - tx) + Math.abs(sz - tz);
@@ -2697,7 +2698,7 @@ function findPath(sx, sz, tx, tz) {
   }
   // unreachable (locked door, sealed room): head for the closest reachable cell instead of running into walls
   const end = prev[goal] === -1 ? best : goal; if (end === start) return prev[goal] === -1 ? null : [];
-  const path = []; let c = end; while (c !== start) { path.push([c % W, (c / W) | 0]); c = prev[c]; }
+  const path = []; let c = end; while (c !== start && path.length < N) { path.push([c % W, (c / W) | 0]); c = prev[c]; }
   return path.reverse();
 }
 function followPath(a, tx, tz, speed, dt) {
@@ -2720,9 +2721,17 @@ function followPath(a, tx, tz, speed, dt) {
   a.moveHeading = Math.atan2(dx, dz); return speed;
 }
 
+// safety net: a guard found inside a wall cell steps out to the nearest open floor
+function unstick(a, cx, cz) {
+  for (let r = 1; r <= 3; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    const c = cellAt(cx + dx, cz + dz); if (c && walkable(c)) { a.pos.x = (cx + dx) * S + S / 2; a.pos.z = (cz + dz) * S + S / 2; a.path = []; a.pathKey = ''; return; }
+  }
+}
 function updateActor(a, dt) {
   if (a.dead) { if (a.rag) ragUpdate(a, dt); else updateDeath(a, dt); if (a.rig.mc && a.deathT < (a.rag ? 4.2 : 3.3)) rbAnimate(a, dt); return; }
   a.flinch = Math.max(0, a.flinch - dt); a.limpT = Math.max(0, (a.limpT || 0) - dt);
+  if (!isFinite(a.pos.x + a.pos.z)) { if (!isFinite(a.lastKnown.x + a.lastKnown.z) || a.lastKnown.x < 0) return; a.pos.copy(a.lastKnown); }   // never let a bad blast vector lose a guard
+  { const [cx, cz] = cellOf(a.pos), c = cellAt(cx, cz); if (!c || c.wall) unstick(a, cx, cz); }
   if (a.knockX || a.knockZ) { moveCircle(a.pos, a.knockX * dt, a.knockZ * dt, .35, false); const dk = Math.exp(-dt * 7); a.knockX *= dk; a.knockZ *= dk; if (Math.abs(a.knockX) + Math.abs(a.knockZ) < .03) a.knockX = a.knockZ = 0; }
   a.firedT = (a.firedT ?? 99) + dt; a.flashT = Math.max(0, a.flashT - dt); if (a.flash) a.flash.visible = a.flashT > 0;
   let spd = 0;
@@ -2926,7 +2935,7 @@ function updateAlly(a, dt) {
     return 0;
   }
   a.pose = 'run';
-  if (d > 4) { const s = followPath(a, p.pos.x, p.pos.z, d > 8 ? 4.2 : 2.5, dt); if (s) turnTo(a, a.moveHeading, dt, 6); return s; }
+  if (d > 4 && G.state === 'play') { const s = followPath(a, p.pos.x, p.pos.z, d > 8 ? 4.2 : 2.5, dt); if (s) turnTo(a, a.moveHeading, dt, 6); return s; }
   turnTo(a, Math.atan2(p.pos.x - a.pos.x, p.pos.z - a.pos.z), dt, 3); return 0;
 }
 // Motion-captured gait (Mixamo walk/run clips), sampled as 32 joint angles per stride and retargeted to the rig
@@ -4773,7 +4782,19 @@ function trackFps(rawDt) {
   }
 }
 const RED = new THREE.Color(0xff1a10);
+// the gun in your hands picks up the light where you stand: brighter under a lamp, dimmer between lamps or in a wall's shadow
+const VML = { base: null, k: 1, tk: 1, t: 0 }, _vmO = new THREE.Vector3(), _vmD = new THREE.Vector3(22, 42, 14).normalize();
+function updateVMLight(dt) {
+  if (!VML.base || !G.player) return; const p = G.player;
+  if ((VML.t -= dt) <= 0) { VML.t = .15;
+    if (G.theme.outdoor) { _vmO.set(p.pos.x, p.eye, p.pos.z); const L = Math.max(1, (G.H + 2 - p.eye) / _vmD.y); VML.tk = castRay(_vmO, _vmD, L) === null ? 1 : .62; }
+    else { let a1 = 0, a2 = 0; for (const l of G.lamps) { if (l.red) continue; const v = 1 / (1 + ((l.x - p.pos.x) ** 2 + (l.z - p.pos.z) ** 2) / 5); if (v > a1) { a2 = a1; a1 = v; } else if (v > a2) a2 = v; } VML.tk = clamp(.68 + .45 * (a1 + .3 * a2), .7, 1.15); }   // the nearest lamp dominates, the next one fills in
+  }
+  VML.k += (VML.tk - VML.k) * Math.min(1, dt * 4); const k = VML.k, [a, s, h] = VML.base;
+  vAmb.intensity = a * (.7 + .3 * k); vSun.intensity = s * k; vHemi.intensity = h * k;
+}
 function updateLights(dt) {
+  updateVMLight(dt);
   if (!HQ || !G.player) return;
   const p = G.player;
   if (G.sun && G.theme.outdoor) { G.sun.position.set(p.pos.x + 22, 42, p.pos.z + 14); G.sun.target.position.set(p.pos.x, 0, p.pos.z); G.sun.target.updateMatrixWorld(); }
@@ -4959,7 +4980,8 @@ function prepMission(mi, diff) {   // builds a mission's world and player; used 
   HQ = save.opts.gfx === 'enhanced';
   if (VM_HQ !== HQ) { Object.values(VM).forEach(v => vScene.remove(v)); for (const k in VM) delete VM[k]; vmCur = null; VM_HQ = HQ; }
   (G.vfx || []).forEach(f => vScene.remove(f.sp || f.mesh)); G.vfx = [];
-  { const lk = clamp((THEMES[MISSIONS[mi].theme].amb || .78) / .78, .6, 1); vAmb.intensity = (HQ ? .35 : .72) * lk; vSun.intensity = (HQ ? 1.0 : .7) * lk; vHemi.intensity = (HQ ? .45 : 0) * lk; vRim.intensity = (HQ ? .6 : .3) * lk; }
+  { const lk = clamp((THEMES[MISSIONS[mi].theme].amb || .78) / .78, .6, 1); vAmb.intensity = (HQ ? .35 : .72) * lk; vSun.intensity = (HQ ? 1.0 : .7) * lk; vHemi.intensity = (HQ ? .45 : 0) * lk; vRim.intensity = (HQ ? .6 : .3) * lk;
+    VML.base = [vAmb.intensity, vSun.intensity, vHemi.intensity]; VML.k = VML.tk = 1; VML.t = 0; }
   G.stats = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, kills: 0, civ: 0, hats: 0 };
   G.alarm = { on: false, t: 0, beep: 0, spawnT: 0, spawned: 0 };
   buildLevel(G.mission);
@@ -5002,7 +5024,7 @@ function menuCamera(dt) {
 }
 function updateMenuWorld(dt) {
   menuCamera(dt); updateLights(dt); updateDoors(dt);
-  for (const a of G.actors) if (!a.dead || a.deathT < 4.5) updateActor(a, dt);
+  for (const a of G.actors) { if (!a.dead && a.hostile && a.state === 'alert') { if (a.cover) dropCover(a, 9); a.state = 'idle'; } if (!a.dead || a.deathT < 4.5) updateActor(a, dt); }   // guards still hunting when the mission ended stand down
   if (G.player) G.player.pos.set(-500, 0, -500);
 }
 // fades: a black veil over everything for cuts and mission starts
@@ -5321,7 +5343,7 @@ requestAnimationFrame(frame);
 // installable app: cache the game for offline play when served over http(s)
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 loadArt().then(() => { if (G.state === 'menu' && menuRefresh) menuRefresh(); });
-window.__halcyon = { givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
+window.__halcyon = { VML, givePickup, WEAPONS, findPath, damageShootable, tryDoor, cellAt, useAction, alertActor, gunIcon, switchWeapon, nadeDown, nadeUp, moveCircle, hasLOS, pickCover, coverPoints, saveCheckpoint, respawnAtCheckpoint, applyArmory, rebuildVM, getLaser: () => laserDot, AU, sfx, ART,  gunMesh, fpArmsUpdate, FPA, vScene, vCam, renderer, setViewModel, getVM: () => vmCur, damagePlayer, spawnPickup, updateDeath, updateActor, placeActor, rbAnimate, startReload, CMDS, todaysOrder, TRACERS, tracer, endMission, switchWeapon, animate, spawnActor, STYLES, ART, loadArt, spriteFor, POST, GFX, applyQuality, save, G, startMission, MISSIONS, castRay, hasLOS, damageShootable, triggerAlarm, playerFire, killActor, hitActor, explode, pauseGame, resumeGame, endMission };
 })();
 </script>
 
