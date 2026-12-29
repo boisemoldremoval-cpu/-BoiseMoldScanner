@@ -24,4 +24,12 @@ void main() { float o = z(u), s = 0., w = 0.; for (int x = -2; x < 2; x++) for (
     gl.setRenderTarget(A); gl.render(scene, lens); scene.overrideMaterial = null; scene.background = bg; hid.forEach(m => { m.visible = true; }); find.uniforms.P.value.copy(lens.projectionMatrix); find.uniforms.Pi.value.copy(lens.projectionMatrixInverse); find.uniforms.px.value.set(1 / w, 1 / h); soft_.uniforms.n.value = lens.near; soft_.uniforms.f.value = lens.far;
     run_(find, B); run_(soft_, C); gl.autoClear = false; run_(lay, null); gl.autoClear = ac; gl.shadowMap.autoUpdate = au; gl.shadowMap.needsUpdate = nu; };
 })() : null;
-function paint() { gl.render(scene, lens); if (AO && quality > 0) AO(); }
+// The camera's own touch: the corners fall gently away into a cool dark, so the eye goes to the people. One small picture laid over the frame.
+const GRADE = gl && !LITE ? (() => {
+  const m = new THREE.ShaderMaterial({ vertexShader: "varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: "varying vec2 u; void main() { vec2 q = (u - vec2(.5, .42)) * vec2(1.05, .95); float k = smoothstep(.36, .92, length(q)); gl_FragColor = vec4(mix(vec3(1.), vec3(.72, .67, .78), k), 1.); }", depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), e = new THREE.Camera(); q.frustumCulled = false; s.add(q); return () => { const ac = gl.autoClear; gl.autoClear = false; gl.setRenderTarget(null); gl.render(s, e); gl.autoClear = ac; };
+})() : null;
+// A soft pool of shade under everybody's feet. It keeps them standing on the ground, even on a phone too slow for the real shadows.
+const poolMat = new THREE.MeshBasicMaterial({ map: softTex, color: "#1c1030", transparent: true, opacity: .5, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const pool = (A, w = .55, d = .34) => { const m = new THREE.Mesh(geo("pool", () => new THREE.PlaneGeometry(2, 2)), poolMat); m.rotation.x = -Math.PI / 2; m.position.y = .012; m.scale.set(w, d, 1); m.userData.keep = true; m.noCast = 1; m.renderOrder = 1; A.root.add(m); A.pool = m; };
+function paint() { gl.render(scene, lens); if (AO && quality > 0) AO(); if (GRADE) GRADE(); }

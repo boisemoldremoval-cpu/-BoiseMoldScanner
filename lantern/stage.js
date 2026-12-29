@@ -31,10 +31,14 @@ return .9 + .14 * fn(a * 9.) + .08 * fn(a * 60.); }
 // skin glows warm where light turns to shade, hair has a band of shine across the strands, and cloth has a velvety edge.
 const FORM = `
 #if NUM_DIR_LIGHTS > 0
-{ vec3 V_ = normalize(vViewPosition), L_ = directionalLights[0].direction, H_ = normalize(L_ + V_), K_ = directionalLights[0].color; float nl = dot(normal, L_), nv = saturate(dot(normal, V_)), k_ = floor(vFin.w + .5), turn = smoothstep(-.75, .65, nl); vec3 c_ = diffuseColor.rgb;
-if (k_ == 9.) { reflectedLight.indirectDiffuse *= mix(vec3(.62, .49, .5), vec3(1.), turn); reflectedLight.directDiffuse += c_ * vec3(.6, .3, .2) * K_ * .1 * smoothstep(-.55, .05, nl) * (1. - smoothstep(.1, .7, nl)); reflectedLight.directSpecular += K_ * (.030 * pow(saturate(dot(normal, H_)), 22.) + .012 * pow(1. - nv, 3.) * turn); }
-else if (k_ == 10.) { reflectedLight.indirectDiffuse *= mix(vec3(.5, .46, .56), vec3(1.), turn); vec3 up_ = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), T_ = normalize(up_ - normal * dot(up_, normal) + 1e-4); float th = dot(T_, H_) + (finK - .95) * .22, hs = sqrt(max(0., 1. - th * th)); reflectedLight.directSpecular += K_ * smoothstep(-.1, .5, nl) * ((c_ * .3 + .016) * pow(hs, 70.) + (c_ + .004) * .13 * pow(hs, 16.)); }
-else { reflectedLight.indirectDiffuse *= mix(vec3(.46, .42, .56), vec3(1.), turn); if (k_ == 3. || k_ == 4.) reflectedLight.directDiffuse += (c_ * .8 + .03) * K_ * .13 * pow(1. - nv, 2.6) * (.35 + .65 * turn); }
+{ vec3 V_ = normalize(vViewPosition), L_ = directionalLights[0].direction, H_ = normalize(L_ + V_), K_ = directionalLights[0].color; float nl = dot(normal, L_), nv = saturate(dot(normal, V_)), k_ = floor(vFin.w + .5), turn = smoothstep(-.55, .6, nl); vec3 c_ = diffuseColor.rgb;
+reflectedLight.directDiffuse *= mix(.8, 1.05, smoothstep(.0, .6, nl));
+if (k_ == 9.) { reflectedLight.indirectDiffuse *= mix(vec3(.92, .76, .78), vec3(1.16, 1.12, 1.1), turn); reflectedLight.directDiffuse += c_ * vec3(.7, .32, .2) * K_ * .085 * smoothstep(-.55, .05, nl) * (1. - smoothstep(.1, .7, nl)); reflectedLight.directSpecular += K_ * (.030 * pow(saturate(dot(normal, H_)), 22.) + .012 * pow(1. - nv, 3.) * turn); }
+else if (k_ == 10.) { reflectedLight.indirectDiffuse *= mix(vec3(.38, .34, .46), vec3(1.), turn); vec3 up_ = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), T_ = normalize(up_ - normal * dot(up_, normal) + 1e-4); float th = dot(T_, H_) + (finK - .95) * .22, hs = sqrt(max(0., 1. - th * th)); reflectedLight.directSpecular += K_ * smoothstep(-.1, .5, nl) * ((c_ * .3 + .016) * pow(hs, 70.) + (c_ + .004) * .13 * pow(hs, 16.)); }
+else { reflectedLight.indirectDiffuse *= mix(vec3(.38, .35, .54), vec3(1.), turn); if (k_ == 3. || k_ == 4.) reflectedLight.directDiffuse += (c_ * .8 + .03) * K_ * .13 * pow(1. - nv, 2.6) * (.35 + .65 * turn); }
+#if NUM_DIR_LIGHTS > 1
+if (k_ == 9. || k_ == 10. || k_ == 3. || k_ == 4. || k_ == 14.) { vec3 B_ = directionalLights[1].direction; float e_ = pow(1. - nv, 2.2) * smoothstep(-.05, .55, dot(normal, B_)) * smoothstep(.75, .1, nl); reflectedLight.directDiffuse += (c_ * .75 + (k_ == 9. ? .05 : .035)) * directionalLights[1].color * 5. * smoothstep(.1, .5, e_); } // the edge light: a clean bright line down the side away from the sun
+#endif
 if (k_ == 14.) reflectedLight.directDiffuse += (c_ + .06) * K_ * .16 * pow(1. - nv, 2.4);
 if (k_ == 11.) reflectedLight.directDiffuse += c_ * (c_ + .1) * K_ * (.13 * smoothstep(-1., .3, nl) * (1. - .6 * smoothstep(.2, .9, nl)) + .2 * pow(1. - nv, 2.)); }
 #endif`;
@@ -100,9 +104,9 @@ const MOOD = { // sky light, ground light, key light, strength, rim, lamp colour
 };
 const MOOD2 = { sea: s => s.f.sc_storm && ["#5a6a90", "#1a2a40", "#90a8d0", 1.1, "#6a90c0", "#fff", 0, 6, 3, 1], upper: s => s.chap > 5 && ["#fff0d8", "#7a5a40", "#fff0c8", 2.8, "#ffe0b0", "#ffe8b0", 10, 5.8, 2.9, .9] };
 let moodNow = null; const tint = new THREE.Color();
-function lighting(r, dt, X) { const m = MOOD2[r]?.(S) || MOOD[r], k = moodNow ? 1 - Math.exp(-dt / 420) : 1; moodNow = r; hemi.color.lerp(tint.set(m[0]), k); hemi.groundColor.lerp(tint.set(m[1]), k); sun.color.lerp(tint.set(m[2]), k); sun.intensity = lerp(sun.intensity, m[3] * 1.1, k); RIMC.value.lerp(tint.set(m[4]), k); lampA.color.lerp(tint.set(m[5]), k);
+function lighting(r, dt, X) { const m = MOOD2[r]?.(S) || MOOD[r], k = moodNow ? 1 - Math.exp(-dt / 420) : 1; moodNow = r; hemi.color.lerp(tint.set(m[0]), k); hemi.groundColor.lerp(tint.set(m[1]), k); sun.color.lerp(tint.set(m[2]), k); sun.intensity = lerp(sun.intensity, m[3] * (m[3] > 2.5 ? 1.3 : 1.42), k); RIMC.value.lerp(tint.set(m[4]), k); lampA.color.lerp(tint.set(m[5]), k);
   const fl = ["hills", "stable", "upper", "attic"].includes(r) ? .85 + Math.sin(clock_ * .013) * .12 + Math.sin(clock_ * .031) * .1 : 1; lampA.intensity = lerp(lampA.intensity, m[6] * fl, Math.max(k, .2)); if (r !== "poster") lampA.position.lerp(V3(base(r) / 100 + m[7], m[8], m[9]), k < 1 ? k * 2 : 1);
-  sun.target.position.set(X, .6, .4); sun.position.set(X - 6.4, 9.2, 7.6); back.target.position.set(X, 1, 0); back.position.set(X + 5, 5, -7); }
+  sun.target.position.set(X, .6, .4); sun.position.set(X - 8.2, 8, 6.6); back.target.position.set(X, 1, 0); back.position.set(X + 6, 4.6, -5.5); hemi.intensity = lerp(hemi.intensity, m[3] > 2.5 ? .5 : .74, k); back.color.lerp(tint.set(m[3] > 2.5 ? "#ffe9c8" : m[4]), k); back.intensity = lerp(back.intensity, m[3] > 2.5 ? .42 : .55, k); }
 
 // ---------- the puppet rig. Joint angles run on springs, so arms, heads and hair overlap and settle on their own.
 const MOUTH = { "": { o: 0, w: .92, s: .95 }, happy: { o: .34, w: 1.08, s: 1 }, sad: { o: 0, w: .75, s: -.8 }, angry: { o: .16, w: .95, s: -.75 }, shock: { o: .62, w: .42, s: 0 }, sly: { o: 0, w: .7, s: .6 } };

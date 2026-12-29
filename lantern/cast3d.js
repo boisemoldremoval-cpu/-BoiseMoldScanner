@@ -110,7 +110,7 @@ const CAST = {
       addFace(A, H, { eyes: [[-.075, .06, .165, .062], [.075, .06, .165, .062]], iris: "#c88a2a", skin: "#5e4c54", brow: { c: w, w: .1, t: .02, y: 1.6 }, mouth: { x: 0, y: -.1, w: .16, full: .6, lip: "#8a6a74", z: (x, y) => .272 - x * x * 3 - Math.abs(y + .08) * .4 } }); A.tail = grp([-.56, .68, 0], ball(.09, w, [-.05, 0, 0])); B.add(A.tail); A.side = -20; return A; }
 };
 function castActor(who, variant, k = 1) { const A = CAST[who](); BEAST[who]?.(A); A.set3?.(variant); A.k = k; A.give = 1.2;
-  bake(A.root); limber(A); if (A.face) for (const e of A.face.eyes) e.g.traverse(q => { q.noCast = 1; }); A.root.traverse(m => { if (m.isMesh && !m.noCast && m.material !== MAT.glow) m.castShadow ||= m.material.type === "MeshStandardMaterial" && !m.material.transparent; }); A.root.scale.setScalar(k); return A; }
+  bake(A.root); limber(A); if (A.face) for (const e of A.face.eyes) e.g.traverse(q => { q.noCast = 1; }); A.root.traverse(m => { if (m.isMesh && !m.noCast && m.material !== MAT.glow) m.castShadow ||= m.material.type === "MeshStandardMaterial" && !m.material.transparent; }); A.root.scale.setScalar(k); pool(A, { biscuit: 1.25, goose: .42, woolly: .72 }[who] || .3 + Math.max(...(MOULD[who]?.wide || [[0, 1]]).map(q => q[1])) * .3, who === "biscuit" ? .5 : .36); return A; }
 
 // ---------- critters
 const legs2 = (g, c, x, y, r = .02) => [x, -x].map(q => { const l = grp([q, y, 0]); l.add(cap(r, y - r, c, [0, -y / 2, 0]), ball(1, c, [0, -y + .015, .03], [r * 1.6, r, r * 2.6])); g.add(l); return l; });
