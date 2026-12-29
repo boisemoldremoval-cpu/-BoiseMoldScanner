@@ -53,8 +53,8 @@ function perform(who, text) { // act the line, and let the others in the room re
   if (still) { A.vis = 5; return () => { A.vis = 0; A.feel(""); }; }
   if (GENTLE[who]) { if (f === "happy") A.move("nod"); } else if (f === "shock") A.move("take"); else if (f === "angry") A.move("stomp"); else if (f === "happy" && /!/.test(text)) A.move("bounce"); else A.move("nod");
   let i = 0, g = 0, first = 1; const t0 = performance.now(), beat = () => { const n = P_[g++ % P_.length]; if (tempo(text) < 1000) A.strike(n); else if (first) { first = 0; A.strike(n); } else A.cue = n; }; g = KEYOF.has(text) ? 0 : Math.floor(Math.random() * P_.length); beat(); const t = setInterval(() => { const v = mouthNow(); A.vis = v > 0 ? v : seq[i++ % seq.length]; A.loud = v > 0 ? loudNow : .1 + Math.random() * .1; }, 50), b = setInterval(beat, tempo(text));
-  const near = allActors().filter(e => e !== A); setTimeout(() => { if (talking === who) near.forEach((e, k) => { if (e.asleep) return; if (GENTLE[e.who]) { e.feel(f === "happy" ? "happy" : "", 1900); return; } const m = f === "angry" ? (VILLAIN[e.who] ? "happy" : "shock") : f; e.feel(m, 1900 + k * 200); if (m === "shock") { e.lv += .1; e.pv -= .12; if (k < 2) e.move("nod"); } else if (Math.random() < .6) e.move("nod"); }); }, 320);
-  return () => { clearInterval(t); clearInterval(b); A.vis = 0; A.asleep = A.asleep_; A.strike("rest"); setTimeout(() => { if (talking !== who) A.feel(""); }, 900); };
+  const ears = hears(who, f), near = allActors().filter(e => e !== A); setTimeout(() => { if (talking === who) near.forEach((e, k) => { if (e.asleep) return; if (GENTLE[e.who]) { e.feel(f === "happy" ? "happy" : "", 1900); return; } const m = f === "angry" ? (VILLAIN[e.who] ? "happy" : "shock") : f; e.feel(m, 1900 + k * 200); if (m === "shock") { e.lv += .1; e.pv -= .12; if (k < 2) e.move("nod"); } else if (Math.random() < .6) e.move("nod"); }); }, 320);
+  return () => { clearInterval(t); clearInterval(b); ears(); A.vis = 0; A.asleep = A.asleep_; A.strike("rest"); setTimeout(() => { if (talking !== who) A.feel(""); }, 900); };
 }
 function choose(opts) {
   return new Promise(done => {
