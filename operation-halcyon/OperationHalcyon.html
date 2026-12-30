@@ -9833,7 +9833,7 @@ function aimDir() {
 }
 function playerFire() {
   const p = G.player; const id = p.weapon, w = WEAPONS[id];
-  if (p.fireCD > 0 || p.reload > 0 || p.switchT > 0 || (p.sprintK || 0) > .45 || (p.meleeT || 0) > 0 || (p.cookT != null && !WEAPONS[p.weapon].thrown)) return;
+  if (p.fireCD > 0 || p.reload > 0 || p.switchT > 0 || p.vault || (p.sprintK || 0) > .45 || (p.meleeT || 0) > 0 || (p.cookT != null && !WEAPONS[p.weapon].thrown)) return;
   p.fireCD = w.rate;
   if (w.melee) {
     p.punchT = .25; sfx('punch');
@@ -10727,6 +10727,23 @@ function useAction() {
     const [cx, cz] = cellOf({ x: p.pos.x + f.x * dist, z: p.pos.z + f.z * dist }); const c = cellAt(cx, cz);
     if (c && c.door) { if (c.door.target === 1 && c.door.open > .9 && !c.door.locked) { c.door.hold = 0; } else tryDoor(c.door, true); return; }
   }
+  tryVault(false);
+}
+// mantle: vault over a crate in front of you (Space, or sprint into it) when there is floor on the other side
+function tryVault(auto) {
+  const p = G.player; if (!modernOn() || p.dead || p.vault || p.slideT > 0 || (p.meleeT || 0) > 0) return false;
+  const f = playerForward(), ax = Math.abs(f.x) > Math.abs(f.z), dx = ax ? Math.sign(f.x) : 0, dz = ax ? 0 : Math.sign(f.z);
+  if (Math.max(Math.abs(f.x), Math.abs(f.z)) < .77) return false;   // within about 40 degrees of square-on
+  const [cx, cz] = cellOf(p.pos), nc = cellAt(cx + dx, cz + dz), bc = cellAt(cx + 2 * dx, cz + 2 * dz);
+  if (!nc || !nc.crate || nc.wall || nc.solidObj || !walkable(bc)) return false;
+  const face = dx ? (dx > 0 ? (cx + 1) * S - p.pos.x : p.pos.x - cx * S) : (dz > 0 ? (cz + 1) * S - p.pos.z : p.pos.z - cz * S);
+  if (face > (auto ? .7 : 1.3)) return false;
+  const ex = dx ? (cx + 2 * dx) * S + S / 2 - dx * (S / 2 - .65) : clamp(p.pos.x, cx * S + .5, cx * S + S - .5);
+  const ez = dz ? (cz + 2 * dz) * S + S / 2 - dz * (S / 2 - .65) : clamp(p.pos.z, cz * S + .5, cz * S + S - .5);
+  if (G.actors.some(a => !a.dead && Math.hypot(a.pos.x - ex, a.pos.z - ez) < 1)) return false;
+  const d = Math.hypot(ex - p.pos.x, ez - p.pos.z);
+  p.vault = { sx: p.pos.x, sz: p.pos.z, ex, ez, t: 0, dur: clamp(d / 6.5, .5, .72) }; p.aim = false; p.crouch = false; sfx('step', null, 1.1);
+  return true;
 }
 
 // ---------- touch ----------
@@ -11945,6 +11962,7 @@ function updateViewModel(dt) {
   z += p.kick * .06; let rx = p.kick * .14;
   if (p.reload > 0) { const t = 1 - p.reload / p.reloadDur; const s = Math.sin(t * Math.PI); y -= s * .22; rx -= s * .7; }
   if (p.switchT > 0) y -= p.switchT * .8;
+  if (p.vaultK) { y -= p.vaultK * .22; x += p.vaultK * .06; rx -= p.vaultK * .35; }
   if (p.punchT > 0) { const s = Math.sin((1 - p.punchT / .25) * Math.PI); if (vmCur.userData.punch) vmCur.userData.punch.position.z = -s * .22; else { z -= s * .15; y += s * .08; } }
   vmCur.position.set(x, y, z);
   vmCur.visible = !spriteFor(p.weapon);
@@ -12313,8 +12331,15 @@ function updatePlayer(dt) {
   if (modernOn() && !p.dead && p.health < .4) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = .55 + p.health * 1.2; sfx('heart', null, 1 - p.health * 1.6); } }
   if (p.dmgDirs) { p.dmgDirs.forEach(d => d.t -= dt); p.dmgDirs = p.dmgDirs.filter(d => d.t > 0); }
   const ox = p.pos.x, oz = p.pos.z;
+  if (p.vault) {   // hands on the crate, swing over, drop down the far side
+    const v = p.vault; v.t += dt; const k = Math.min(1, v.t / v.dur), e = k * k * (3 - 2 * k);
+    p.pos.x = lerp(v.sx, v.ex, e); p.pos.z = lerp(v.sz, v.ez, e); p.vaultK = Math.sin(k * Math.PI); p.speedNow = 0;
+    if (k >= 1) { p.vault = null; p.vaultK = 0; collide(p.pos, .4, true); sfx('step', null, 1.3); G.shake = Math.max(G.shake || 0, .12); }
+  } else {
+  if (!p.vault && mf > .5 && (p.sprintK || 0) > .6) tryVault(true);
   moveCircle(p.pos, vx * dt, vz * dt, .4, true);
   p.speedNow = Math.hypot(p.pos.x - ox, p.pos.z - oz) / dt;
+  }
   if (window.__fakeSpeed != null) p.speedNow = window.__fakeSpeed;   // test hook
   p.walkPhase += dt * p.speedNow * 1.9;
   p.stepT -= dt * p.speedNow; if (p.stepT <= 0) { p.stepT = (p.sprintK || 0) > .5 ? 3.1 : 2.6; if (p.speedNow > .5) sfx('step', null, p.crouch ? .45 : (p.sprintK || 0) > .5 ? 1.25 : .85); }
@@ -12331,7 +12356,7 @@ function cameraFromPlayer(dt) {
   camera.position.set(p.pos.x, p.eye + bob, p.pos.z);
   let roll = 0, eyeDrop = 0;
   if (p.dead) { const k = Math.min(1, p.deathT / 1.4); roll = k * .9; eyeDrop = k * (p.eye - .35); }
-  camera.position.y -= eyeDrop;
+  camera.position.y -= eyeDrop; if (p.vaultK) { camera.position.y += p.vaultK * .7; roll += p.vaultK * .05; }
   if (p.slideT > 0) roll += Math.sin(Math.min(1, (.72 - p.slideT) / .2) * Math.PI / 2) * .07;
   camera.rotation.set(p.pitch + p.recoil * .45 + (p.rcP || 0) + rand(-1, 1) * G.shake * .05, p.yaw + (p.rcY || 0) + rand(-1, 1) * G.shake * .05, roll + (p.rcR || 0));
   const fovT = p.aim ? (modernOn() ? ADS_FOV[p.weapon] || 55 : 48) : 70 + 7 * (p.sprintK || 0) + (p.slideT > 0 ? 5 : 0); camera.fov = lerp(camera.fov, fovT, Math.min(1, dt * 8)); camera.updateProjectionMatrix();
@@ -12494,7 +12519,7 @@ function showDeathCard() {
   $('#deathTip').textContent = pick(DEATH_TIPS); $('#dRetry').hidden = !G.cp; $('#deathCard').hidden = false;
 }
 function respawnAtCheckpoint() {
-  const p = G.player, c = G.cp; if (!c) return restartMission();
+  const p = G.player, c = G.cp; if (!c) return restartMission(); p.vault = null; p.vaultK = 0;
   $('#deathCard').hidden = true;
   Object.assign(p, { dead: false, deathT: 0, health: c.health, armor: c.armor, ammo: { ...c.ammo }, mag: { ...c.mag }, has: { ...c.has }, keycard: c.keycard, yaw: c.yaw, pitch: c.pitch,
     reload: 0, hurt: 0, flash: 0, aim: false, sprintK: 0, inspectT: 0, punchT: 0, meleeT: 0, slideT: 0, crouch: false, recoil: 0, kick: 0, vm3: null });
@@ -12689,7 +12714,7 @@ function controlsScreen(back) {
       <kbd>Mouse</kbd><span>Look. Click the screen to capture the mouse.</span>
       <kbd>Left click</kbd><span>Fire. Hold for automatic weapons.</span>
       <kbd>Right click / F</kbd><span>Aim mode. The view holds still and a reticle moves for precise shots.</span>
-      <kbd>E / Space</kbd><span>Open doors (walking into them works too)</span>
+      <kbd>E / Space</kbd><span>Open doors (walking into them works too). At a crate: vault over it. Sprinting into one vaults too</span>
       <kbd>R</kbd><span>Reload</span>
       <kbd>1–6 / Q / wheel</kbd><span>Change weapon</span>
       <kbd>C</kbd><span>Crouch. Guards notice you more slowly and hit you less often.</span>
