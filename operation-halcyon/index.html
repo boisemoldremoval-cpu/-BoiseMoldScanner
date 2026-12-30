@@ -1146,7 +1146,7 @@ function buildLevel(m) {
   missionEnv(m.theme);
   const th = G.theme = THEMES[m.theme]; G.H = th.H;
   const rows = m.map; G.Hh = rows.length; G.W = Math.max(...rows.map(r => r.length));
-  G.grid = []; G.doors = []; G.actors = []; G.shootables = []; G.pickups = []; G.grenades = []; G.parts = []; G.decals = []; G.hats = []; G.fx = []; G.cameras = []; G.spawns = []; G.props = []; G.propChunks = []; PB.clear();
+  G.grid = []; G.doors = []; G.squad = null; G.actors = []; G.shootables = []; G.pickups = []; G.grenades = []; G.parts = []; G.decals = []; G.hats = []; G.fx = []; G.cameras = []; G.spawns = []; G.props = []; G.propChunks = []; PB.clear();
   const H = G.H;
   scene.background = new THREE.Color(th.fog);
   scene.fog = new THREE.Fog(th.fog, th.near, th.far);
@@ -2795,13 +2795,15 @@ function coverPoints() {
   return pts;
 }
 function coverHidden(pt, p) { return !hasLOS(pt.x, pt.low ? 1.0 : 1.55, pt.z, p.pos.x, p.eye, p.pos.z); }
-function pickCover(a) {
+function pickCover(a, flankFrom) {   // flankFrom: the bearing (from the player) the rest of the squad is firing from; a flanker wants a different angle
   const p = G.player, pts = coverPoints(); let best = null, bs = Infinity;
   for (const pt of pts) {
     if (pt.claim && pt.claim !== a && !pt.claim.dead) continue;
-    const dg = Math.hypot(pt.x - a.pos.x, pt.z - a.pos.z); if (dg > 10) continue;
-    const dp = Math.hypot(pt.x - p.pos.x, pt.z - p.pos.z); if (dp < 4.5 || dp > 30) continue;
-    const sc = dg + Math.abs(dp - 11) * .35 + (pt.low ? 0 : .6); if (sc >= bs) continue;
+    const dg = Math.hypot(pt.x - a.pos.x, pt.z - a.pos.z); if (dg > (flankFrom != null ? 20 : 10)) continue;
+    const dp = Math.hypot(pt.x - p.pos.x, pt.z - p.pos.z); if (dp < 4.5 || dp > (flankFrom != null ? 16 : 30)) continue;
+    let sc = dg + Math.abs(dp - 11) * .35 + (pt.low ? 0 : .6);
+    if (flankFrom != null) { const pb = Math.atan2(pt.x - p.pos.x, pt.z - p.pos.z), off = Math.abs(angDiff(flankFrom, pb)); if (off < .85 || Math.abs(angDiff(pb, Math.atan2(a.pos.x - p.pos.x, a.pos.z - p.pos.z))) < .6) continue; /* a new angle on the player, not where the squad (or this guard) already is */ sc = dg * .45 + Math.abs(dp - 9) * .3 - off * 3; }
+    if (sc >= bs) continue;
     if (!coverHidden(pt, p)) continue;
     let peek = null;   // a low crate: stand up over it; a wall: step out past its edge
     if (pt.low) { if (hasLOS(pt.x, 1.6, pt.z, p.pos.x, p.eye, p.pos.z)) peek = { x: pt.x, z: pt.z, up: true }; }
@@ -2821,7 +2823,7 @@ function updateCover(a, dt, D, dist) {
   if (c.phase === 'move') {
     a.pose = 'run'; a.crouching = false;
     const d = Math.hypot(c.pt.x - a.pos.x, c.pt.z - a.pos.z);
-    if (d < .3 || c.t > 7) { if (c.t > 7) { dropCover(a); return 0; } c.phase = 'hide'; c.t = 0; c.hold = rand(.9, 2.1); return 0; }
+    if (d < .3 || c.t > (c.maxT || 7)) { if (c.t > (c.maxT || 7)) { dropCover(a); return 0; } c.phase = 'hide'; c.t = 0; c.hold = rand(.9, 2.1); return 0; }
     const spd = d < 2.5 ? (() => { const st = Math.min(d, a.run * dt); moveCircle(a.pos, (c.pt.x - a.pos.x) / d * st, (c.pt.z - a.pos.z) / d * st, .35, false); a.moveHeading = Math.atan2(c.pt.x - a.pos.x, c.pt.z - a.pos.z); return a.run; })() : followPath(a, c.pt.x, c.pt.z, a.run, dt);
     if (spd) turnTo(a, a.moveHeading, dt, 9);
     return spd;
@@ -2893,13 +2895,14 @@ function updateHostile(a, dt) {
   if (a.cover) { if (a.sees) a.lostT = 0; return updateCover(a, dt, D, dist); }
   a.coverCD = (a.coverCD ?? rand(.3, 1.5)) - dt; a.crouching = false;
   if (a.useCover == null) a.useCover = a.kind === 'boss' || Math.random() < .75;   // most take cover, some always push
-  if (a.useCover && a.coverCD <= 0 && dist > 5 && (a.sees || a.lostT < 3)) { a.coverCD = .7; const cv = pickCover(a); if (cv) { if (Math.random() < .35) bark(Math.random() < .6 ? 'cover' : 'flank', a); a.cover = { pt: cv.pt, peek: cv.peek, phase: 'move', t: 0 }; cv.pt.claim = a; return updateCover(a, dt, D, dist); } }
+  if ((a.pushT || 0) > 0) a.pushT -= dt;
+  if (a.useCover && !(a.pushT > 0) && a.coverCD <= 0 && dist > 5 && (a.sees || a.lostT < 3)) { a.coverCD = .7; const cv = pickCover(a); if (cv) { if (Math.random() < .35) bark(Math.random() < .6 ? 'cover' : 'flank', a); a.cover = { pt: cv.pt, peek: cv.peek, phase: 'move', t: 0 }; cv.pt.claim = a; return updateCover(a, dt, D, dist); } }
   if (a.sees) {
     a.lastKnown.set(p.pos.x, 0, p.pos.z); a.lostT = 0; a.aimT += dt; a.pose = 'aim';
     turnTo(a, Math.atan2(dx, dz), dt, 7);
     a.strafeT -= dt; if (a.strafeT <= 0) { a.strafeT = rand(.6, 1.8); a.strafeDir = Math.random() < .45 ? 0 : (Math.random() < .5 ? -1 : 1); }
     let mx = 0, mz = 0; const fx = dx / dist, fz = dz / dist;
-    if (dist > 15) { mx += fx; mz += fz; } else if (dist < 3) { mx -= fx; mz -= fz; }
+    if (dist > (a.pushT > 0 ? 6 : 15)) { mx += fx * (a.pushT > 0 ? 1.6 : 1); mz += fz * (a.pushT > 0 ? 1.6 : 1); } else if (dist < 3) { mx -= fx; mz -= fz; }
     if (a.strafeDir) { mx += fz * a.strafeDir; mz -= fx * a.strafeDir; }
     const ml = Math.hypot(mx, mz);
     if (ml > 0) { const s2 = a.run * .5; moveCircle(a.pos, mx / ml * s2 * dt, mz / ml * s2 * dt, .35, false); spd = s2; }
@@ -3191,6 +3194,29 @@ function updateDeath(a, dt) {
 // =====================================================================
 //  Security cameras & alarm
 // =====================================================================
+// squad tactics: a player who stays put gets flanked (one guard works round to a new angle), then pushed (one guard leaves cover and closes in)
+function updateSquad(dt) {
+  const p = G.player, S = G.squad || (G.squad = { cx: p.pos.x, cz: p.pos.z, camp: 0, flankT: 4, pushT: 8 });
+  if (Math.hypot(p.pos.x - S.cx, p.pos.z - S.cz) > 3) { S.cx = p.pos.x; S.cz = p.pos.z; S.camp = 0; } else S.camp += dt;
+  S.flankT -= dt; S.pushT -= dt; if (p.dead) return;
+  const eng = G.actors.filter(a => a.hostile && !a.dead && a.state === 'alert' && a.kind !== 'boss' && (a.sees || a.lostT < 3));
+  if (eng.length < 2) return;
+  const campNeed = [9, 6, 4][G.diff] || 6;
+  if (S.camp > campNeed && S.flankT <= 0) {
+    S.flankT = rand(10, 15) - G.diff * 2.5;
+    let bx = 0, bz = 0; for (const a of eng) { const L = Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) || 1; bx += (a.pos.x - p.pos.x) / L; bz += (a.pos.z - p.pos.z) / L; }
+    const from = Math.atan2(bx, bz), cands = eng.filter(a => !a.flanking && !(a.pushT > 0)).sort(() => Math.random() - .5);
+    for (const a of cands) { const cv = pickCover(a, from); if (!cv) continue;
+      if (a.cover) dropCover(a, 0); a.cover = { pt: cv.pt, peek: cv.peek, phase: 'move', t: 0, maxT: 14 }; cv.pt.claim = a; a.flanking = true; a.coverCD = 0;
+      const caller = eng.find(b => b !== a) || a; bark('flank', caller); G.squad.lastFlank = { a, t: G.time }; break; }
+  }
+  if (S.camp > campNeed * 2 && S.pushT <= 0) {
+    S.pushT = rand(12, 18) - G.diff * 3;
+    const a = eng.filter(a => !a.flanking).sort((x, y) => Math.hypot(x.pos.x - p.pos.x, x.pos.z - p.pos.z) - Math.hypot(y.pos.x - p.pos.x, y.pos.z - p.pos.z))[0];
+    if (a) { if (a.cover) dropCover(a, 6); a.pushT = 6; if (Math.random() < .7) bark('flank', a); G.squad.lastPush = { a, t: G.time }; }
+  }
+  for (const a of eng) if (a.flanking && !a.cover) a.flanking = false;
+}
 function updateCameras(dt) {
   for (const c of G.cameras) {
     if (c.s.dead) { c.led.material = basic(0x111111); continue; }
@@ -4892,7 +4918,7 @@ function update(dt) {
   // keep living actors from stacking
   const al = G.actors.filter(a => !a.dead);
   for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) { const a = al[i], b = al[j]; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz); if (d < .7 && d > 1e-4) { const push = (.7 - d) / 2; a.pos.x -= dx / d * push; a.pos.z -= dz / d * push; b.pos.x += dx / d * push; b.pos.z += dz / d * push; } }
-  updateCameras(dt); updateAlarm(dt); updateObjectives(); updateMisc(dt);
+  updateCameras(dt); updateSquad(dt); updateAlarm(dt); updateObjectives(); updateMisc(dt);
   if (!p.dead) checkExit();
   cameraFromPlayer(dt);
 }
