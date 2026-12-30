@@ -1,6 +1,6 @@
 # Hang Your Shingle
 
-A 3D browser game that teaches people how to start a company. Pick one of six careers, set the company up, advertise, quote jobs, drive to the job, do the work by hand, and handle a year of problems. You walk and drive around an open city in third person, with traffic, people on the sidewalks, GPS, and police who notice bad driving.
+A 3D browser game that teaches people how to start a company. You start at a desk job. Quit on the spot, give two weeks’ notice, or keep the paycheck and start on weekends. Then pick up clients however you like: talk to people on the street, knock on doors, sit with the regulars at the café, or advertise. Pick one of six careers, set the company up, advertise, quote jobs, drive to the job, do the work by hand, and handle a year of problems. You walk and drive around an open city in third person, with traffic, people on the sidewalks, GPS, and police who notice bad driving.
 
 **Run it:** `python3 -m http.server 8000` in this folder, then open http://localhost:8000. No build step. It needs WebGL.
 
@@ -15,6 +15,7 @@ A 3D browser game that teaches people how to start a company. Pick one of six ca
 | `site.js` | The job site: the hands-on 3D version of each kind of task |
 | `build.js` | Builds the houses, shops, trees and vehicles |
 | `ui.js`, `style.css` | Screens and game flow |
+| `desk.js` | Computer work for the web design career: fixing code, checking links, building pages |
 | `mini.js` | Small drawings, and the on-screen puzzles the web design career still uses |
 | `work.js` | What each job involves: 85 tasks across six careers, and which jobs use them |
 | `sound.js` | Sound effects and the generated tune |
@@ -36,6 +37,7 @@ Every trip has a **Skip the drive** button, and every work step can be skipped f
 ## How it stays realistic
 
 - Reckless driving brings police stars. Get stopped and you pay a ticket and the damage, and your reputation can drop, since your name is on the truck. Ticket prices are game estimates.
+- Days run from 8 AM to midnight, with real night. Working and errands tire you out. Food and sleep bring you back, and tired work is worse work.
 - A job's steps come in the order you would really do them, spread over its days.
 
 - A phone call only gives rough numbers. Seeing the job takes one of three evenings a week, and it usually catches hidden problems.

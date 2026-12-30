@@ -7,6 +7,10 @@ export const CHECKED = 'December 2026';
 
 // ---------- Playbook: what the player learns, with where each fact came from ----------
 export const CARDS = {
+  cushion: { t: 'Save up before you quit', b: 'A common rule of thumb is to have at least three months of living and business costs saved before you leave a job. Many people start on evenings and weekends first, and keep the paycheck until customers are steady.', s: ['U.S. Bank, How I did it: saved enough to quit my job', 'https://it03.usbank.com/financialiq/manage-your-business/starting-a-business/quit-your-job-to-start-a-business-how-to-save-enough.html'] },
+  health: { t: 'You have 60 days to replace health insurance', b: 'If you leave a job and lose its health plan, even if you quit, you can sign up for a Marketplace plan. You get 60 days from the day that coverage ends. Miss it and you may wait for open enrollment.', s: ['HealthCare.gov, If you lose job-based coverage', 'https://www.healthcare.gov/have-job-based-coverage/if-you-lose-job-based-coverage/'] },
+  hello: { t: 'Ask first, sell second', b: 'People hire someone they like and remember. Ask about their place and listen before you say what you do. Talking to strangers costs nothing but nerve, and it works from day one, before any ad does.', s: null },
+  cooling: { t: 'Selling at someone’s door has rules', b: 'When you sell something for $25 or more at a person’s home, a federal rule generally gives them three business days to cancel. You must tell them, and give them a written notice with the contract. Many towns also want a permit to go door to door, and a “no soliciting” sign means no.', s: ['Federal Trade Commission, Cooling-Off Rule', 'https://consumer.ftc.gov/articles/buyers-remorse-ftcs-cooling-rule-may-help'] },
   structure: { t: 'Sole proprietor or LLC?', b: 'Do nothing and you are a sole proprietor: simple, but business debts and lawsuits can reach your own savings. An LLC is a separate legal thing that helps keep them apart. In Idaho, filing one online costs $100.', s: ['Idaho Secretary of State, LLC form', 'https://sos.idaho.gov/corp/llc_form.html'] },
   ein: { t: 'An EIN is free', b: 'An EIN is a tax ID for your business. The IRS gives it out online for free. Sites that charge for one are selling you a free form.', s: ['IRS, Get an EIN', 'https://www.irs.gov/businesses/small-businesses-self-employed/get-an-employer-identification-number'] },
   annual: { t: 'File your annual report', b: 'An Idaho LLC files a short report every year by the end of its anniversary month. It costs nothing, but skip it and the state can dissolve your company on paper.', s: ['FindLaw, Forming an LLC in Idaho', 'https://www.findlaw.com/state/idaho-law/forming-an-llc-in-idaho.html'] },
@@ -124,6 +128,16 @@ export const HIDDEN = {
 // A choice with "odds" picks one outcome at random: [chance, text, fx]
 const has = c => s => c.includes(s.career);
 export const EVENTS = [
+  // life outside the business
+  { id: 'oldboss', w: 1, need: s => !s.dayjob && s.week > 4 && s.week < 30, who: ['female-e', 'Ms. Grant, your old boss'], t: '“Your desk is still empty. I could find another two dollars an hour.”', o: [
+    { l: 'Thanks, but I’m good', r: 'Saying it out loud feels better than you expected.', fx: { rest: 1 } },
+    { l: 'Do you need any work done?', r: 'She pauses. Actually, yes. Your old boss is now a customer.', fx: { lead: 1 } }] },
+  { id: 'friend', w: 1, need: s => s.week > 3, who: ['male-f', 'Marco, your best friend'], t: 'His birthday is Saturday. You had planned to spend it on paperwork.', o: [
+    { l: 'Go to the party', r: 'You laugh for the first time in two weeks.', fx: { cash: -40, rest: 1 }, odds: [[.45, 'His neighbor asks what you do, and then asks for your number.', { lead: 1 }], [.55, 'Nobody asks about work. That was the best part.', {}]] },
+    { l: 'Do the paperwork', r: 'It’s done by nine. Marco says it’s fine. It’s a little bit not fine.', fx: {} }] },
+  { id: 'flu', w: 2, need: s => !s.dayjob && s.week > 5, who: ['female-e', 'Dr. Lin'], t: 'You wake up with a fever. There’s no sick pay when the company is you.', o: [
+    { l: 'Stay in bed', r: 'Two days gone, but you’re back on your feet.', fx: { days: -2, rest: 1 } },
+    { l: 'Work through it', r: 'You sneeze on a customer. She mentions it to people.', fx: { days: -1, rep: -.15 } }] },
   // paperwork and scams
   { id: 'einscam', w: 3, need: s => !s.flags.ein && s.week < 14, who: ['male-d', 'Business Filing Center'], t: 'A very official letter offers to get your tax ID for “only $249.” It looks like it came from the government.', o: [
     { l: 'Pay the $249', r: 'You got your EIN, and a lesson. The IRS does this for free.', fx: { cash: -249, flag: 'ein', card: 'ein' } },
@@ -262,6 +276,7 @@ export const GOALS = [
   { id: 'gl', t: 'Get insured', d: 'One accident can end a new company. See the insurance office.', at: 'insure', ok: s => s.flags.gl },
   { id: 'permit', t: 'Get your permit', d: 'Your trade needs one. It’s at the State Office.', at: 'state', ok: s => s.reqs.every(r => s.flags[r]), skip: s => !s.reqs.length },
   { id: 'profile', t: 'Get found', d: 'Set up a free business profile at the ad shop so people can find you.', at: 'ads', ok: s => s.flags.profile },
+  { id: 'meet', t: 'Meet someone new', d: 'Walk up to a person on the street and talk, or knock on a door. Any of them could be a customer.', at: null, ok: s => s.metAny },
   { id: 'visit', t: 'See a job before you price it', d: 'Open a call and go look. You have three evenings a week for this.', at: null, ok: s => s.cards.includes('visit') || s.done > 1 },
   { id: 'job1', t: 'Finish your first job', d: 'Tap a house with a phone over it, send a quote, then do the work.', at: null, ok: s => s.done >= 1 },
   { id: 'jar', t: 'Start a tax jar', d: 'Have the bank set aside part of every payment before the tax bill comes.', at: 'bank', ok: s => s.taxRate > 0 },
@@ -274,6 +289,6 @@ export const GOALS = [
 ];
 
 export const PLACES = {
-  hq: { n: 'Your shop', icon: 'home' }, state: { n: 'State Office', icon: 'paper' }, bank: { n: 'Bank', icon: 'coin' },
+  hq: { n: 'Home and shop', icon: 'home' }, cafe: { n: 'Café', icon: 'cup' }, state: { n: 'State Office', icon: 'paper' }, bank: { n: 'Bank', icon: 'coin' },
   insure: { n: 'Insurance', icon: 'shield' }, ads: { n: 'Ad shop', icon: 'horn' }, supply: { n: 'Supply store', icon: 'tool' },
 };
