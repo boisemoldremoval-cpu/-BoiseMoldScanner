@@ -34,6 +34,10 @@ export const owedTotal = s => s.invoices.reduce((a, i) => a + i.amt, 0);
 const sync = s => { s.owed = owedTotal(s); };
 
 function spend(s, n, biz = true, cat = 'misc') { s.cash -= n; if (biz) { s.cost += n; s.qProfit -= n; s.mo[cat] += n; } }
+// Pulled over. A ticket, the damage you did, and people read the name on your truck
+export function ticket(s, stars, hits) {
+  const fine = [0, 85, 170, 320][stars] || 85, fix = Math.min(300, hits * 75), total = fine + fix; spend(s, total); s.fines += total; const seen = stars > 1; if (seen) s.rep = clamp(s.rep - .05, 1, 5); learn(s, 'auto'); return { fine, fix, total, seen };
+}
 export function earn(s, n) { // returns the part that went into the tax jar
   s.cash += n; s.rev += n; s.qProfit += n; s.mo.rev += n;
   const j = Math.round(n * s.taxRate); s.cash -= j; s.taxJar += j; return j;
@@ -127,12 +131,10 @@ function win(s, b) {
 }
 
 // ---------- work ----------
-// Pick the next tasks for a job: ones this job hasn't had yet, then the ones you've played least
+// The steps you'll do on this visit. A job's steps are spread over its days, in order, so finishing it means doing all of them
 export function nextTasks(s, J) {
-  const all = tasks(s.career, J.n), n = Math.min(s.days, J.left) >= 4 ? 2 : 1, out = []; s.played ??= {}; J.did ??= [];
-  while (out.length < n) { const left = all.filter(t => !J.did.includes(t.id)); if (!left.length) { J.did = out.map(t => t.id); continue; }
-    const low = Math.min(...left.map(t => s.played[t.id] || 0)), t = left.find(t => (s.played[t.id] || 0) === low); J.did.push(t.id); s.played[t.id] = low + 1; out.push(t); }
-  return out;
+  const all = tasks(s.career, J.n); if (J.redo) return [all[all.length - 1]];
+  const n = Math.min(s.days, J.left), at = d => Math.round(all.length * d / J.d), was = Math.max(0, J.d - J.left), a = at(was), b = J.left <= n ? all.length : at(was + n); return a < b ? all.slice(a, b) : [all[Math.min(a, all.length - 1)]];
 }
 export const jobLevel = (s, J) => { const r = J.sub ? 0 : career(s).jobs.find(x => x[0] === J.n)?.[4] || 0; return r >= 3 ? 2 : r ? 1 : 0; };
 export function startJob(s, J) { if (J.started) return 0; J.started = true; spend(s, J.m, true, 'mat'); return J.m; }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Hang Your Shingle</title>
-<meta name="claude:search" content="A 3D business simulator game that teaches how to start a company. Pick a career such as remodeling, mold cleanup, house cleaning, landscaping, a food truck or web design, then file paperwork, buy insurance, advertise, quote jobs, play quick work mini-games and handle problems for one year. A colorful low-poly toy town with animated characters and trucks. A tycoon and small business management game.">
+<meta name="claude:search" content="A 3D business simulator game that teaches how to start a company. Pick a career such as remodeling, mold cleanup, house cleaning, landscaping, a food truck or web design, then file paperwork, buy insurance, advertise, quote jobs, drive to the job, do the work by hand and handle problems for one year. An open city in third person with traffic, police and realistic people, houses and trucks. An open-world tycoon and small business management game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2b2747">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,6 +13,8 @@
 <body>
 <canvas id="town" aria-label="Your town"></canvas>
 <div id="tags"></div>
+<div id="street" hidden><canvas id="mini" aria-label="Map" role="img"></canvas><div id="stars" aria-live="polite"></div><div id="speed" class="num"></div><div id="stick"><i></i></div><div id="acts"><button id="horn" aria-label="Horn"></button><button id="hand" aria-label="Handbrake"></button><button id="act" hidden></button></div><p id="keys"></p></div>
+<div id="fade"></div><div id="banner"></div>
 <div id="hud" hidden></div>
 <nav id="dock" hidden></nav>
 <section id="sheet" aria-live="polite"></section>

@@ -1,6 +1,6 @@
 # Hang Your Shingle
 
-A 3D browser game that teaches people how to start a company. Pick one of six careers, set the company up, advertise, quote jobs, do the work in quick mini-games, and handle a year of problems.
+A 3D browser game that teaches people how to start a company. Pick one of six careers, set the company up, advertise, quote jobs, drive to the job, do the work by hand, and handle a year of problems. You walk and drive around an open city in third person, with traffic, people on the sidewalks, GPS, and police who notice bad driving.
 
 **Run it:** `python3 -m http.server 8000` in this folder, then open http://localhost:8000. No build step. It needs WebGL.
 
@@ -9,17 +9,34 @@ A 3D browser game that teaches people how to start a company. Pick one of six ca
 | `data.js` | Careers, jobs, prices, story events, goals, and the playbook lessons with their sources |
 | `states.js` | LLC fees, contractor rules, wages and payroll tax for 50 states and DC. Made by `tools/states.py` |
 | `sim.js` | The rules: calls, quotes, bills, taxes, reputation, events. No drawing |
-| `town.js` | The 3D town, characters, driving and camera |
+| `town.js` | Puts the 3D world together: characters, light, seasons, trips and cameras |
+| `city.js` | The city: 36 blocks, streets, addresses, and what you can bump into |
+| `roam.js` | Walking, driving, traffic, people, police, the route and the round map |
+| `site.js` | The job site: the hands-on 3D version of each kind of task |
 | `build.js` | Builds the houses, shops, trees and vehicles |
 | `ui.js`, `style.css` | Screens and game flow |
-| `mini.js` | The engine: 13 kinds of mini-game |
+| `mini.js` | Small drawings, and the on-screen puzzles the web design career still uses |
 | `work.js` | What each job involves: 85 tasks across six careers, and which jobs use them |
 | `sound.js` | Sound effects and the generated tune |
 | `assets/`, `assets.json`, `assets.js` | The art and sounds, the one-file bundle the game loads, and its loader. Rebuild with `node tools/pack.mjs` |
 | `tools/tasks.html` | Developer page: play any single task on its own |
 | `tools/test.mjs` | Plays about 8,500 full years with bots, across every state, to check balance: `node tools/test.mjs` |
 
+## Controls
+
+| | Keyboard | Phone |
+|---|---|---|
+| Walk, drive | W A S D or arrows, Shift to run | Left stick |
+| Get in or out, go in | E | Yellow button |
+| Look around | Drag | Drag |
+| Handbrake, horn, map | Space, H, M | P button, horn button, tap the round map |
+
+Every trip has a **Skip the drive** button, and every work step can be skipped for an average result.
+
 ## How it stays realistic
+
+- Reckless driving brings police stars. Get stopped and you pay a ticket and the damage, and your reputation can drop, since your name is on the truck. Ticket prices are game estimates.
+- A job's steps come in the order you would really do them, spread over its days.
 
 - A phone call only gives rough numbers. Seeing the job takes one of three evenings a week, and it usually catches hidden problems.
 - Jobs worth about $1,500 or more get an answer at the end of the week. Customers may haggle.

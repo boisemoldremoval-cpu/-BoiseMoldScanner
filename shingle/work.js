@@ -1,4 +1,4 @@
-// What each job really involves. Every job lists its tasks, and each task is one mini-game from mini.js.
+// What each job really involves. Every job lists its tasks, and in the order you'd really do them. site.js turns each task into hands-on 3D work; computer work runs on mini.js.
 // k = which mini-game, t = title, h = how to play. The rest dresses it up; mini.js explains each option.
 const S = {
   remodel: {
@@ -100,14 +100,14 @@ const S = {
   },
 };
 
-// Job name -> its tasks, in the order you'd do them
+// Job name -> its steps, first to last
 export const JOBS = {
-  remodel: { 'Patch and paint a room': 'sand paint tape', 'Hang a new door': 'screws studs cut', 'Repair a fence': 'nails cut stain', 'Rebuild a deck': 'rot deck nails stain', 'Remodel a bathroom': 'demo pipes tiles caulk leaks', 'Remodel a kitchen': 'demo studs cabs pipes tiles cut', 'Hang drywall on a new build': 'studs mud screws' },
-  mold: { 'Inspect and write a report': 'meter crawl samples', 'Dry out a wet basement': 'fans humid wet', 'Clean a moldy bathroom': 'scrub seal toss', 'Clear a crawl space': 'crawl duct vac', 'Clean a whole attic': 'seal vac toss duct', 'Restore a flooded house': 'drips cutwall humid toss boxes meter', 'Dry-out for a big restoration company': 'fans drips wet' },
-  clean: { 'Standard house clean': 'vacuum windows tidy', 'Deep clean a kitchen': 'grease dishes steam', 'Move-out clean': 'stains dust windows', 'Clean up after a remodel': 'mop recycle windows', 'Clean a small office': 'recycle vacuum stains', 'Reset six vacation rentals': 'room towels restock vacuum', 'Overflow work for a hotel': 'towels restock room' },
-  lawn: { 'Mow and edge a yard': 'mow edge leaves', 'Pull weeds and lay mulch': 'weeds mulch compost', 'Trim hedges': 'shape trim leaves', 'Fix a sprinkler system': 'line sprink press', 'Lay new sod': 'sod edge press', 'Redo a whole backyard': 'plan wall sprink sod mulch', 'Mow lots for a property manager': 'mow edge weeds' },
-  food: { 'Lunch stop at an office park': 'rush build flies', 'Birthday party': 'ice tray sweets', 'Brewery night': 'flip fryer callback', 'Company lunch for 80': 'prep rush build', 'Wedding dinner': 'grill callback sauce sweets', 'Three-day festival': 'power rush fryer tray scrape', 'Cook for another caterer': 'chop grill prep' },
-  web: { 'Fix a broken website': 'bugs hunt load', 'Design a logo': 'draw center colors', 'Build a one-page site': 'page brief keep', 'Build a small business site': 'brief keep page bugs', 'Set up an online store': 'checkout spam load bugs', 'Rebrand a restaurant group': 'draw colors brief notes page', 'Overflow work for an agency': 'bugs center hunt' },
+  remodel: { 'Patch and paint a room': 'mud sand tape paint', 'Hang a new door': 'cut screws nails', 'Repair a fence': 'rot cut nails stain', 'Rebuild a deck': 'rot deck nails stain', 'Remodel a bathroom': 'demo leaks pipes tiles caulk', 'Remodel a kitchen': 'demo studs pipes cabs cut tiles', 'Hang drywall on a new build': 'studs cut screws mud' },
+  mold: { 'Inspect and write a report': 'crawl meter samples', 'Dry out a wet basement': 'wet fans humid', 'Clean a moldy bathroom': 'seal toss scrub', 'Clear a crawl space': 'crawl duct vac', 'Clean a whole attic': 'seal duct toss vac', 'Restore a flooded house': 'drips meter cutwall toss humid boxes', 'Dry-out for a big restoration company': 'drips wet fans' },
+  clean: { 'Standard house clean': 'tidy vacuum windows', 'Deep clean a kitchen': 'dishes grease steam', 'Move-out clean': 'dust stains windows', 'Clean up after a remodel': 'recycle mop windows', 'Clean a small office': 'recycle vacuum stains', 'Reset six vacation rentals': 'vacuum room towels restock', 'Overflow work for a hotel': 'room towels restock' },
+  lawn: { 'Mow and edge a yard': 'mow edge leaves', 'Pull weeds and lay mulch': 'weeds compost mulch', 'Trim hedges': 'shape trim leaves', 'Fix a sprinkler system': 'line sprink press', 'Lay new sod': 'edge sod press', 'Redo a whole backyard': 'wall sprink sod plan mulch', 'Mow lots for a property manager': 'weeds mow edge' },
+  food: { 'Lunch stop at an office park': 'rush build flies', 'Birthday party': 'ice tray sweets', 'Brewery night': 'flip fryer callback', 'Company lunch for 80': 'prep rush build', 'Wedding dinner': 'grill sauce callback sweets', 'Three-day festival': 'power fryer rush tray scrape', 'Cook for another caterer': 'prep chop grill' },
+  web: { 'Fix a broken website': 'hunt bugs load', 'Design a logo': 'draw center colors', 'Build a one-page site': 'brief page keep', 'Build a small business site': 'brief keep page bugs', 'Set up an online store': 'checkout load bugs spam', 'Rebrand a restaurant group': 'draw colors brief page notes', 'Overflow work for an agency': 'center hunt bugs' },
 };
 export const tasks = (career, job) => (JOBS[career][job] || Object.values(JOBS[career])[0]).split(' ').map(id => ({ id, ...S[career][id] }));
 export const ALL = S;

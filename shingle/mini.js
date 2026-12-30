@@ -1,4 +1,4 @@
-// Thirteen quick mini-games. play(task) resolves to a score from 0 to 1. The tasks themselves are in work.js.
+// Small drawings, and the on-screen puzzles used for computer work (site.js does the hands-on jobs in 3D). play(task) resolves to a score from 0 to 1. The tasks themselves are in work.js.
 import { sfx } from './sound.js';
 import { url } from './assets.js';
 const B = '#2b2747', wood = '#c98a52';
@@ -39,7 +39,7 @@ const R = Math.random, any = a => Array.isArray(a) ? a[R() * a.length | 0] : a, 
 
 // Lines to follow, as points in a 0..1 box
 const poly = (...p) => t => { const n = p.length - 1, i = Math.min(n - 1, t * n | 0), f = t * n - i; return [p[i][0] + (p[i + 1][0] - p[i][0]) * f, p[i][1] + (p[i + 1][1] - p[i][1]) * f]; };
-const PATH = {
+export const PATH = {
   line: poly([.08, .72], [.92, .3]), notch: poly([.08, .35], [.36, .35], [.36, .7], [.64, .7], [.64, .35], [.92, .35]), zig: poly([.08, .7], [.25, .3], [.42, .7], [.58, .3], [.75, .7], [.92, .3]), ell: poly([.16, .14], [.16, .8], [.9, .8]),
   rect: poly([.2, .2], [.8, .2], [.8, .8], [.2, .8], [.2, .2]), door: poly([.3, .9], [.3, .15], [.7, .15], [.7, .9]), flood: poly([.08, .5], [.25, .36], [.45, .46], [.62, .3], [.8, .42], [.92, .36]),
   wave: t => [.08 + .84 * t, .5 + .26 * Math.sin(t * TAU)], arc: t => [.08 + .84 * t, .8 - .58 * Math.sin(t * Math.PI)], bumps: t => [.08 + .84 * t, .68 - .4 * Math.abs(Math.sin(t * Math.PI * 3))],
