@@ -39,6 +39,7 @@ Every trip has a **Skip the drive** button, and every work step can be skipped f
 
 - Reckless driving brings police stars. Get stopped and you pay a ticket and the damage, and your reputation can drop, since your name is on the truck. Ticket prices are game estimates.
 - Days run from 8 AM to midnight, with real night. Working and errands tire you out. Food and sleep bring you back, and tired work is worse work.
+- Graphics (in the menu) can be Auto, Full or Light. Light skips weathering and normal maps, simplifies shadows and clouds, and shortens the view. Auto steps down to it when the game runs slow.
 - Every trade has four skills with five levels. Doing the work or taking a class at the trade school raises them. Higher skills bring more calls and unlock four bigger jobs in each trade (`SKILLS` and `NEEDS` in `data.js`).
 - A job's steps come in the order you would really do them, spread over its days.
 

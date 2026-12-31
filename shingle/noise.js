@@ -1,5 +1,5 @@
 // Procedural noise, made on the graphics chip while it draws: weathering on walls, patches in grass and asphalt, wind in the leaves, drifting clouds.
-export const NOISE = { t: { value: 0 }, amt: { value: 1 } }; // seconds, and how strong the weathering is (toned down on job sites so it never looks like a stain you should clean)
+export const NOISE = { t: { value: 0 }, amt: { value: 1 }, full: true }; // seconds, and how strong the weathering is (toned down on job sites so it never looks like a stain you should clean)
 const FN = `
 uniform float uT, uAmt; varying vec3 vNP, vNN;
 float nh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -17,7 +17,7 @@ const LOOK = { // k multiplies the color, r changes the shine
 
 export function noisy(m, kind) {
   const was = m.onBeforeCompile, tree = kind === 'leaf' || kind === 'ever', own = kind === 'planks'; // planks ride on trucks, so their pattern sticks to the board and not to the street
-  m.onBeforeCompile = (s, R) => { was?.call(m, s, R); s.uniforms.uT = NOISE.t; s.uniforms.uAmt = NOISE.amt;
+  m.onBeforeCompile = (s, R) => { was?.call(m, s, R); if (!NOISE.full && !tree) return; s.uniforms.uT = NOISE.t; s.uniforms.uAmt = NOISE.amt;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + FN).replace('#include <begin_vertex>', `#include <begin_vertex>
 mat4 nm = modelMatrix;
 #ifdef USE_INSTANCING
@@ -25,16 +25,16 @@ nm = nm * instanceMatrix;
 #endif
 vNP = ${own ? 'position' : '(nm * vec4(position, 1.)).xyz / length(nm[0].xyz)'}; vNN = ${own ? 'normal' : 'normalize(mat3(nm) * normal)'};
 ${tree ? 'float wh = clamp(position.y * .28, .1, 1.), wg = nn(vNP.xz * .16 + vec2(uT * .55, uT * .2)) - .5; transformed.xz += (vec2(.3, .16) * wg + .035 * vec2(sin(uT * 2.3 + vNP.x * 3. + vNP.y * 2.), cos(uT * 2.7 + vNP.z * 3. + vNP.y))) * wh;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + FN + 'float nRough = 0.;').replace('#include <color_fragment>', `#include <color_fragment>
+    if (NOISE.full) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + FN + 'float nRough = 0.;').replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 k = vec3(1.), an = abs(vNN); float r = 0.; vec2 q = an.y > .6 ? vNP.xz : vec2(vNP.x + vNP.z, vNP.y); ${LOOK[kind]} diffuseColor.rgb *= mix(vec3(1.), k, uAmt); nRough = r * uAmt; }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + nRough, .05, 1.);'); };
-  m.customProgramCacheKey = () => 'noise-' + kind; return m;
+  m.customProgramCacheKey = () => (NOISE.full ? 'noise-' : 'plain-') + kind; return m;
 }
 export const copyNoise = (to, from) => { to.onBeforeCompile = from.onBeforeCompile; to.customProgramCacheKey = from.customProgramCacheKey; return to; }; // cloning a material leaves these behind
 
 export function cloudy(m) { // clouds that form and drift, on the inside of the sky dome
   m.onBeforeCompile = s => { s.uniforms.uT = NOISE.t; s.uniforms.uAmt = NOISE.amt; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNP, vNN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvNP = position; vNN = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + FN).replace('#include <map_fragment>', `#include <map_fragment>
-{ vec3 d = normalize(vNP); if (d.y > .01) { vec2 c = d.xz / (d.y + .22) * 1.5 + vec2(uT * .012, uT * .004); vec2 w = vec2(nn(c * 1.3), nn(c * 1.3 + 50.)) * .7; float n = fb(c + w) * .8 + fb(c * 4. + w - uT * .01) * .2, a = smoothstep(.47, .72, n) * smoothstep(.02, .2, d.y), lit = smoothstep(-.1, .12, n - fb(c + w + vec2(.16, .1)) + .02);
+{ vec3 d = normalize(vNP); if (d.y > .01) { vec2 c = d.xz / (d.y + .22) * 1.5 + vec2(uT * .012, uT * .004); ${NOISE.full ? 'vec2 w = vec2(nn(c * 1.3), nn(c * 1.3 + 50.)) * .7; float n = fb(c + w) * .8 + fb(c * 4. + w - uT * .01) * .2, light = n - fb(c + w + vec2(.16, .1));' : 'float n = fb(c), light = n - .5;'} float a = smoothstep(.47, .72, n) * smoothstep(.02, .2, d.y), lit = smoothstep(-.1, .12, light + .02);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.62, .68, .77), vec3(1.), lit), a); diffuseColor.a = max(diffuseColor.a, a * opacity * .92); } }`); };
-  m.customProgramCacheKey = () => 'clouds'; return m;
+  m.customProgramCacheKey = () => NOISE.full ? 'clouds' : 'clouds-light'; return m;
 }

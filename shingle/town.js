@@ -71,7 +71,7 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
 
   // ---- camera ----
   const view = { t: V(.4, 0, .6), want: V(.4, 0, .6), d: 21, wantD: 21, az: .42, wantAz: .42, el: .66, shift: 0, wantShift: 0, side: 0, wantSide: 0, follow: null }; let W = 1, H = 1, low = 0;
-  function resize() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, [W * H > 9e5 ? 1.5 : 2, 1.25, 1][low])); R.setSize(W, H, false); cam.aspect = W / H; cam.fov = W < H ? 34 : 24; cam.updateProjectionMatrix(); }
+  function resize() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, [W * H > 9e5 ? 1.5 : 2, 1.25, 1.25, 1][low])); R.setSize(W, H, false); cam.aspect = W / H; cam.fov = W < H ? 34 : 24; cam.updateProjectionMatrix(); }
   new ResizeObserver(resize).observe(canvas); resize();
   function aimAt(x, z, d = 13, follow = null) { view.wantAz = [...HOUSES, SPOTS.cafe].some(h => h.r && Math.abs(h.x - x) < .3 && Math.abs(h.z - z) < 1) ? .42 + Math.PI : .42; view.want.set(x, .5, z); view.wantD = d; view.follow = follow; }
   const setSheet = (bottom, side) => { view.wantShift = bottom; view.wantSide = side; };
@@ -127,9 +127,9 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
 
   // ---- frame ----
   const site = createSite({ R, M, env: scene.environment, person: async (id, home) => { await load(id); return person(id, 0, 0, 1, home); }, unperson, size: () => [W, H], still }), cp = V(0, 0, 0), ct = V(0, 0, 0);
-  let last = performance.now(), T = 0, tick = null, alive = true;
+  let even = false, last = performance.now(), T = 0, tick = null, alive = true;
   function frame(now) { if (!alive) return; requestAnimationFrame(frame); if (document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
-    if (!still) NOISE.t.value += dt; NOISE.amt.value = site.on ? .35 : 1;
+    if (!still) NOISE.t.value += dt; NOISE.amt.value = site.on ? .35 : 1; if (light0 && (even = !even)) R.shadowMap.needsUpdate = true; // in Light, shadows refresh every other frame
     if (site.on) { site.update(dt); tick?.(T); return R.render(site.scene, site.cam); }
     const live = mode === 'roam' && isLive(); roam.update(dt, live);
     if (guest?.walkTo != null) { guest.o.position.x -= dt * .55; if (guest.o.position.x <= guest.walkTo || still) { guest.o.position.x = guest.walkTo; guest.walkTo = null; guest.play('talk'); guest.o.rotation.y = -.75; } }
@@ -143,11 +143,15 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
     // two cameras: a high one for menus and scenes, one behind you for getting around. Moving between them is a blend
     const c = Math.cos(view.el), to = mode === 'roam' ? 1 : 0; mix += Math.max(-dt * 1.5, Math.min(dt * 1.5, to - mix)); if (still) mix = to; const e = mix * mix * (3 - 2 * mix); cp.set(view.t.x + Math.sin(view.az) * c * view.d, view.t.y + Math.sin(view.el) * view.d, view.t.z + Math.cos(view.az) * c * view.d); ct.copy(view.t); let fov = W < H ? 34 : 24;
     if (mode === 'roam' || mix > 0) { const q = roam.camera(dt, W < H); cp.lerp(q.p, e); ct.lerp(q.t, e); fov += (q.fov - fov) * e; } cam.position.copy(cp); cam.lookAt(ct); cam.fov = fov; cam.near = .5 + (.05 - .5) * Math.min(1, e * 4); cam.setViewOffset(W, H, view.side * W / 2, view.shift * H / 2, W, H); domes.position.copy(cp);
-    const high = view.d * (1 - e), fogR = low > 1 ? 30 : 42; scene.fog.near = (view.d + 14) * (1 - e) + 11 * e; scene.fog.far = (view.d + 46) * (1 - e) + fogR * e; for (const b of city.blocks) b.g.visible = Math.hypot(b.cx * U - cp.x, b.cz * U - cp.z) < scene.fog.far + 6;
+    const high = view.d * (1 - e), fogR = low > 1 ? 28 : 42; scene.fog.near = (view.d + 14) * (1 - e) + 11 * e; scene.fog.far = (view.d + 46) * (1 - e) + fogR * e; for (const b of city.blocks) b.g.visible = Math.hypot(b.cx * U - cp.x, b.cz * U - cp.z) < scene.fog.far + 6;
     const fx = Math.sin(roam.cam.yaw) * 6 * e, fz = Math.cos(roam.cam.yaw) * 6 * e, sx = view.t.x * (1 - e) + (roam.me.x * U + fx) * e, sz = view.t.z * (1 - e) + (roam.me.z * U + fz) * e; { const h = Math.max(7, Math.min(16, view.d * .75)) * (1 - e) + 9.5 * e, q = sun.shadow.camera; if (Math.abs(q.right - h) > .3) { q.left = q.bottom = -h; q.right = q.top = h; q.updateProjectionMatrix(); } } sun.position.set(sx - 11, 17, sz + 5); sun.target.position.set(sx, 0, sz);
     R.render(scene, cam); tick?.(T); }
-  // If the device can't keep up, draw fewer pixels, then simpler shadows.
-  let slow = 0, seen = 0, lastAt = 0; const pace = now => { if (!alive || low > 1) return; requestAnimationFrame(pace); const d = now - lastAt; lastAt = now; if (document.hidden || d > 400 || now < 4000) return; seen++; if (d > 30) slow++; if (seen < 90) return; if (slow > 55) { low++; if (low > 1) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; R.shadowMap.type = THREE.PCFShadowMap; } resize(); } seen = slow = 0; }; requestAnimationFrame(pace);
+  // Graphics levels: 0 everything, 1 fewer pixels, 2 Light (no weathering or depth maps, simpler shadows, shorter view), 3 Light with fewer pixels still.
+  // Auto starts at 0 and steps down when the device can't keep up. Light starts at 2. Full stays at 0.
+  let gfxMode = 'auto', light0 = false; const setLow = n => { low = n; const lite = n > 1; if (lite !== light0) { light0 = lite; NOISE.full = !lite; for (const k in M) { const m = M[k]; if (m.normalMap || m.userData.nm) { m.userData.nm ??= m.normalMap; m.normalMap = lite ? null : m.userData.nm; } }
+      R.shadowMap.type = lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = !lite; sun.shadow.mapSize.setScalar(lite ? 1024 : 2048); sun.shadow.map?.dispose(); sun.shadow.map = null; R.shadowMap.needsUpdate = true; const fresh = o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }; scene.traverse(fresh); site.scene.traverse(fresh); for (const k in M) M[k].needsUpdate = true; } resize(); };
+  const gfx = mode => { gfxMode = mode; slow = seen = 0; setLow(mode === 'light' ? 2 : 0); };
+  let slow = 0, seen = 0, lastAt = 0; const pace = now => { if (!alive) return; requestAnimationFrame(pace); const d = now - lastAt; lastAt = now; if (low > 2 || gfxMode === 'full' || document.hidden || d > 1500 || now < 4000) return; seen++; if (d > 36) slow++; if (seen < 90 && slow < 60) return; if (slow > 55) setLow(low + 1); seen = slow = 0; }; requestAnimationFrame(pace);
   requestAnimationFrame(frame);
-  return { load, time: h => hour = h, goPlace, goHouse, work, cheer, burst, season, setLevel, setSign, focus, setSheet, project, onTick: f => tick = f, home: free, overview: () => W < H ? focus(-1, .2, 43) : focus(.4, .2, 25), roam, site, setMarks, skipTrip: () => quick?.(), get mode() { return mode; }, where: k => door('house', k), stats: () => R.info.render, setOwner, park, visitor, leave, react, view, burstAt: () => burst(me.o.position.clone().setY(1), 20), stop() { alive = false; R.dispose(); } };
+  return { gfx, get light() { return light0; }, load, time: h => hour = h, goPlace, goHouse, work, cheer, burst, season, setLevel, setSign, focus, setSheet, project, onTick: f => tick = f, home: free, overview: () => W < H ? focus(-1, .2, 43) : focus(.4, .2, 25), roam, site, setMarks, skipTrip: () => quick?.(), get mode() { return mode; }, where: k => door('house', k), stats: () => R.info.render, setOwner, park, visitor, leave, react, view, burstAt: () => burst(me.o.position.clone().setY(1), 20), stop() { alive = false; R.dispose(); } };
 }
