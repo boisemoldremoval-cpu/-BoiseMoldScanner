@@ -13,6 +13,9 @@ Add `dev`, `build`, `typecheck` (`tsc`) and `test` (`vitest run`) scripts. Git-i
 
 Phaser 4 differs from Phaser 3, and most online examples are for 3. Before using a Phaser feature, read the matching official guide in `node_modules/phaser/skills/<topic>/`: `phaser4-core`, `scenes`, `tilemaps`, `physics-arcade`, `input-keyboard-mouse-touch`, `animations`, `audio-and-sound`, `text-and-bitmaptext`, `scale-and-responsive`.
 
+### 3D option
+For real-time 3D (an action RPG seen from above, for example) use `three` in place of `phaser`, with the same layout and rules. `games/hollow-orbit/` is a complete worked example: a graphics-free simulation in `src/systems/sim.ts`, a three.js view in `src/scenes/`, and a bot in `tests/bot.ts` that plays the campaign to check balance.
+
 ## Layout (inside `games/<name>/`)
 - `DESIGN.md`: what the game is; update it when the design changes
 - `src/scenes/`: display and input only
