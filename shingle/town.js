@@ -4,6 +4,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone as cloneRig } from './vendor/SkeletonUtils.js';
 import { bytes } from './assets.js';
 import { Kit, makeMaterials, signMaterial, skyLight, vehicle as buildVehicle, PROPS, rng } from './build.js';
+import { NOISE, cloudy } from './noise.js';
 import { U, P, ROADS, SPOTS, HOUSES, HQ, createCity } from './city.js';
 import { createRoam } from './roam.js';
 import { createSite } from './site.js';
@@ -34,8 +35,8 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
   const city = createCity(M, rand); scene.add(city.root); onProgress?.(.95);
   // sky: haze at the horizon that matches the fog, blue and clouds above
   const domes = new THREE.Group(), haze = new THREE.MeshBasicMaterial({ color: sky, side: THREE.BackSide, fog: false, depthWrite: false }); haze.color = sky; { const g = new THREE.SphereGeometry(110, 32, 20), c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), q = x.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, 'rgba(38,92,160,.95)'); q.addColorStop(.6, 'rgba(70,130,190,.6)'); q.addColorStop(1, 'rgba(120,165,205,0)'); x.fillStyle = q; x.fillRect(0, 0, 1024, 256);
-    for (let i = 0; i < 26; i++) { const cx = rand() * 1024, cy = 95 + rand() * 118, w = 26 + rand() * 70, n = 26; for (let j = 0; j < n; j++) { const a = (j / n - .5) * 2, r = (1 - a * a) * w * .24 + 4; for (const o of [-1024, 0, 1024]) { const X = cx + a * w + o, Y = cy - rand() * r * .8, h = x.createRadialGradient(X, Y, 0, X, Y, r * 1.6); h.addColorStop(0, 'rgba(255,255,255,.34)'); h.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = h; x.fillRect(X - r * 2, Y - r * 2, r * 4, r * 4); } } }
-    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const a = new THREE.Mesh(g, haze), b = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false })); a.renderOrder = -3; b.renderOrder = -2; domes.add(a, b); domes.traverse(o => o.frustumCulled = false); scene.add(domes); }
+    for (let i = 0; i < 26 * 81; i++) rand(); // (the painted clouds are gone; this keeps the rest of the town where it was)
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const a = new THREE.Mesh(g, haze), b = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false })); a.renderOrder = -3; b.renderOrder = -2; cloudy(b.material); domes.add(a, b); domes.traverse(o => o.frustumCulled = false); scene.add(domes); }
 
   // ---- your shop and its sign ----
   const hq = new THREE.Group(); hq.position.set(SPOTS.hq.x, 0, SPOTS.hq.z); scene.add(hq); let hqLevel = -1;
@@ -128,6 +129,7 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
   const site = createSite({ R, M, env: scene.environment, person: async (id, home) => { await load(id); return person(id, 0, 0, 1, home); }, unperson, size: () => [W, H], still }), cp = V(0, 0, 0), ct = V(0, 0, 0);
   let last = performance.now(), T = 0, tick = null, alive = true;
   function frame(now) { if (!alive) return; requestAnimationFrame(frame); if (document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+    if (!still) NOISE.t.value += dt; NOISE.amt.value = site.on ? .35 : 1;
     if (site.on) { site.update(dt); tick?.(T); return R.render(site.scene, site.cam); }
     const live = mode === 'roam' && isLive(); roam.update(dt, live);
     if (guest?.walkTo != null) { guest.o.position.x -= dt * .55; if (guest.o.position.x <= guest.walkTo || still) { guest.o.position.x = guest.walkTo; guest.walkTo = null; guest.play('talk'); guest.o.rotation.y = -.75; } }

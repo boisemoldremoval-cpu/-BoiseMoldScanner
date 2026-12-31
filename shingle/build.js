@@ -2,6 +2,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { toCreasedNormals } from './vendor/BufferGeometryUtils.js';
 import { url } from './assets.js';
+import { noisy } from './noise.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = c => c.isColor ? c : (C.c ??= {})[c] ??= new THREE.Color(c), Y = V(0, 1, 0), ONE = V(1, 1, 1);
 export const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -15,10 +16,15 @@ export function makeMaterials(aniso = 4) {
   c.fillStyle = '#f4f4f4'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(0,0,0,${r() * .035})`; c.fillRect(r() * 256, r() * 256, 20 + r() * 80, 1); }
   for (let i = 0; i < 8; i++) { const y = i * 32, g = c.createLinearGradient(0, y, 0, y + 32); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.1, 'rgba(0,0,0,.2)'); g.addColorStop(.3, 'rgba(0,0,0,.03)'); g.addColorStop(.9, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,.4)'); c.fillStyle = g; c.fillRect(0, y, 256, 32); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(r() * 250, y, 1.5, 32); }
   const side = new THREE.CanvasTexture(cv); side.wrapS = side.wrapT = THREE.RepeatWrapping; side.colorSpace = THREE.SRGBColorSpace; side.anisotropy = aniso;
+  // depth maps, so light catches every brick edge, shingle and board. The siding's is drawn here: each board leans out and has a lip underneath
+  const N = (n, d) => { const t = L.load(url(`assets/tex/${n}_n.webp`)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return { normalMap: t, normalScale: new THREE.Vector2(d, d) }; };
+  const nv = document.createElement('canvas'); nv.width = nv.height = 256; const nx = nv.getContext('2d'); nx.fillStyle = 'rgb(128,146,253)'; nx.fillRect(0, 0, 256, 256); for (let i = 0; i < 700; i++) { nx.fillStyle = `rgba(128,${r() < .5 ? 118 : 172},250,.35)`; nx.fillRect(r() * 256, r() * 256, 30 + r() * 90, 1); } for (let i = 0; i < 8; i++) { nx.fillStyle = 'rgb(128,38,180)'; nx.fillRect(0, i * 32, 256, 2); nx.fillStyle = 'rgb(128,86,240)'; nx.fillRect(0, i * 32 + 2, 256, 2); }
+  const sideN = new THREE.CanvasTexture(nv); sideN.wrapS = sideN.wrapT = THREE.RepeatWrapping; sideN.anisotropy = aniso;
   const leaf = T('leaf');
   const soft = o => { const m = std(o); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; return m; }; // light both sides of a leaf the same way
-  return { siding: std({ map: side, roughness: .75 }), brick: std({ map: T('brick') }), brick2: std({ map: T('brick2') }), roof: std({ map: T('roof') }), stucco: std({ map: T('stucco') }), asphalt: std({ map: T('asphalt'), roughness: .95 }), walk: std({ map: T('walk') }), floor: std({ map: T('floor'), roughness: .6 }), planks: std({ map: T('planks'), roughness: .75 }), tile: std({ map: T('tile'), roughness: .3 }), mud: std({ map: T('mud'), roughness: 1 }), bark: std({ map: T('bark') }), grass: std({ map: T('grass'), roughness: 1 }),
+  const M = { siding: std({ map: side, normalMap: sideN, roughness: .75 }), brick: std({ map: T('brick'), ...N('brick', 1.1) }), brick2: std({ map: T('brick2'), ...N('brick2', 1.1) }), roof: std({ map: T('roof'), ...N('roof', 1.3) }), stucco: std({ map: T('stucco'), ...N('stucco', 0.7) }), asphalt: std({ map: T('asphalt'), ...N('asphalt', 2), roughness: .95 }), walk: std({ map: T('walk'), ...N('walk', 0.9) }), floor: std({ map: T('floor'), ...N('floor', 0.6), roughness: .6 }), planks: std({ map: T('planks'), ...N('planks', 1), roughness: .75 }), tile: std({ map: T('tile'), ...N('tile', 0.8), roughness: .3 }), mud: std({ map: T('mud'), ...N('mud', 1.2), roughness: 1 }), bark: std({ map: T('bark'), ...N('bark', 1.3) }), grass: std({ map: T('grass'), ...N('grass', 1), roughness: 1 }),
     trim: std({ roughness: .55 }), glass: std({ roughness: .06, metalness: .35, envMapIntensity: 1.7 }), cglass: std({ roughness: .06, metalness: .35, envMapIntensity: 1.7 }), leaf: soft({ map: leaf, alphaTest: .42, side: THREE.DoubleSide, roughness: .85 }), ever: soft({ map: leaf, alphaTest: .42, side: THREE.DoubleSide, roughness: .85 }) };
+  for (const k of ['grass', 'asphalt', 'walk', 'roof', 'brick', 'brick2', 'stucco', 'siding', 'planks', 'mud', 'floor', 'leaf', 'ever']) noisy(M[k], k); return M;
 }
 const TILE = { siding: 1.6, brick: 2.4, brick2: 1.7, roof: 4.2, stucco: 3, asphalt: 5, walk: 3, floor: 2.2, planks: 1.7, tile: 1.3, mud: 2.6, bark: 1.4, grass: 7, trim: 1, glass: 1, cglass: 1, leaf: 1, ever: 1 };
 
