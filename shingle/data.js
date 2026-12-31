@@ -7,6 +7,9 @@ export const CHECKED = 'December 2026';
 
 // ---------- Playbook: what the player learns, with where each fact came from ----------
 export const CARDS = {
+  classes: { t: 'A class can be a business expense', b: 'If you work for yourself, a class that keeps up or improves the skills you use in your present work can generally be deducted. Training for a brand new line of work can’t. Save the receipt.', s: ['IRS Topic 513, Work-related education expenses', 'https://www.irs.gov/taxtopics/tc513'] },
+  leadsafe: { t: 'Some skills need a certificate', b: 'If you’re paid to disturb paint in a home built before 1978, federal rules generally require your firm to be lead-safe certified, even if it’s only you. The firm also needs a certified renovator. A few states run their own version.', s: ['EPA, Lead Renovation, Repair and Painting Program', 'https://www.epa.gov/lead/lead-renovation-repair-and-painting-program'] },
+  grow: { t: 'Grow one step at a time', b: 'Taking a job you don’t know how to do is a fast way to lose money and your good name. Learn it on small jobs or in a class first. Saying “not yet” is a real answer.', s: null },
   cushion: { t: 'Save up before you quit', b: 'A common rule of thumb is to have at least three months of living and business costs saved before you leave a job. Many people start on evenings and weekends first, and keep the paycheck until customers are steady.', s: ['U.S. Bank, How I did it: saved enough to quit my job', 'https://it03.usbank.com/financialiq/manage-your-business/starting-a-business/quit-your-job-to-start-a-business-how-to-save-enough.html'] },
   health: { t: 'You have 60 days to replace health insurance', b: 'If you leave a job and lose its health plan, even if you quit, you can sign up for a Marketplace plan. You get 60 days from the day that coverage ends. Miss it and you may wait for open enrollment.', s: ['HealthCare.gov, If you lose job-based coverage', 'https://www.healthcare.gov/have-job-based-coverage/if-you-lose-job-based-coverage/'] },
   hello: { t: 'Ask first, sell second', b: 'People hire someone they like and remember. Ask about their place and listen before you say what you do. Talking to strangers costs nothing but nerve, and it works from day one, before any ad does.', s: null },
@@ -76,30 +79,68 @@ export function cardFor(id, s) {
 }
 
 // ---------- Careers ----------
+// What each trade has you learn. Each skill grows when you do its tasks (see work.js), on a job or in a class
+export const SKILLS = {
+  remodel: [{ id: 'wood', n: 'Carpentry', of: 'rot deck nails screws cut studs demo' }, { id: 'walls', n: 'Drywall and paint', of: 'mud sand tape paint stain' }, { id: 'pipe', n: 'Plumbing', of: 'leaks pipes caulk' }, { id: 'tile', n: 'Tile and cabinets', of: 'tiles cabs' }],
+  mold: [{ id: 'inspect', n: 'Inspection', of: 'crawl meter samples' }, { id: 'dry', n: 'Drying', of: 'wet fans humid drips' }, { id: 'clean', n: 'Mold removal', of: 'scrub vac toss' }, { id: 'seal', n: 'Containment', of: 'seal duct cutwall boxes' }],
+  clean: [{ id: 'floors', n: 'Floors', of: 'vacuum mop stains' }, { id: 'kitchen', n: 'Kitchens', of: 'dishes grease steam' }, { id: 'detail', n: 'Glass and dusting', of: 'windows dust' }, { id: 'order', n: 'Room setup', of: 'tidy recycle room towels restock' }],
+  lawn: [{ id: 'grass', n: 'Lawn care', of: 'mow edge leaves sod' }, { id: 'plants', n: 'Plants and beds', of: 'weeds compost mulch shape trim plan' }, { id: 'water', n: 'Sprinklers', of: 'line sprink press' }, { id: 'stone', n: 'Stonework', of: 'wall' }],
+  food: [{ id: 'grill', n: 'Grill and fryer', of: 'flip fryer grill scrape' }, { id: 'prep', n: 'Prep and sauces', of: 'prep chop sauce build' }, { id: 'bake', n: 'Baking and buffets', of: 'ice tray sweets' }, { id: 'serve', n: 'Service', of: 'rush callback flies power' }],
+  web: [{ id: 'code', n: 'Coding', of: 'hunt bugs load' }, { id: 'design', n: 'Design', of: 'draw center colors' }, { id: 'client', n: 'Working with clients', of: 'brief keep notes' }, { id: 'pages', n: 'Pages and stores', of: 'page checkout spam' }],
+};
+// Skill levels a bigger job asks for. Anything not listed is open from day one
+export const NEEDS = {
+  'Rebuild a deck': { wood: 2 },
+  'Remodel a bathroom': { pipe: 2, tile: 2 },
+  'Remodel a kitchen': { wood: 3, tile: 3 },
+  'Add a room to a house': { wood: 4, walls: 4 },
+  'Clear a crawl space': { clean: 2 },
+  'Clean a whole attic': { clean: 3, seal: 2 },
+  'Restore a flooded house': { dry: 3, seal: 3 },
+  'Clear the mold from a school': { clean: 4, inspect: 4 },
+  'Clean up after a remodel': { floors: 2 },
+  'Clean a small office': { floors: 2, order: 2 },
+  'Reset six vacation rentals': { order: 3, floors: 3 },
+  'Get a new hotel ready to open': { order: 4, detail: 4 },
+  'Fix a sprinkler system': { water: 2 },
+  'Lay new sod': { grass: 3 },
+  'Redo a whole backyard': { plants: 3, water: 3, stone: 2 },
+  'Landscape a new city park': { grass: 4, plants: 4, stone: 3 },
+  'Company lunch for 80': { prep: 2 },
+  'Wedding dinner': { prep: 3, bake: 2 },
+  'Three-day festival': { serve: 3, grill: 3 },
+  'Feed a week-long county fair': { serve: 4, grill: 4 },
+  'Build a small business site': { pages: 2 },
+  'Set up an online store': { code: 3, pages: 2 },
+  'Rebrand a restaurant group': { design: 3, client: 3 },
+  'Build the city library’s website': { code: 4, client: 4 },
+};
+export const LEVELS = ['', 'Beginner', 'Handy', 'Skilled', 'Expert', 'Master'];
+
 export const CAREERS = [
   { id: 'remodel', name: 'Remodeling contractor', short: 'Remodeling', level: 'Hard', cash: 9000, car: 'truck', hue: '#f26b3a', gl: 162, bills: 420, cpl: 166, lead: .75,
     pitch: 'Big checks, big materials bills, and a surprise behind every wall.', reqs: ['register'],
-    jobs: [['Patch and paint a room', 130, 1, 640, 0], ['Hang a new door', 290, 1, 850, 0], ['Repair a fence', 210, 1, 780, 0], ['Rebuild a deck', 2050, 3, 3900, 2.4], ['Remodel a bathroom', 4700, 6, 8200, 3.2], ['Remodel a kitchen', 9900, 9, 15500, 3.9]],
+    jobs: [['Patch and paint a room', 130, 1, 640, 0], ['Hang a new door', 290, 1, 850, 0], ['Repair a fence', 210, 1, 780, 0], ['Rebuild a deck', 2050, 3, 3900, 2.4], ['Remodel a bathroom', 4700, 6, 8200, 3.2], ['Remodel a kitchen', 9900, 9, 15500, 3.9], ['Add a room to a house', 15500, 12, 28500, 4.1]],
     sub: ['Hang drywall on a new build', 60, 2, 1050] },
-  { id: 'mold', name: 'Mold and water damage pro', short: 'Mold and water', level: 'Medium', cash: 6500, car: 'van', hue: '#2f7de1', gl: 162, bills: 640, cpl: 91, lead: .72,
+  { id: 'mold', name: 'Mold and water damage pro', short: 'Mold and water', level: 'Medium', cash: 6500, car: 'van', hue: '#2f7de1', gl: 162, bills: 640, cpl: 91, lead: .58,
     pitch: 'Emergency calls, crawl spaces, and customers who are already having a bad day.', reqs: ['register'],
-    jobs: [['Inspect and write a report', 25, 1, 480, 0], ['Dry out a wet basement', 260, 2, 1450, 0], ['Clean a moldy bathroom', 160, 1, 890, 0], ['Clear a crawl space', 1250, 3, 3400, 2.5], ['Clean a whole attic', 2500, 5, 5600, 3.2], ['Restore a flooded house', 8800, 9, 14800, 3.9]],
+    jobs: [['Inspect and write a report', 25, 1, 480, 0], ['Dry out a wet basement', 260, 2, 1450, 0], ['Clean a moldy bathroom', 160, 1, 890, 0], ['Clear a crawl space', 1250, 3, 3400, 2.5], ['Clean a whole attic', 2500, 5, 5600, 3.2], ['Restore a flooded house', 8800, 9, 14800, 3.9], ['Clear the mold from a school', 11500, 12, 21500, 4.1]],
     sub: ['Dry-out for a big restoration company', 60, 2, 980] },
   { id: 'clean', name: 'House cleaning company', short: 'Cleaning', level: 'Easy', cash: 3500, car: 'hatchback-sports', hue: '#18a7b5', gl: 59, bills: 210, cpl: 47, lead: 1.15,
     pitch: 'Cheap to start and steady once customers trust you with the key.', reqs: [],
-    jobs: [['Standard house clean', 15, 1, 290, 0], ['Deep clean a kitchen', 25, 1, 360, 0], ['Move-out clean', 40, 1, 440, 0], ['Clean up after a remodel', 90, 2, 980, 2.5], ['Clean a small office', 160, 2, 1050, 3], ['Reset six vacation rentals', 420, 5, 2500, 3.8]],
+    jobs: [['Standard house clean', 15, 1, 290, 0], ['Deep clean a kitchen', 25, 1, 360, 0], ['Move-out clean', 40, 1, 440, 0], ['Clean up after a remodel', 90, 2, 980, 2.5], ['Clean a small office', 160, 2, 1050, 3], ['Reset six vacation rentals', 420, 5, 2500, 3.8], ['Get a new hotel ready to open', 950, 8, 5400, 4.1]],
     sub: ['Overflow work for a hotel', 30, 2, 520] },
   { id: 'lawn', name: 'Landscaping company', short: 'Landscaping', level: 'Medium', cash: 6500, car: 'truck-flat', hue: '#3aa655', gl: 63, bills: 290, cpl: 65, lead: 1.05, seasonal: true,
     pitch: 'Sunburn, loud machines, and a winter you had better save up for.', reqs: [],
-    jobs: [['Mow and edge a yard', 20, 1, 340, 0], ['Pull weeds and lay mulch', 110, 1, 520, 0], ['Trim hedges', 15, 1, 390, 0], ['Fix a sprinkler system', 180, 1, 640, 2.4], ['Lay new sod', 1250, 2, 2300, 3], ['Redo a whole backyard', 5400, 7, 9400, 3.8]],
+    jobs: [['Mow and edge a yard', 20, 1, 340, 0], ['Pull weeds and lay mulch', 110, 1, 520, 0], ['Trim hedges', 15, 1, 390, 0], ['Fix a sprinkler system', 180, 1, 640, 2.4], ['Lay new sod', 1250, 2, 2300, 3], ['Redo a whole backyard', 5400, 7, 9400, 3.8], ['Landscape a new city park', 8400, 11, 17500, 4.1]],
     sub: ['Mow lots for a property manager', 40, 2, 620] },
   { id: 'food', name: 'Food truck', short: 'Food truck', level: 'Hard', cash: 9000, car: 'delivery', hue: '#e8453c', gl: 47, bills: 1750, cpl: 70, lead: 1.2,
     pitch: 'You love cooking. Now meet permits, propane and the lunch rush.', reqs: ['food'],
-    jobs: [['Lunch stop at an office park', 270, 1, 690, 0], ['Birthday party', 310, 1, 820, 0], ['Brewery night', 330, 1, 910, 0], ['Company lunch for 80', 850, 1, 1650, 2.6], ['Wedding dinner', 2100, 3, 3900, 3.3], ['Three-day festival', 3900, 5, 6900, 3.8]],
+    jobs: [['Lunch stop at an office park', 270, 1, 690, 0], ['Birthday party', 310, 1, 820, 0], ['Brewery night', 330, 1, 910, 0], ['Company lunch for 80', 850, 1, 1650, 2.6], ['Wedding dinner', 2100, 3, 3900, 3.3], ['Three-day festival', 3900, 5, 6900, 3.8], ['Feed a week-long county fair', 7400, 8, 12900, 4.1]],
     sub: ['Cook for another caterer', 40, 2, 640] },
   { id: 'web', name: 'Web design studio', short: 'Web design', level: 'Easy', cash: 2500, car: 'sedan', hue: '#7a5cff', gl: 45, bills: 160, cpl: 70, lead: .85,
     pitch: 'Almost nothing to buy. The hard part is getting paid and saying no.', reqs: [],
-    jobs: [['Fix a broken website', 0, 1, 380, 0], ['Design a logo', 10, 1, 420, 0], ['Build a one-page site', 30, 2, 1050, 0], ['Build a small business site', 190, 5, 2700, 2.6], ['Set up an online store', 700, 8, 5200, 3.3], ['Rebrand a restaurant group', 2100, 11, 9200, 3.9]],
+    jobs: [['Fix a broken website', 0, 1, 380, 0], ['Design a logo', 10, 1, 420, 0], ['Build a one-page site', 30, 2, 1050, 0], ['Build a small business site', 190, 5, 2700, 2.6], ['Set up an online store', 700, 8, 5200, 3.3], ['Rebrand a restaurant group', 2100, 11, 9200, 3.9], ['Build the city library’s website', 2900, 14, 14200, 4.1]],
     sub: ['Overflow work for an agency', 0, 2, 700] },
 ];
 
@@ -279,16 +320,17 @@ export const GOALS = [
   { id: 'meet', t: 'Meet someone new', d: 'Walk up to a person on the street and talk, or knock on a door. Any of them could be a customer.', at: null, ok: s => s.metAny },
   { id: 'visit', t: 'See a job before you price it', d: 'Open a call and go look. You have three evenings a week for this.', at: null, ok: s => s.cards.includes('visit') || s.done > 1 },
   { id: 'job1', t: 'Finish your first job', d: 'Tap a house with a phone over it, send a quote, then do the work.', at: null, ok: s => s.done >= 1 },
+  { id: 'learn', t: 'Learn a new skill', d: 'Take a class at the trade school, or keep doing the work until you level up. Skills bring more calls and bigger jobs.', at: 'school', ok: s => Object.values(s.skills || {}).some(x => x >= 30) },
   { id: 'jar', t: 'Start a tax jar', d: 'Have the bank set aside part of every payment before the tax bill comes.', at: 'bank', ok: s => s.taxRate > 0 },
-  { id: 'five', t: 'Finish five jobs', d: 'Good work brings reviews, and reviews bring bigger jobs.', at: null, ok: s => s.done >= 5 },
+  { id: 'five', t: 'Finish five jobs', d: 'Every task you do teaches you something, and good work brings reviews.', at: null, ok: s => s.done >= 5 },
   { id: 'tax1', t: 'Get through your first tax bill', d: 'It’s due in mid-April, week 15.', at: null, ok: s => s.week > 15 },
   { id: 'rep', t: 'Reach 3.5 stars', d: 'Do careful work and be straight with people.', at: null, ok: s => s.rep >= 3.5 },
   { id: 'grow', t: 'Hire help or buy better tools', d: 'There are only five days in your week. Buy some more.', at: 'supply', ok: s => s.crew > 0 || s.flags.tools },
-  { id: 'big', t: 'Land a job worth $2,500 or more', d: 'Bigger customers call companies with good reviews.', at: null, ok: s => s.best >= 2500 },
+  { id: 'big', t: 'Land a job worth $2,500 or more', d: 'Bigger customers want good reviews and the right skills. Check your skills to see what’s next.', at: null, ok: s => s.best >= 2500 },
   { id: 'year', t: 'Make it to the end of the year', d: 'Stay out of the red until week 52.', at: null, ok: s => s.week > 52 },
 ];
 
 export const PLACES = {
   hq: { n: 'Home and shop', icon: 'home' }, cafe: { n: 'Café', icon: 'cup' }, state: { n: 'State Office', icon: 'paper' }, bank: { n: 'Bank', icon: 'coin' },
-  insure: { n: 'Insurance', icon: 'shield' }, ads: { n: 'Ad shop', icon: 'horn' }, supply: { n: 'Supply store', icon: 'tool' },
+  insure: { n: 'Insurance', icon: 'shield' }, ads: { n: 'Ad shop', icon: 'horn' }, supply: { n: 'Supply store', icon: 'tool' }, school: { n: 'Trade school', icon: 'cap' },
 };

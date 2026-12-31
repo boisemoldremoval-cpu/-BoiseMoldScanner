@@ -1,5 +1,5 @@
 // Pure game rules. No drawing in here, so tools/test.mjs can play whole years quickly.
-import { CAREERS, EVENTS, FOLKS, ASKS, GOALS, HIDDEN, stateOf, regFee, regApplies, regJobs } from './data.js';
+import { CAREERS, SKILLS, NEEDS, LEVELS, EVENTS, FOLKS, ASKS, GOALS, HIDDEN, stateOf, regFee, regApplies, regJobs } from './data.js';
 import { tasks } from './work.js';
 
 export const YEAR = 52, TAX_WEEKS = { 15: 'April', 24: 'June', 37: 'September' }, TAX = .22, DRAW = 500;
@@ -17,13 +17,13 @@ const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
 export const EVENINGS = 3, CARD_FEE = .029, SLOW = 1500; // site visits a week; what card processors keep; jobs this big take a few days to decide
 export const PAYCHECK = 700; // a week of take-home pay from the day job, a game estimate
 const newMonth = () => ({ rev: 0, mat: 0, over: 0, misc: 0, draw: 0 });
-export function fix(s) { s.bids ??= []; s.eve ??= EVENINGS; s.mo ??= newMonth(); s.hr ??= 8; s.energy ??= 100; s.talks ??= 0; s.knocks ??= []; s.found ??= 0; for (const L of s.leads) if (!L.sub && !L.going) dress(s, L); return s; } // brings older saves up to date
+export function fix(s) { s.bids ??= []; s.eve ??= EVENINGS; s.mo ??= newMonth(); s.hr ??= 8; s.energy ??= 100; s.talks ??= 0; s.knocks ??= []; s.found ??= 0; if (!s.skills) oldSkills(s); for (const L of s.leads) if (!L.sub && !L.going) dress(s, L); return s; } // brings older saves up to date
 
 export function newGame({ career: id, name, hero, owner, state = 'ID', seed = (Math.random() * 1e9) | 0 }) {
   const c = CAREERS.find(x => x.id === id);
   const s = { v: 1, seed, career: id, name, hero, owner, state, reqs: c.reqs.filter(r => r !== 'register' || regApplies(stateOf({ state }))), week: 1, days: 5, cash: c.cash, start: c.cash, rep: 2.2, done: 0, lost: 0, won: 0, best: 0, crew: 0,
     structure: null, flags: {}, taxRate: 0, taxJar: 0, qProfit: 0, taxOwed: 0, loan: 0, ads: 0, flyers: 0, network: 0, leads: [], jobs: [], owed: 0, invoices: [], cards: [], seen: {}, goals: [], log: [],
-    bids: [], eve: EVENINGS, mo: newMonth(), rev: 0, cost: 0, fines: 0, drawTotal: 0, red: 0, nextId: 1, hist: [c.cash], over: null, hr: 8, energy: 100, talks: 0, knocks: [], found: 0 };
+    bids: [], eve: EVENINGS, mo: newMonth(), rev: 0, cost: 0, fines: 0, drawTotal: 0, red: 0, nextId: 1, hist: [c.cash], over: null, hr: 8, energy: 100, talks: 0, knocks: [], found: 0, skills: {}, opened: [] };
   addLead(s, { job: 0 }); addLead(s, { job: 1 });
   return s;
 }
@@ -44,6 +44,31 @@ export function earn(s, n) { // returns the part that went into the tax jar
   const j = Math.round(n * s.taxRate); s.cash -= j; s.taxJar += j; return j;
 }
 
+// ---------- skills ----------
+const XP = [0, 0, 30, 100, 250, 540]; // points to reach each level, Beginner to Master
+export const skills = s => SKILLS[s.career];
+export const lvl = (s, k) => { const x = s.skills[k] || 0; let n = 1; while (n < 5 && x >= XP[n + 1]) n++; return n; };
+export const progress = (s, k) => { const n = lvl(s, k); return n > 4 ? 1 : ((s.skills[k] || 0) - XP[n]) / (XP[n + 1] - XP[n]); };
+export const skillOf = (s, task) => skills(s).find(k => k.of.split(' ').includes(task)) || skills(s)[0];
+export const needs = (s, job) => Object.entries(NEEDS[job] || {}).map(([k, n]) => ({ k, n, name: skills(s).find(x => x.id === k).n, ok: lvl(s, k) >= n }));
+export const canDo = (s, j) => needs(s, j[0]).every(n => n.ok);
+export const levelSum = s => skills(s).reduce((a, k) => a + lvl(s, k.id) - 1, 0); // 0 to 16
+export const skillCalls = s => levelSum(s) * .035; // extra calls a week because people have heard you're good
+function oldSkills(s) { s.skills = {}; s.opened = []; if (s.done > 3) career(s).jobs.forEach((j, i) => { if (i > 2 && i < 6 && s.rep >= j[4]) { s.opened.push(i); for (const [k, n] of Object.entries(NEEDS[j[0]] || {})) s.skills[k] = Math.max(s.skills[k] || 0, XP[n]); } }); } // saves from before skills keep the jobs they had
+function gain(s, list) { // list: [skill, points]. Returns what changed, for the screen
+  const out = {}; for (const [k, p] of list) { const o = out[k.id] ??= { k, from: lvl(s, k.id), xp: 0 }; o.xp += p; s.skills[k.id] = Math.min(XP[5], (s.skills[k.id] || 0) + p); } return Object.values(out).map(o => ({ ...o, xp: Math.round(o.xp), to: lvl(s, o.k.id), at: progress(s, o.k.id) }));
+}
+// Bigger jobs you've just become ready for. Word gets around, so the first call comes right away
+export function unlock(s) {
+  const got = []; career(s).jobs.forEach((j, i) => { if (i > 2 && !s.opened.includes(i) && s.rep >= j[4] && canDo(s, j)) { s.opened.push(i); got.push(j); if (s.leads.length < 7) addLead(s, { job: i }); } }); return got;
+}
+export const classCost = (s, k) => [0, 80, 140, 240, 380, 0][lvl(s, k)];
+export const nextLesson = s => { for (const j of career(s).jobs) { const n = needs(s, j[0]).find(n => !n.ok); if (n) return { ...n, job: j }; } return null; }; // what the next bigger job is waiting for
+export function train(s, id, score) { // a day in class, with your hands on the real thing
+  const k = skills(s).find(x => x.id === id), c = classCost(s, id); if (!k || !c || s.days < 1 || s.cash < c) return null; spend(s, c); s.days--; s.worked = true; s.hr = Math.max(s.hr, 16); s.energy = clamp(s.energy - 20, 0, 100);
+  const cards = [learn(s, 'classes') && 'classes', s.career === 'remodel' && learn(s, 'leadsafe') && 'leadsafe'].filter(Boolean); const [up] = gain(s, [[k, 26 + 14 * score]]); return { up, cards, open: unlock(s) };
+}
+
 // What you know from the phone call alone: rough numbers, and maybe a problem nobody mentioned
 function dress(s, L) {
   const r10 = n => Math.round(n / 10) * 10; L.seen = false; L.em = r10(L.m * (.75 + rnd(s) * .5)); L.ed = L.d > 2 ? Math.max(1, L.d + Math.round((rnd(s) - .6) * L.d * .5)) : L.d;
@@ -60,8 +85,8 @@ export function addLead(s, { job, sub, house, who } = {}) {
   const c = career(s); let j;
   if (sub) { const [n, m, d, p] = c.sub; j = { n, m, d, fair: p, sub: true }; }
   else {
-    const open = c.jobs.map((x, i) => [x, i]).filter(([x]) => s.rep >= x[4]);
-    const w = open.map(([, i]) => i < 3 ? 3 : 2.1); let r = rnd(s) * w.reduce((a, b) => a + b, 0), k = 0;
+    const open = c.jobs.map((x, i) => [x, i]).filter(([x]) => s.rep >= x[4] && canDo(s, x));
+    const w = open.map(([, i]) => i < 3 ? 3 - levelSum(s) * .1 : 2.1 + levelSum(s) * .06); let r = rnd(s) * w.reduce((a, b) => a + b, 0), k = 0;
     while ((r -= w[k]) > 0 && k < w.length - 1) k++;
     const [n, m, d, p] = c.jobs[job ?? open[k][1]]; j = { n, m, d, fair: p };
   }
@@ -99,7 +124,7 @@ export function treat(s, id) { const [cost, up, hr] = { coffee: [4, 20, .2], mea
 
 export function leadRate(s) {
   const c = career(s), F = s.flags;
-  let r = .95 + (F.profile ? .4 : 0) + (F.site ? .25 : 0) + (F.signs ? .12 : 0) + (s.network > 0 ? .3 : 0) + Math.min(.15, s.done * .02);
+  let r = .84 + (F.profile ? .4 : 0) + (F.site ? .25 : 0) + (F.signs ? .12 : 0) + (s.network > 0 ? .3 : 0) + Math.min(.15, s.done * .02) + skillCalls(s);
   let season = 1; if (c.seasonal) season = [.6, .7, 1, 1.2, 1.25, 1.2, 1.15, 1.1, 1.05, 1, .7, .55][month(s)];
   return (r * c.lead * (.72 + s.rep / 5 * .28) + (s.flyers > 0 ? .6 : 0)) * season * .9 + s.ads / c.cpl;
 }
@@ -171,12 +196,12 @@ export function resolve(s, J, how) {
   const extra = extraFor(J), yes = how === 'change' && rnd(s) < (J.paper ? .88 : .5); if (yes) { J.price += extra; J.extra = extra; }
   J.m += h.m; J.left += h.d; J.d += h.d; if (how === 'eat') s.rep = clamp(s.rep + .05, 1, 5); return { how, yes, extra };
 }
-export function workJob(s, id, score) { // score 0..1 from the mini-game, or null for a plain day of work
+export function workJob(s, id, score, each) { // score 0..1 from the mini-game, or null for a plain day of work
   const J = s.jobs.find(j => j.id === id); if (!J || s.days < 1) return null;
-  if (surprise(J)) resolve(s, J, 'eat'); const mats = startJob(s, J); const n = Math.min(s.days, J.left); J.left -= n; s.days -= n; s.worked = true; s.hr = 17; s.energy = clamp(s.energy - 40, 0, 100);
+  if (surprise(J)) resolve(s, J, 'eat'); const mats = startJob(s, J), steps = nextTasks(s, J), learned = score == null ? [] : gain(s, steps.map((t, i) => [skillOf(s, t.id), (3 + 5 * (each?.[i] ?? score)) * (1 + jobLevel(s, J) * .4)])); const n = Math.min(s.days, J.left); J.left -= n; s.days -= n; s.worked = true; s.hr = 17; s.energy = clamp(s.energy - 40, 0, 100);
   if (score != null) J.q = J.q == null ? score : (J.q + score) / 2;
-  if (J.left > 0) return { J, n, mats, finished: false };
-  if (J.q != null && J.q < .4 && !J.redo) { J.redo = true; J.left = 1; learn(s, 'callback'); return { J, n, mats, finished: false, redo: true }; } // not good enough: go back and fix it for free
+  if (J.left > 0) return { J, n, mats, finished: false, learned, open: unlock(s) };
+  if (J.q != null && J.q < .4 && !J.redo) { J.redo = true; J.left = 1; learn(s, 'callback'); return { J, n, mats, finished: false, redo: true, learned, open: unlock(s) }; } // not good enough: go back and fix it for free
   s.jobs = s.jobs.filter(j => j !== J); s.done++; const caught = J.hid?.how === 'hide' && rnd(s) < .6 ? J.hid.m * 3 + 150 : 0;
   const q = J.q ?? .7, stars = q > .85 ? 5 : q > .62 ? 4 : q > .4 ? 3 : 2;
   const late = s.week > J.due ? 1 : 0, given = caught ? 1 : Math.max(1, stars - late); if (caught) { spend(s, caught); s.fines += caught; }
@@ -188,8 +213,8 @@ export function workJob(s, id, score) { // score 0..1 from the mini-game, or nul
   else { paid = bal; jar = earn(s, bal); if (rnd(s) < .45) { fee = Math.round(bal * CARD_FEE); spend(s, fee); if (fee > 20) learn(s, 'cards'); } }
   learn(s, 'costing');
   if (given === 5 && !caught && rnd(s) < .35) { addLead(s); note += ' referral'; }
-  sync(s);
-  return { J, n, mats, finished: true, stars: given, late, paid, jar, bal, dispute, fee, caught, note, profit: J.price - dispute - fee - caught - J.m, repUp: s.rep - was };
+  sync(s); const open = unlock(s);
+  return { J, n, mats, finished: true, learned, open, stars: given, late, paid, jar, bal, dispute, fee, caught, note, profit: J.price - dispute - fee - caught - J.m, repUp: s.rep - was };
 }
 
 // ---------- errands ----------
@@ -291,6 +316,7 @@ export function endWeek(s) {
   if (month(s) !== m0 || s.week > YEAR) { R.month = { m: m0, ...s.mo, owed: owedTotal(s) }; s.last = R.month; s.mo = newMonth(); learn(s, 'pnl'); }
   if (s.week <= YEAR && rnd(s) < ({ lawn: .18, food: .16, remodel: .1 }[s.career] || 0)) { s.days--; const m = month(s); R.news.push(m < 2 || m > 10 ? 'Snow and ice this week. You lose a day, and the bills don’t.' : m > 4 && m < 8 ? 'A storm washes out Tuesday. You lose a work day.' : 'It rains all Monday. You lose a work day.'); }
   if (s.week <= YEAR) { let n = 0, L = leadRate(s), p = Math.exp(-L), k = 0, r = rnd(s), c = p; while (r > c && k < 7) { k++; p *= L / k; c += p; } n = k; while (n-- > 0 && s.leads.length < 7) addLead(s); if (s.flags.gl && s.done > 1 && rnd(s) < .09) addLead(s, { sub: true }); }
+  if (s.week <= YEAR) { for (const j of unlock(s)) R.news.push(`Word is getting around. Someone called about a bigger job: ${j[0].toLowerCase()}.`); const N = nextLesson(s); if (N && s.rep >= N.job[4] - .2 && rnd(s) < .3) { learn(s, 'grow'); R.news.push(`Someone called about a bigger job: ${N.job[0].toLowerCase()}. You had to say “not yet.” It takes ${N.name.toLowerCase()} at level ${N.n}, and the trade school can help.`); } }
   s.hist.push(s.cash); s.red = s.cash < 0 ? s.red + 1 : 0; sync(s);
   if (s.cash < -3000 || s.red >= 4) s.over = 'broke';
   else if (s.week > YEAR) { R.final = payTax(s, 'January'); if (owesReport(s)) { R.dissolved = true; } s.over = 'year'; }
