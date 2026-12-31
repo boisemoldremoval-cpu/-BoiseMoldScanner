@@ -1,0 +1,21 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright'); const path=require('path'),fs=require('fs');
+(async()=>{const html=fs.readFileSync(process.argv[2],'utf8'),out=process.argv[3],gfx=process.argv[4]||'enhanced',only=process.argv[5];
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const page=await b.newPage({viewport:{width:960,height:540}});const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const T=path.join(__dirname,'package');await page.route('**/*',r=>{const u=r.request().url();const ex=u.indexOf('/examples/js/');if(ex>=0)return r.fulfill({path:path.join(T,u.slice(ex))});if(u.includes('three.min.js'))return r.fulfill({path:path.join(T,'build/three.min.js')});
+ if(u.startsWith('http://test/assets/')){const fp=path.join(__dirname,'..','halcyon',u.slice(12));return fs.existsSync(fp)?r.fulfill({path:fp}):r.fulfill({status:404,body:''});}
+ if(u.startsWith('http://test/'))return r.fulfill({body:'<!doctype html><html><head><meta charset="utf-8"><style>[hidden]{display:none!important}</style></head><body>'+html+'</body></html>',contentType:'text/html'});return r.abort();});
+await page.goto('http://test/');await page.evaluate(g=>{__halcyon.save.opts.gfx=g;__halcyon.save.opts.pixel=false;},gfx);await page.waitForTimeout(2500);
+await page.evaluate(g=>{localStorage.setItem('op-halcyon-v1',JSON.stringify({opts:{gfx:g}}));},process.argv[4]);await page.reload();await page.waitForTimeout(12000);
+await page.evaluate(()=>{__halcyon.startMission(0,0);});await page.waitForTimeout(7000);
+await page.evaluate(()=>{const G=__halcyon.G;G.intro=99;for(const s of ['#introCard','#engage'])document.querySelector(s).hidden=true;const p=G.player;const a=G.actors.find(a=>a.hostile&&!a.dead);p.pos.set(a.pos.x+6,0,a.pos.z);p.yaw=Math.PI/2;p.pitch=-.05;G.actors.forEach(b=>{b.hostile=false;});});
+const rate=async()=>page.evaluate(async()=>{const G=__halcyon.G,p=G.player;let n=0,dg=0,dp=0;let tl=G.time,pf=p.fireCD;return await new Promise(res=>{const f=()=>{n++;dg+=G.time-tl;tl=G.time;if(n<6)requestAnimationFrame(f);else res(+(dg/n/.05).toFixed(2));};requestAnimationFrame(f);});});
+const normal=await rate();
+await page.keyboard.press('KeyB');await page.waitForTimeout(400);
+const st=await page.evaluate(()=>({on:__halcyon.G.slowOn,k:+__halcyon.G.slowK.toFixed(2),focus:+__halcyon.G.player.focus.toFixed(2)}));
+const slow=await rate();await page.screenshot({path:`${out}-slow.png`});
+await page.waitForTimeout(6000);
+const end=await page.evaluate(()=>({on:__halcyon.G.slowOn,focus:+__halcyon.G.player.focus.toFixed(2)}));
+await page.keyboard.press('KeyB');const retry=await page.evaluate(()=>__halcyon.G.slowOn);
+await page.waitForTimeout(1500);const after=await rate();
+console.log(JSON.stringify({normal,st,slow,end,retryWithEmptyMeter:retry,after}));
+console.log('errors',JSON.stringify(errs));await b.close();})();
