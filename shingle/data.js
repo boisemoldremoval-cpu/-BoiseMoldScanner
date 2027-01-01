@@ -146,7 +146,7 @@ export const CAREERS = [
 
 // ---------- People ----------
 export const HEROES = ['female-f', 'male-a', 'female-b', 'male-e', 'worker', 'female-e', 'male-f', 'female-c', 'male-b', 'builder', 'male-i', 'female-a', 'male-h', 'chef', 'female-g'];
-export const FOLKS = [['female-a', 'Tasha'], ['female-d', 'Mrs. Pruitt'], ['male-b', 'Big Dale'], ['male-a', 'Andre'], ['female-c', 'Joy'], ['male-f', 'Marco'], ['female-b', 'Kelsey'], ['male-e', 'Mr. Finch'], ['female-e', 'Dr. Lin'], ['male-c', 'Officer Bud'], ['female-f', 'Pam'], ['worker', 'Luis'], ['male-e', 'Gary'], ['male-b', 'Kevin'], ['female-b', 'Rosa'], ['female-a', 'Denise']];
+export const FOLKS = [['female-a', 'Tasha'], ['female-d', 'Mrs. Pruitt'], ['male-b', 'Big Dale'], ['male-a', 'Andre'], ['female-c', 'Joy'], ['male-f', 'Marco'], ['female-b', 'Kelsey'], ['male-e', 'Mr. Finch'], ['female-e', 'Dr. Lin'], ['male-c', 'Officer Bud'], ['female-f', 'Pam'], ['worker', 'Luis'], ['male-e', 'Gary'], ['male-b', 'Kevin'], ['female-b', 'Rosa'], ['female-a', 'Denise'], ['walt', 'Walt']];
 export const MENTOR = { c: 'male-g', n: 'Mack' };
 export const RIVAL = { c: 'male-d', n: 'Rick, Lowest Bidder LLC' };
 

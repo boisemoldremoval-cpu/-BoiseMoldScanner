@@ -25,7 +25,7 @@ export async function createTown(canvas, { hero, car, name, hue, onProgress, onT
 
   // ---- people: scanned-style figures that share one set of recorded movements ----
   const M = makeMaterials(Math.min(8, R.capabilities.getMaxAnisotropy())); M.sign = signMaterial();
-  const cache = {}, loader = new GLTFLoader(), CAST = ['female-a', 'female-d', 'male-b', 'male-e', 'female-e', 'worker', 'male-d'];
+  const cache = {}, loader = new GLTFLoader(), CAST = ['female-a', 'female-d', 'male-b', 'male-e', 'female-e', 'worker', 'male-d', 'walt'];
   const load = async id => cache[id] ??= await loader.parseAsync(bytes(`assets/people/${id}.glb`), '').then(g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.material.envMapIntensity = .9; if (o.material.map) o.material.map.anisotropy = 4; } }); return g; });
   const clips = {}; { const mv = JSON.parse(new TextDecoder().decode(bytes('assets/people/moves.json'))), raw = Uint8Array.from(atob(mv.q), c => c.charCodeAt(0)).buffer;
     for (const [n, c] of Object.entries(mv.c)) { const T = k => Array.from({ length: k }, (_, i) => k > 1 ? i / (k - 1) * c.d : 0), tr = Object.entries(c.b).map(([b, [o, k]]) => new THREE.QuaternionKeyframeTrack(THREE.PropertyBinding.sanitizeNodeName(b) + '.quaternion', T(k), Float32Array.from(new Int16Array(raw, o, k * 4), x => x / 32767))); tr.push(new THREE.VectorKeyframeTrack('Bip01_Pelvis.position', T(c.p[1]), Float32Array.from(new Int16Array(raw, c.p[0], c.p[1] * 3), x => x / 100))); clips[n] = new THREE.AnimationClip(n, c.d, tr); } }
