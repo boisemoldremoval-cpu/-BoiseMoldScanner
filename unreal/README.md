@@ -15,6 +15,16 @@ The same game as `../shingle`, drawn by Unreal. The browser game is untouched an
 If the import doesn't start: Tools > Execute Python Script > `Content/Python/hys_import.py`.
 If the build fails: the errors are in `Saved/Logs` and in the message box. Those are what's needed to fix it.
 
+## Or build it on GitHub, without a PC
+
+`.github/workflows/unreal.yml` compiles the project and imports the art inside Epic's official Unreal 5.0 image. It proves the project builds; playing still needs a computer with a graphics card. Epic only gives the engine to linked accounts, so first:
+
+1. On epicgames.com, sign in, open Account > Apps and accounts, and connect GitHub.
+2. Accept the invitation to the EpicGames organization that GitHub emails you.
+3. On GitHub, make a classic personal access token with only `read:packages` ticked.
+4. In this repository: Settings > Secrets and variables > Actions. Add `EPIC_GITHUB_USER` (your GitHub name) and `EPIC_GITHUB_TOKEN` (the token). Never put the token in a file or a chat.
+5. Actions > Unreal build > the latest run > Re-run all jobs.
+
 ## Controls
 
 | | Keyboard | Gamepad |

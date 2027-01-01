@@ -1,0 +1,64 @@
+# Compiles the Unreal version and imports its art on GitHub's computers, inside Epic's official Unreal Engine 5.0 image.
+# Needs two repository secrets (see unreal/README.md). Without them it stops after a few seconds and does nothing.
+name: Unreal build
+on:
+  push:
+    branches: [claude/loving-albattani-3kp5wy]
+    paths: ['unreal/HangYourShingle/**', '.github/workflows/unreal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: unreal
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.0.3
+      EPIC_USER: ${{ secrets.EPIC_GITHUB_USER }}
+      EPIC_TOKEN: ${{ secrets.EPIC_GITHUB_TOKEN }}
+    steps:
+      - id: key
+        name: Look for access to Unreal
+        run: |
+          if [ -n "$EPIC_USER" ] && [ -n "$EPIC_TOKEN" ]; then echo "ok=yes" >> "$GITHUB_OUTPUT"; else echo "::notice::Unreal access isn't set up yet, so nothing was built. See unreal/README.md."; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok
+      - name: Make room for the engine
+        if: steps.key.outputs.ok
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          docker system prune -af > /dev/null
+          df -h / /mnt || true
+      - name: Get Unreal Engine 5.0
+        if: steps.key.outputs.ok
+        run: |
+          echo "$EPIC_TOKEN" | docker login ghcr.io -u "$EPIC_USER" --password-stdin
+          docker pull -q "$IMAGE"
+          docker logout ghcr.io
+          df -h /
+      - name: Compile, then import the art
+        if: steps.key.outputs.ok
+        run: |
+          mkdir -p out && cp -r unreal/HangYourShingle project && chmod -R a+rwX project out
+          docker run --rm -v "$PWD/project:/project" -v "$PWD/out:/out" "$IMAGE" bash -c '
+            set -eo pipefail
+            UE=/home/ue4/UnrealEngine/Engine
+            "$UE/Build/BatchFiles/Linux/Build.sh" HangYourShingleEditor Linux Development -project=/project/HangYourShingle.uproject -waitmutex 2>&1 | tee /out/compile.log
+            "$UE/Binaries/Linux/UnrealEditor-Cmd" /project/HangYourShingle.uproject -run=pythonscript -script=/project/Content/Python/hys_import.py -unattended -nullrhi -nosplash -stdout -FullStdOutLogOutput 2>&1 | tee /out/import.log
+          '
+      - name: Check that everything came in
+        if: steps.key.outputs.ok
+        run: |
+          n=$(find project/Content/Hys -name '*.uasset' | wc -l); echo "$n assets"
+          find project/Content/Hys -type f | sort > out/assets.txt
+          grep -i "Hang Your Shingle:" out/import.log || true
+          test "$n" -ge 259 && test -f project/Content/Hys/Town.umap
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.ok
+        with:
+          name: unreal-logs
+          path: out
+          retention-days: 7
